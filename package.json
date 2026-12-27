@@ -1,0 +1,57 @@
+{
+  "name": "sintonia",
+  "version": "0.0.1",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "workspaces": [
+    "app"
+  ],
+  "browserslist": [
+    "chrome 68"
+  ],
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
+    "dev": "npm run dev -w app",
+    "build": "npm run build -w app",
+    "typecheck": "npm run typecheck -w app",
+    "lint": "eslint . --max-warnings 0",
+    "lint:css": "stylelint \"app/src/**/*.css\"",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run --coverage",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "smoke": "node scripts/smoke-chromium68.mjs",
+    "chromium68": "node scripts/get-chromium68.mjs",
+    "package": "npm run build && npm run check:bundle && node scripts/package-ipk.mjs",
+    "verify": "node scripts/verify.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "@webos-tools/cli": "3.2.6",
+    "acorn": "8.19.2",
+    "core-js": "3.52.0",
+    "core-js-compat": "3.52.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-compat": "7.0.2",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "jsdom": "29.1.1",
+    "prettier": "3.10.3",
+    "stylelint": "17.16.0",
+    "stylelint-config-standard": "40.0.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  }
+}

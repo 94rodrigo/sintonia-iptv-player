@@ -1,0 +1,26 @@
+:root {
+  --color-bg: #0b0f17;
+  --color-surface: #161c28;
+  --color-border: #5b6880;
+  --color-text: #f3f5f9;
+  --color-text-muted: #a9b3c4;
+  --color-accent: #ffb547;
+  --font-family: 'LG Smart UI', 'LG Smart_UI', 'Museo Sans', 'Noto Sans', arial, sans-serif;
+  --font-size-display: 72px;
+  --font-size-title: 48px;
+  --font-size-body: 32px;
+  --font-size-caption: 24px;
+  --safe-x: 96px;
+  --safe-y: 54px;
+  --space-1: 8px;
+  --space-2: 16px;
+  --space-3: 24px;
+  --space-4: 32px;
+  --space-6: 48px;
+  --radius: 16px;
+
+  /* Chromium 68 draws outline with square corners, so the ring is a shadow. */
+  --focus-ring: 0 0 0 6px var(--color-bg), 0 0 0 10px var(--color-accent);
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+}

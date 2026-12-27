@@ -1,0 +1,44 @@
+# Sintonia
+
+Player de IPTV para TVs LG com webOS 5.6.2 ou posterior. Reproduz listas Xtream e M3U **do próprio usuário**. Não inclui, distribui nem sugere conteúdo, listas ou provedores.
+
+**Estado: Fase 0 (fundação).** O app abre, troca de idioma e gera o pacote. Ainda não reproduz listas. Veja as fases em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Começar (Ubuntu)
+
+Requer Node 22.12 ou posterior e `unzip`.
+
+```bash
+npm install
+```
+
+```bash
+npm run chromium68
+```
+
+O segundo comando baixa cerca de 100 MB: o Chromium 68, mesmo motor da TV, usado nos testes.
+
+| Tarefa | Comando |
+|---|---|
+| Rodar no navegador, com recarga automática | `npm run dev` |
+| Verificar tudo | `npm run verify` |
+| Gerar o `.ipk` em `build/` | `npm run package` |
+
+O relatório de cobertura fica em `coverage/index.html`, e as telas capturadas no Chromium 68, em `build/smoke/`.
+
+### Problemas comuns
+
+- **`Cannot find module '../rolldown-binding...'`**: o npm pulou um pacote opcional. Rode `npm install` de novo.
+- **Alertas do `npm audit`**: hoje vêm todos da CLI da LG (`@webos-tools/cli`), ferramenta de desenvolvimento que não entra no app.
+
+O guia de instalação na TV, emulador e Simulators será escrito na Fase 1, com o primeiro teste na TV, e concluído na Fase 9.
+
+## Segurança
+
+Nunca grave no repositório credenciais, URLs reais de listas ou chaves. Chaves locais ficam em `app/.env.local` (modelo em `app/.env.example`). Quem compila o próprio pacote usa a própria chave de desenvolvedor do OpenSubtitles.
+
+O `npm install` ativa um hook que procura credenciais antes de cada commit. Ele pega os formatos mais comuns, não todos. Ao publicar no GitHub, ative também *secret scanning* e *push protection*.
+
+## Licença
+
+[MIT](LICENSE). Projeto independente, sem vínculo com a LG.

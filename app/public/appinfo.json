@@ -1,0 +1,14 @@
+{
+  "id": "com.sintonia.tv",
+  "version": "0.0.1",
+  "vendor": "Sintonia",
+  "type": "web",
+  "main": "index.html",
+  "title": "Sintonia",
+  "appDescription": "Your lists, on your TV.",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "iconColor": "#0b0f17",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true
+}

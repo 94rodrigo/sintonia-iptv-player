@@ -1,0 +1,6 @@
+**/dist/
+coverage/
+build/
+.cache/
+package-lock.json
+*.md

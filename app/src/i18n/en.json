@@ -1,0 +1,10 @@
+{
+  "app": {
+    "name": "Sintonia",
+    "tagline": "Your lists, on your TV."
+  },
+  "foundation": {
+    "status": "Test version. Soon you'll be able to add your own list.",
+    "switchLanguage": "Mudar para português"
+  }
+}

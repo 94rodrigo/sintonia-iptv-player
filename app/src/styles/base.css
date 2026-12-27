@@ -1,0 +1,64 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--font-size-body);
+  line-height: 1.4;
+}
+
+.welcome {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  height: 100%;
+  padding: var(--safe-y) var(--safe-x);
+}
+
+.welcome__title {
+  margin: 0;
+  font-size: var(--font-size-display);
+  line-height: 1.1;
+}
+
+.welcome__tagline {
+  margin: var(--space-2) 0 0;
+  font-size: var(--font-size-title);
+}
+
+.welcome__status {
+  max-width: 1400px;
+  margin: var(--space-3) 0 var(--space-6);
+  color: var(--color-text-muted);
+}
+
+.button {
+  padding: var(--space-3) var(--space-6);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  transform-origin: left center;
+  transition: transform var(--motion-fast) ease-out;
+}
+
+.button:focus {
+  outline: 0;
+  box-shadow: var(--focus-ring);
+  transform: scale(1.05);
+}

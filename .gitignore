@@ -1,0 +1,31 @@
+node_modules/
+dist/
+coverage/
+build/
+.cache/
+*.ipk
+*.log
+.DS_Store
+
+# Segredos: nunca versionar
+.env
+.env.*
+!.env.example
+env.local
+.envrc
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+*_rsa
+ares-novacom-devices.json
+*_webos
+.webos/
+.claude/settings.local.json
+
+# Listas e capturas de rede costumam trazer credenciais
+*.m3u
+*.m3u8
+*.har
