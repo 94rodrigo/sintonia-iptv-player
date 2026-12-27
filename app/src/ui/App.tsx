@@ -1,31 +1,67 @@
 import { useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
-import { leaveApp, onBack } from '../platform/back';
-import type { Language } from '../platform/language';
+import { normalizeInput } from '../platform/input';
+import { DemoProvider } from './demo/DemoState';
 import { keepFocus } from './focus/keepFocus';
+import { installPointer } from './focus/pointer';
+import { installSpatialNavigation } from './focus/spatial';
+import { NavigationProvider, ScreenHost, type Route } from './navigation';
+import { HomeScreen } from './screens/Home';
+import { LiveScreen } from './screens/Live';
+import { WatchLiveScreen, WatchScreen } from './screens/Player';
+import { ProfileScreen, ProfilesScreen } from './screens/Profiles';
+import { SearchScreen } from './screens/Search';
+import { GalleryScreen, SettingsScreen } from './screens/Settings';
+import { ImportingScreen, LanguageScreen, MethodScreen, PairScreen } from './screens/Setup';
+import { TitleScreen, TitlesScreen } from './screens/Titles';
 
-export function App() {
-  const { t, i18n } = useTranslation();
-  const otherLanguage: Language = i18n.language === 'pt-BR' ? 'en' : 'pt-BR';
+function renderScreen(route: Route) {
+  switch (route.screen) {
+    case 'language':
+      return <LanguageScreen />;
+    case 'method':
+      return <MethodScreen />;
+    case 'pair':
+      return <PairScreen />;
+    case 'importing':
+      return <ImportingScreen list={route.list} />;
+    case 'home':
+      return <HomeScreen />;
+    case 'live':
+      return <LiveScreen />;
+    case 'movies':
+      return <TitlesScreen kind="movie" />;
+    case 'series':
+      return <TitlesScreen kind="series" />;
+    case 'search':
+      return <SearchScreen />;
+    case 'settings':
+      return <SettingsScreen />;
+    case 'gallery':
+      return <GalleryScreen />;
+    case 'profiles':
+      return <ProfilesScreen />;
+    case 'profile':
+      return <ProfileScreen id={route.id} />;
+    case 'title':
+      return <TitleScreen kind={route.kind} id={route.id} />;
+    case 'watch-live':
+      return <WatchLiveScreen {...route} />;
+    case 'watch':
+      return <WatchScreen {...route} />;
+  }
+}
 
-  useEffect(() => onBack(() => leaveApp()), []);
+/** Phase 2 mockup: every screen, with made-up content and no playback. */
+export function App({ start = { screen: 'language' } }: { start?: Route }) {
+  useEffect(() => normalizeInput(), []);
   useEffect(() => keepFocus(), []);
-
+  useEffect(() => installPointer(), []);
+  useEffect(() => installSpatialNavigation(), []);
   return (
-    <main className="welcome">
-      <h1 className="welcome__title">{t('app.name')}</h1>
-      <p className="welcome__tagline">{t('app.tagline')}</p>
-      <p className="welcome__status">{t('foundation.status')}</p>
-      <button
-        type="button"
-        className="button"
-        lang={otherLanguage}
-        autoFocus
-        onMouseEnter={(event) => event.currentTarget.focus()}
-        onClick={() => void i18n.changeLanguage(otherLanguage)}
-      >
-        {t('foundation.switchLanguage')}
-      </button>
-    </main>
+    <DemoProvider fresh={start.screen === 'language'}>
+      <NavigationProvider start={start}>
+        <ScreenHost>{renderScreen}</ScreenHost>
+      </NavigationProvider>
+    </DemoProvider>
   );
 }

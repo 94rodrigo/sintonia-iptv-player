@@ -2,7 +2,7 @@
 
 App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui, distribui nem sugere conteúdo, listas ou provedores.
 
-**Fase atual: 1 (prova de conceito), concluída. A Fase 2 aguarda o ok do usuário.** Fases e estado em `docs/ARCHITECTURE.md`.
+**Fase atual: 2, concluída. A Fase 3 (dados) só começa com o ok do usuário.** Fases e estado em `docs/ARCHITECTURE.md`.
 
 ## Comandos
 
@@ -35,6 +35,7 @@ App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui,
 ## Código
 
 - TypeScript estrito, sem `any`. `domain/` não importa React nem webOS; plataforma só em `platform/`.
+- Foco, Voltar e rolagem: use as marcas de `docs/DESIGN_SYSTEM.md`; não trate setas em cada tela. Conteúdo fictício só em `app/src/ui/demo/`.
 - Todo texto visível vem de `app/src/i18n/{en,pt-BR}.json`. Inglês é o fallback.
 - Código completo: sem TODO nem trechos omitidos. Código em inglês; docs e commits em português.
 
@@ -57,6 +58,6 @@ App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui,
 - `docs/SPEC.md`: regras de negócio e critérios de aceite
 - `docs/ARCHITECTURE.md`: arquitetura, decisões, riscos e fases
 - `docs/DESIGN_SYSTEM.md`: tokens, foco e padrões de tela
-- `docs/TV_SETUP.md`: instalação na TV e roteiro da Fase 1
+- `docs/TV_SETUP.md`: instalação na TV e roteiros de avaliação
 - `docs/POC_RESULTS.md`: o que foi provado e o que falta decidir
 - `docs/ROADMAP.md`: melhorias, só com aprovação

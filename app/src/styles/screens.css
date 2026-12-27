@@ -1,0 +1,668 @@
+/* Menu */
+.page {
+  position: relative;
+  height: 100%;
+  padding: var(--safe-y) var(--safe-x) var(--safe-y) 208px;
+}
+
+.menu {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 184px;
+  padding: 150px 24px 0 72px;
+}
+
+.menu:focus-within {
+  width: 480px;
+  border-right: 2px solid var(--color-border);
+  background: var(--color-bg);
+  box-shadow: 0 0 0 1920px rgb(8 20 23 / 75%);
+}
+
+.menu__item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 80px;
+  margin-bottom: var(--space-1);
+  padding: 0 22px;
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  color: var(--color-text-muted);
+}
+
+.menu__item--current {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.menu__item:focus {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-ink);
+}
+
+.menu__label {
+  display: none;
+  margin-left: var(--space-3);
+  font-weight: 600;
+}
+
+.menu:focus-within .menu__label {
+  display: block;
+}
+
+.page__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  margin-bottom: var(--space-4);
+}
+
+.page__title {
+  font-size: var(--font-size-title);
+  font-weight: 600;
+  line-height: 64px;
+}
+
+.page__clock {
+  font-family: var(--font-condensed);
+  font-size: var(--font-size-heading);
+}
+
+/* First run */
+.setup {
+  display: grid;
+  grid-template-columns: 760px 1fr;
+  gap: 120px;
+  align-items: center;
+  height: 100%;
+  padding: var(--safe-y) var(--safe-x);
+}
+
+.setup__name {
+  font-family: var(--font-condensed);
+  font-size: 148px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.setup__heading {
+  font-size: var(--font-size-display);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.setup__lead {
+  margin: var(--space-3) 0;
+  font-size: var(--font-size-heading);
+}
+
+.setup__title {
+  margin-bottom: var(--space-3);
+  font-size: var(--font-size-title);
+  font-weight: 600;
+}
+
+.setup__note {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+}
+
+.setup__choice .option {
+  min-height: 112px;
+  margin-bottom: var(--space-3);
+}
+
+.pair {
+  height: 100%;
+  padding: var(--safe-y) var(--safe-x);
+}
+
+.pair__content {
+  display: grid;
+  grid-template-columns: 480px 1fr;
+  gap: var(--space-8);
+  align-items: center;
+  margin: var(--space-5) 0;
+}
+
+.qr {
+  width: 480px;
+  height: 480px;
+  background: #fff;
+}
+
+.pair__steps {
+  margin-left: 40px;
+}
+
+.pair__steps > li {
+  margin-bottom: var(--space-4);
+  padding-left: var(--space-2);
+}
+
+.pair__address,
+.pair__pin,
+.pair__detail {
+  display: block;
+}
+
+.pair__address {
+  font-size: 56px;
+  font-weight: 600;
+}
+
+.pair__pin {
+  font-family: var(--font-condensed);
+  font-size: 96px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.pair__detail {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+}
+
+.pair__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+
+.importing {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.importing__counts {
+  display: grid;
+  grid-template-columns: repeat(3, 360px);
+  margin: var(--space-6) 0;
+  font-size: var(--font-size-title);
+  text-align: center;
+}
+
+.importing .actions {
+  margin-top: var(--space-5);
+}
+
+/* Home. The room at the end lets the last row go up without cutting the one before. */
+.home {
+  overflow: hidden;
+  height: 876px;
+  margin: 0 -16px;
+  padding: 0 16px 140px;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 712px;
+  gap: var(--space-8);
+  align-items: center;
+  padding-bottom: var(--space-4);
+}
+
+.hero__picture {
+  grid-row: 1;
+  grid-column: 2;
+  height: 400px;
+}
+
+.hero__text {
+  grid-row: 1;
+  grid-column: 1;
+  min-width: 0;
+}
+
+.hero__reason {
+  color: var(--color-text-muted);
+}
+
+.hero__title {
+  overflow: hidden;
+  font-size: var(--font-size-display);
+  font-weight: 600;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero__program {
+  overflow: hidden;
+  margin-bottom: var(--space-1);
+  font-size: var(--font-size-heading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hero__times {
+  display: flex;
+  justify-content: space-between;
+  margin: var(--space-1) 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-family: var(--font-condensed);
+  font-size: var(--font-size-caption);
+}
+
+.home > .row {
+  padding-bottom: var(--space-2);
+}
+
+.welcome {
+  padding: var(--space-8) 0;
+}
+
+.welcome__detail {
+  max-width: 1200px;
+  margin: var(--space-2) 0 var(--space-5);
+  color: var(--color-text-muted);
+}
+
+/* Live TV, movies and series */
+.browse {
+  display: flex;
+}
+
+.browse__categories {
+  flex: none;
+  width: 320px;
+  margin-right: var(--space-4);
+}
+
+.browse__channels {
+  flex: none;
+  width: 660px;
+  margin-right: var(--space-6);
+}
+
+.browse__posters {
+  flex: 1;
+}
+
+.category__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview {
+  flex: 1;
+  min-width: 0;
+}
+
+.preview__picture {
+  height: 312px;
+  margin-bottom: var(--space-2);
+}
+
+.preview__title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--font-size-heading);
+  font-weight: 600;
+  line-height: 1.2;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.preview__next {
+  margin-top: var(--space-3);
+  font-weight: 600;
+}
+
+.programs > li {
+  display: flex;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+}
+
+.programs__time {
+  flex: none;
+  width: 116px;
+  font-family: var(--font-condensed);
+}
+
+.programs__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.poster {
+  height: 100%;
+  padding: 14px 16px 0;
+}
+
+.poster__picture {
+  height: 300px;
+}
+
+.poster__title {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: 16px;
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  line-height: 1.2;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.grid:focus .grid__item--active .poster__picture {
+  box-shadow: var(--focus-ring);
+}
+
+.grid:focus .grid__item--active .poster__title {
+  color: var(--color-accent);
+}
+
+/* One movie or series */
+.title {
+  display: grid;
+  grid-template-columns: 520px 1fr;
+  gap: 0 var(--space-8);
+  align-items: center;
+  height: 100%;
+  padding: var(--safe-y) var(--safe-x);
+}
+
+.title__poster {
+  height: 780px;
+}
+
+.title__name {
+  font-size: var(--font-size-display);
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.title__facts {
+  display: flex;
+  margin: var(--space-2) 0 var(--space-4);
+  color: var(--color-text-muted);
+}
+
+.title__facts > span {
+  margin-right: var(--space-4);
+}
+
+.title__synopsis {
+  display: -webkit-box;
+  overflow: hidden;
+  max-width: 1000px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 9;
+  margin-top: var(--space-5);
+}
+
+.title__text > .scale {
+  max-width: 640px;
+  margin-bottom: var(--space-4);
+}
+
+.title--series {
+  grid-template-rows: 300px 1fr;
+  grid-template-columns: 200px 1fr;
+  align-items: start;
+}
+
+.title--series .title__poster {
+  height: 300px;
+}
+
+.title--series .title__name {
+  font-size: var(--font-size-title);
+}
+
+.title--series .title__facts {
+  margin: 4px 0 var(--space-2);
+}
+
+.title--series .title__synopsis {
+  max-width: 1200px;
+  margin-top: var(--space-2);
+  font-size: var(--font-size-caption);
+  -webkit-line-clamp: 2;
+}
+
+.episodes {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 400px 1fr;
+  gap: var(--space-6);
+  padding-top: var(--space-5);
+}
+
+.episodes__seasons,
+.episodes__list {
+  overflow: hidden;
+  height: 632px;
+}
+
+.episodes__list .option__value {
+  width: 200px;
+}
+
+/* Search */
+.results {
+  overflow: hidden;
+  height: 690px;
+  margin: 0 -16px;
+  padding: 0 16px 360px;
+}
+
+/* Two whole rows fit under the field. */
+.results .card__picture {
+  height: 164px;
+}
+
+/* Lists of rows */
+.settings,
+.sheet__list {
+  overflow: hidden;
+  width: 1200px;
+  height: 876px;
+}
+
+.settings__heading {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--font-size-heading);
+  font-weight: 600;
+}
+
+.settings__about {
+  margin-top: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+}
+
+.look {
+  position: relative;
+  height: 340px;
+  margin-bottom: var(--space-3);
+}
+
+.look > .subtitle {
+  position: absolute;
+  right: 0;
+  bottom: var(--space-2);
+  left: 0;
+}
+
+.sheet {
+  height: 100%;
+  padding: var(--safe-y) var(--safe-x);
+}
+
+.sheet__list {
+  margin: var(--space-4) -16px 0;
+  padding: 0 16px 16px;
+}
+
+.sheet__list > .actions {
+  margin-top: var(--space-3);
+}
+
+/* List form */
+.form {
+  display: grid;
+  grid-template-rows: 64px 1fr;
+  grid-template-columns: 1040px 1fr;
+  gap: var(--space-4) var(--space-8);
+  height: 100%;
+  padding: var(--safe-y) var(--safe-x);
+}
+
+.form > .page__title {
+  grid-column: 1 / -1;
+}
+
+/* The TV keyboard covers the bottom third, so the last field can go up. */
+.form__fields {
+  overflow: hidden;
+  height: 876px;
+  margin: 0 -16px;
+  padding: 0 16px 420px;
+}
+
+.form__heading {
+  margin-bottom: var(--space-1);
+  font-weight: 600;
+}
+
+.form__title {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--font-size-heading);
+  font-weight: 600;
+}
+
+.form__fields > .button,
+.form__side > .button {
+  margin-bottom: var(--space-3);
+}
+
+.form__side .button {
+  width: 100%;
+}
+
+.form__remove {
+  margin-top: var(--space-8);
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.notice {
+  display: flex;
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-raised);
+  font-size: var(--font-size-caption);
+}
+
+.notice > .icon {
+  margin-right: var(--space-2);
+}
+
+.notice .button {
+  margin-top: var(--space-2);
+}
+
+/* Components and messages */
+.gallery {
+  display: grid;
+  grid-template-rows: 64px 1fr;
+  grid-template-columns: 680px 1fr;
+  gap: var(--space-4) var(--space-8);
+  height: 100%;
+  padding: var(--safe-y) var(--safe-x);
+}
+
+.gallery > .page__title {
+  grid-column: 1 / -1;
+}
+
+.gallery__list {
+  overflow: hidden;
+  height: 876px;
+}
+
+.samples > * {
+  margin-bottom: var(--space-3);
+}
+
+.samples__display {
+  font-size: var(--font-size-display);
+  line-height: 1.1;
+}
+
+.samples__title,
+.samples__heading {
+  font-size: var(--font-size-title);
+  font-weight: 600;
+}
+
+.samples__heading {
+  font-size: var(--font-size-heading);
+}
+
+.samples__caption {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+}
+
+.samples__colors {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-2);
+}
+
+.swatch {
+  padding: var(--space-4) var(--space-3);
+  color: var(--color-ink);
+}
+
+.swatch--surface {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.swatch--accent {
+  background: var(--color-accent);
+}
+
+.swatch--needle {
+  background: var(--color-needle);
+}
+
+.skeleton__row {
+  height: 80px;
+  margin-bottom: var(--space-1);
+  background: var(--color-surface);
+  animation: skeleton 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes skeleton {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0.5;
+  }
+}

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { KEY } from '../../platform/keys';
 import { keepFocus } from './keepFocus';
 
@@ -14,12 +14,19 @@ const keyDown = (keyCode: number) =>
   new KeyboardEvent('keydown', { keyCode, bubbles: true, cancelable: true });
 
 beforeEach(() => {
+  // jsdom has no layout: without this, every item would count as hidden.
+  vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([
+    new DOMRect(),
+  ] as unknown as DOMRectList);
   document.body.innerHTML =
     '<p id="text">x</p><button id="first"></button><button id="second"><b id="label">y</b></button>';
   stop = keepFocus();
 });
 
-afterEach(() => stop());
+afterEach(() => {
+  stop();
+  vi.restoreAllMocks();
+});
 
 it('blocks a click on empty space, which would clear the focus', () => {
   expect(send(byId('text'), mouseDown())).toBe(true);
@@ -64,7 +71,25 @@ it('goes to another control when the last one is disabled', () => {
   expect(document.activeElement).toBe(byId('first'));
 });
 
-it.each(['<textarea>', '<select>', '<label>', '<div tabindex="-1">'])(
+it('does not let a click give the focus to an area that is not a control', () => {
+  document.body.innerHTML = '<div tabindex="-1"></div>';
+  expect(send(document.body.firstElementChild as Element, mouseDown())).toBe(true);
+});
+
+it('moves to the closest item as soon as the focused one disappears', async () => {
+  document.body.innerHTML +=
+    '<nav data-focus-side=""><button id="menu"></button></nav><button id="far"></button>';
+  const place = { menu: 0, first: 300, second: 200, far: 900 };
+  for (const [id, top] of Object.entries(place)) {
+    byId(id).getBoundingClientRect = () => new DOMRect(0, top, 100, 50);
+  }
+  byId('second').focus();
+  byId('second').remove();
+  await Promise.resolve();
+  expect(document.activeElement).toBe(byId('first'));
+});
+
+it.each(['<textarea>', '<select>', '<label>', '<div tabindex="0">'])(
   'allows a click on %s',
   (tag) => {
     document.body.innerHTML = tag;

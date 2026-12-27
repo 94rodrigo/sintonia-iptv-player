@@ -1,6 +1,19 @@
 import { spawn } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { freemem } from 'node:os';
 
-const MAX_PARALLEL = 3;
+/** Memory that programs can still take, in MB. On Linux, freemem() leaves out the cache. */
+function availableMemory() {
+  const file = '/proc/meminfo';
+  const line = existsSync(file) && /MemAvailable:\s+(\d+)/.exec(readFileSync(file, 'utf8'));
+  return line ? Number(line[1]) / 1024 : freemem() / 1024 ** 2;
+}
+
+// Everything at once has already used up the memory of a computer with 7 GB,
+// and the system then closed other programs.
+const isLow = availableMemory() < 4000;
+const MAX_PARALLEL = isLow ? 1 : 3;
+if (isLow) process.env.VITEST_MAX_WORKERS ??= '2';
 const npm = (script) => ({ name: script, command: 'npm', args: ['run', '--silent', script] });
 
 const STAGES = [

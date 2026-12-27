@@ -1,0 +1,49 @@
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+function createFormat(language: string) {
+  const time = new Intl.DateTimeFormat(language, { hour: 'numeric', minute: '2-digit' });
+  const number = new Intl.NumberFormat(language);
+  const decimal = new Intl.NumberFormat(language, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+  return {
+    time: (value: number) => time.format(value),
+    number: (value: number) => number.format(value),
+    decimal: (value: number) => decimal.format(value),
+  };
+}
+
+// Creating Intl objects is slow, so each language has only one set.
+const formats = new Map<string, ReturnType<typeof createFormat>>();
+
+export function useFormat() {
+  const { language } = useTranslation().i18n;
+  let format = formats.get(language);
+  if (!format) {
+    format = createFormat(language);
+    formats.set(language, format);
+  }
+  return format;
+}
+
+/** 75.5 minutes becomes 1:15:30. */
+export function clock(minutes: number): string {
+  const total = Math.max(0, Math.round(minutes * 60));
+  const hours = Math.floor(total / 3600);
+  const parts = [Math.floor(total / 60) % 60, total % 60];
+  if (hours > 0) parts.unshift(hours);
+  return parts
+    .map((part, index) => (index === 0 ? String(part) : String(part).padStart(2, '0')))
+    .join(':');
+}
+
+export function useNow(everyMs = 20_000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), everyMs);
+    return () => clearInterval(timer);
+  }, [everyMs]);
+  return now;
+}

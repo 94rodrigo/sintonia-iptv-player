@@ -3,8 +3,337 @@
     "name": "Sintonia",
     "tagline": "Your lists, on your TV."
   },
-  "foundation": {
-    "status": "Test version. Soon you'll be able to add your own list.",
-    "switchLanguage": "Mudar para português"
+  "mock": {
+    "notice": "This is a mockup. The content is made up and nothing is saved.",
+    "group": "Mockup",
+    "gallery": "Components and messages",
+    "galleryDetail": "Loading, empty screens and every error",
+    "restart": "See the first-run setup again",
+    "restartDetail": "Opens the app as if for the first time",
+    "used": "Show as if already in use",
+    "usedDetail": "Fills Home with history and favorites",
+    "simulate": "Simulate the computer sending",
+    "example": "In the mockup, this address and code are only examples."
+  },
+  "language": {
+    "current": "English",
+    "title": "Choose your language",
+    "en": "English",
+    "pt-BR": "Português (Brasil)",
+    "detail": "You can change it later in Settings."
+  },
+  "method": {
+    "title": "Add your list",
+    "intro": "Sintonia plays the lists you already have. It does not come with channels or movies.",
+    "computer": "Use a phone or computer",
+    "computerDetail": "Easiest. Type or paste your details on another device.",
+    "tv": "Use the remote",
+    "tvDetail": "Type everything here, with the TV keyboard."
+  },
+  "pair": {
+    "title": "Set up from your phone or computer",
+    "step1": "Connect your device to the same network as this TV.",
+    "step2": "Point the camera at the code, or open this address:",
+    "step3": "Type this PIN on the page:",
+    "expires": "The PIN is valid for 5 minutes.",
+    "waiting": "Waiting for your device",
+    "useRemote": "Use the remote instead",
+    "qr": "QR code with the address of the setup page",
+    "received": "Is this correct?",
+    "receivedDetail": "Nothing is saved until you confirm.",
+    "confirm": "Save and import",
+    "reject": "Discard"
+  },
+  "importing": {
+    "title": "Importing your list",
+    "wait": "You can start watching as soon as it ends.",
+    "done": "Your list is ready",
+    "channels_zero": "{{number}} channels",
+    "movies_zero": "{{number}} movies",
+    "series_zero": "{{number}} series",
+    "channels_one": "{{number}} channel",
+    "channels_other": "{{number}} channels",
+    "movies_one": "{{number}} movie",
+    "movies_other": "{{number}} movies",
+    "series_one": "{{number}} series",
+    "series_other": "{{number}} series",
+    "ignored_one": "{{number}} entry could not be read and was skipped.",
+    "ignored_other": "{{number}} entries could not be read and were skipped.",
+    "start": "Start watching"
+  },
+  "menu": {
+    "label": "Main menu",
+    "home": "Home",
+    "live": "Live TV",
+    "movies": "Movies",
+    "series": "Series",
+    "search": "Search",
+    "settings": "Settings"
+  },
+  "common": {
+    "typeHint": "Press OK to type",
+    "cancel": "Cancel",
+    "save": "Save",
+    "back": "Go back",
+    "retry": "Try again",
+    "favorite": "Add to favorites",
+    "unfavorite": "Remove from favorites",
+    "all": "All",
+    "favorites": "Favorites",
+    "categories": "Categories",
+    "minutes": "{{number}} min",
+    "percent": "{{number}}% watched",
+    "loading": "Loading"
+  },
+  "home": {
+    "watchChannel": "Watch now",
+    "lastChannel": "Your last channel",
+    "openGuide": "See all channels",
+    "continue": "Continue watching",
+    "favorites": "Favorite channels",
+    "minutesLeft_one": "{{number}} min left",
+    "minutesLeft_other": "{{number}} min left",
+    "firstTitle": "Ready to watch",
+    "firstDetail": "The last channel you watch and what you have not finished will show up here.",
+    "openMovies": "See the movies"
+  },
+  "live": {
+    "channels": "Channels",
+    "next": "Coming up",
+    "until": "until {{time}}",
+    "progress": "Progress of the program",
+    "watch": "Watch full screen",
+    "emptyFavorites": "No favorite channels yet",
+    "emptyFavoritesDetail": "Choose a channel and select “Add to favorites”.",
+    "tuning": "Tuning in to {{name}}",
+    "zap": "change the channel"
+  },
+  "title": {
+    "watch": "Watch",
+    "watchEpisode": "Watch {{episode}}",
+    "resumeEpisode": "Continue {{episode}}",
+    "resume": "Continue from {{time}}",
+    "restart": "Watch from the start",
+    "seasons": "Seasons",
+    "season": "Season {{number}}",
+    "episode": "S{{season}} E{{number}}",
+    "emptyFavorites": "Nothing here yet",
+    "emptyFavoritesDetail": "Open a title and select “Add to favorites”."
+  },
+  "search": {
+    "field": "Search channels, movies and series",
+    "help": "Accents and capital letters make no difference.",
+    "none": "Nothing found for “{{query}}”",
+    "noneDetail": "Check the spelling or try fewer words.",
+    "partial": "{{heading}}: {{shown}} of {{total}}",
+    "channels": "Channels",
+    "movies": "Movies",
+    "series": "Series"
+  },
+  "player": {
+    "play": "Play",
+    "pause": "Pause",
+    "restart": "Restart",
+    "audio": "Audio",
+    "subtitles": "Subtitles",
+    "channelList": "Channel list",
+    "position": "Position",
+    "dial": "Channel dial",
+    "seekHint": "skip 10 seconds. Hold to go faster.",
+    "audioTracks": {
+      "portuguese": "Portuguese",
+      "original": "Original (English)"
+    }
+  },
+  "subtitles": {
+    "track": "Subtitle",
+    "off": "No subtitles",
+    "downloads_one": "Downloaded {{number}} time",
+    "downloads_other": "Downloaded {{number}} times",
+    "quota_one": "You can still download {{number}} subtitle. The limit resets at {{time}}.",
+    "quota_other": "You can still download {{number}} subtitles. The limit resets at {{time}}.",
+    "credit": "Subtitles provided by OpenSubtitles.com",
+    "sync": "Timing",
+    "earlier": "Show earlier",
+    "later": "Show later",
+    "noTrack": "Choose a subtitle to adjust it",
+    "inSync": "No adjustment",
+    "delayed": "{{seconds}} s later",
+    "advanced": "{{seconds}} s earlier",
+    "language": "Preferred language",
+    "look": "Appearance",
+    "size": "Size",
+    "color": "Color",
+    "background": "Background",
+    "sizes": {
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large"
+    },
+    "colors": {
+      "white": "White",
+      "yellow": "Yellow"
+    },
+    "backgrounds": {
+      "none": "None",
+      "shade": "Translucent",
+      "solid": "Solid"
+    },
+    "preview": "This is how subtitles will look."
+  },
+  "profiles": {
+    "title": "Your lists",
+    "add": "Add a list",
+    "default": "In use",
+    "use": "Use this list",
+    "useDetail": "Its channels take the place of the current ones",
+    "update": "Update now",
+    "updateDetail": "Fetches the list again",
+    "editDetail": "Address, password and options",
+    "xtream": "Xtream account",
+    "m3u": "M3U list",
+    "xtreamDetail": "Address, username and password",
+    "m3uDetail": "A single link",
+    "emptyDetail": "Add one to see channels, movies and series.",
+    "empty": "You have no lists"
+  },
+  "profile": {
+    "new": "New list",
+    "edit": "Edit list",
+    "kind": "Type",
+    "type": "What did your provider send you?",
+    "name": "Name",
+    "nameHelp": "So that you can tell this list from the others.",
+    "server": "Server address",
+    "serverHelp": "Starts with http:// or https:// and may end with a port.",
+    "listAddress": "List address",
+    "username": "Username",
+    "password": "Password",
+    "show": "Show password",
+    "hide": "Hide password",
+    "output": "Live TV format",
+    "hls": "HLS (recommended)",
+    "ts": "MPEG-TS",
+    "guide": "Program guide address (optional)",
+    "refresh": "List updates",
+    "refreshes": {
+      "daily": "Once a day",
+      "opening": "Whenever the app opens",
+      "manual": "Only when I ask"
+    },
+    "advanced": "Advanced",
+    "userAgent": "User-Agent (optional)",
+    "userAgentHelp": "Fill in only if your provider asked for it.",
+    "test": "Test connection",
+    "testing": "Testing the connection",
+    "works": "Connected. The account is active.",
+    "listWorks": "Connected. The list answered.",
+    "remove": "Delete list",
+    "removeTitle": "Delete “{{name}}”?",
+    "removeDetail": "Its password, channels, history and favorites are deleted from this TV too.",
+    "removeNext": "“{{name}}” will be used from now on.",
+    "removeConfirm": "Delete",
+    "leaveTitle": "Leave without saving?",
+    "leaveDetail": "What you typed will be lost.",
+    "leaveConfirm": "Leave",
+    "keepEditing": "Keep editing",
+    "required": "Fill in this field.",
+    "badAddress": "This address is not valid. It must start with http:// or https://.",
+    "insecure": "This address does not use encryption: your account details travel unprotected.",
+    "accountInAddress": "This address is the full link of a list, not just the server.",
+    "adjusted": {
+      "http": "We added http:// to the address.",
+      "format": "We removed what was left over from the address."
+    },
+    "getphp": "This address has a username and password in it. Fill in an Xtream account with them?",
+    "useXtream": "Fill in as Xtream"
+  },
+  "settings": {
+    "lists": "Your lists",
+    "listsDetail_one": "{{number}} list",
+    "listsDetail_other": "{{number}} lists",
+    "subtitles": "Subtitles",
+    "language": "Language",
+    "aboutDetail": "Version {{version}}. Plays your own lists; no content is included."
+  },
+  "gallery": {
+    "title": "Components and messages",
+    "type": "Type and colors",
+    "loading": "Loading",
+    "empty": "Empty screen",
+    "display": "Large title",
+    "title2": "Screen title",
+    "heading": "Section heading",
+    "body": "Regular text, for lists and descriptions.",
+    "caption": "Small text, for details. Nothing is smaller than this.",
+    "focus": "Focus",
+    "needle": "Now",
+    "surface": "Plate"
+  },
+  "errors": {
+    "offline": {
+      "title": "No network connection",
+      "detail": "Check the TV’s Wi-Fi or cable. Playback resumes when the connection is back."
+    },
+    "timeout": {
+      "title": "The server took too long to answer",
+      "detail": "It may be busy. Try again in a moment."
+    },
+    "unavailable": {
+      "title": "This channel is off the air",
+      "detail": "The server answered, but sent no picture. Try again or choose another channel."
+    },
+    "credentials": {
+      "title": "Username or password not accepted",
+      "detail": "Check the details of this list. Capital letters matter in passwords."
+    },
+    "expired": {
+      "title": "Your account has expired",
+      "detail": "Talk to your provider to renew it. Your list and favorites stay here."
+    },
+    "connections": {
+      "title": "Too many devices at once",
+      "detail": "Your account is in use elsewhere. Stop it on the other device and try again."
+    },
+    "format": {
+      "title": "This TV cannot play this format",
+      "detail": "For live TV, changing the format of the list may solve it."
+    },
+    "movieUnavailable": {
+      "title": "This video did not open",
+      "detail": "The server answered, but did not send the video. Try again in a moment."
+    },
+    "movieFormat": {
+      "title": "This TV cannot play this video",
+      "detail": "The file uses a format that the TV does not support."
+    },
+    "importFailed": {
+      "title": "The list was not imported",
+      "detail": "The connection dropped halfway. The previous list, if there was one, is still here."
+    },
+    "pinExpired": {
+      "title": "The PIN has expired",
+      "detail": "Each PIN is valid for 5 minutes and works only once."
+    },
+    "pairingClosed": {
+      "title": "Setup stopped for safety",
+      "detail": "The wrong PIN was typed too many times. Start again when you are ready."
+    },
+    "noSubtitles": {
+      "title": "No subtitles found",
+      "detail": "There is none for this title in your preferred language yet."
+    },
+    "subtitleQuota": {
+      "title": "You have reached today’s subtitle limit",
+      "detail": "The ones you already downloaded still work. The limit resets once a day."
+    },
+    "noSubtitleProvider": {
+      "title": "Subtitle search is not available",
+      "detail": "Everything else works. Subtitles that come with the video can still be used."
+    },
+    "newPin": "Get a new PIN",
+    "editList": "Edit list",
+    "otherChannel": "Choose another channel",
+    "changeFormat": "Change format"
   }
 }

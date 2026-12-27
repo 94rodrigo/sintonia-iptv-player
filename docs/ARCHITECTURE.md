@@ -17,6 +17,7 @@ Desenho confirmado na TV pela [prova de conceito](POC_RESULTS.md).
 
 | Pasta | Papel | Entra na fase |
 |---|---|---|
+| `app/src/ui/demo` | Conteúdo fictício do mockup. Sai quando houver dados reais | 2 a 7 |
 | `app/src/platform` | Teclas, Voltar, idioma, Luna. Única camada que conhece o webOS | 0 |
 | `app/src/i18n` | Traduções e configuração | 0 |
 | `app/src/domain` | Regras puras, sem React nem webOS | 3 |
@@ -45,6 +46,9 @@ Workspaces e bibliotecas entram quando houver código que os use.
 | D9 | Vídeo com User-Agent passa pelo proxy do serviço | O app não consegue enviar esse cabeçalho. Só nos perfis que o definem, porque o serviço parado leva cerca de 4 s para responder |
 | D10 | Estado salvo a cada mudança | A TV encerrou o app em segundo plano ao abrir outro, e segurar Voltar também o fecha |
 | D11 | Catálogo compacto e sem imagens | Cota medida: 36 MB |
+| D12 | Navegação por setas própria, no lugar da Norigin prevista no plano | São pouco mais de 100 linhas, com testes. As regras de painel, menu lateral, lista virtual e volta ao mesmo item ficam num só lugar, sem adaptar uma biblioteca |
+| D13 | Pilha de telas própria | Voltar precisa devolver foco, rolagem e posição de cada tela |
+| D14 | Fonte Barlow embutida | Mesmo visual em toda TV. Soma cerca de 145 KB ao pacote |
 
 ## Barreiras contra regressão
 
@@ -53,7 +57,7 @@ Workspaces e bibliotecas entram quando houver código que os use.
 | ESLint | API web ausente no Chrome 68, opções de `Intl` que falham sem erro e texto fixo, no nosso código. O `eslint-plugin-compat` não conhece tudo: as lacunas achadas ficam em `eslint.config.js` |
 | `stylelint` | CSS não suportado, inclusive `gap` em flex |
 | `scripts/check-bundle.mjs` | Sintaxe posterior ao ES2019 e CSS proibido no bundle final, inclusive das dependências |
-| `scripts/smoke-chromium68.mjs` | Erros ao abrir o bundle por `file://` em um Chromium 68 real |
+| `scripts/smoke-chromium68.mjs` | Percorre as telas nos dois idiomas, só com teclas, em um Chromium 68 real: erros, texto ausente ou cortado e foco perdido ou fora da tela |
 | `scripts/check-secrets.mjs` | Formatos comuns de credencial, no disco e no que será commitado. Roda também no hook de pre-commit |
 
 **Limites conhecidos:** as listas não são completas. Uma API web nova usada por uma dependência só é pega se o teste de fumaça passar por ela. O Chromium 68 de desktop também não reproduz mídia, memória nem Luna da TV.
@@ -74,8 +78,21 @@ Workspaces e bibliotecas entram quando houver código que os use.
 | Risco | Como tratar |
 |---|---|
 | Códigos das teclas (números, canal, cores, mídia) e um toque em Voltar na raiz, sem registro na Fase 1 | Conferir na TV na Fase 4 |
+| Teclado virtual: quem recebe Voltar e Enter com ele aberto, e se cobre o campo | Roteiro da Fase 2 aprovado na TV, sem registro ponto a ponto. Reconferir na Fase 4, com os campos reais |
+| Cursor que some: a TV pode mandar `mouseleave` ou teclas próprias, fechando o menu ou mostrando os controles | Reconferir na Fase 4, com o Magic Remote |
 | Tempo até a primeira imagem, medido em rede lenta | Medir de novo na Fase 6 |
 | Uso prolongado, troca rápida de canais e servidores reais | Fases 6 e 9 |
+
+## Pendências por fase
+
+Achadas nas revisões da Fase 2. O mockup não guarda dados nem toca vídeo, então elas só fazem sentido com o código real.
+
+| Fase | Pendência |
+|---|---|
+| 3 | Importação interrompida pela TV: manter a lista anterior |
+| 4 | Salvar tela, posição e rascunho (sem senha) a cada mudança. Tratar `visibilitychange`, `webOSRelaunch` e `webOSLocaleChange`. Esqueletos de carregamento |
+| 5 | Encerrar o pareamento quando o app sai da frente |
+| 6 e 7 | Soltar e retomar o vídeo ao ocultar o app. Salvar o progresso de tempos em tempos. Busca em Worker, com espera entre letras. Limitar os favoritos do Início. Medir `will-change` na TV |
 
 ## Segurança
 
@@ -97,7 +114,7 @@ Workspaces e bibliotecas entram quando houver código que os use.
 |---|---|---|
 | 0 | Fundação | Concluída |
 | 1 | Prova de conceito na TV | Concluída: [resultados](POC_RESULTS.md) |
-| 2 | Design system e mockups | Aguardando ok |
+| 2 | Design system e mockups | Concluída: aprovada pelo usuário na TV em 27/12/2026 |
 | 3 | Dados: M3U, Xtream, XMLTV, armazenamento, mocks | |
 | 4 | Base do app: foco, i18n, onboarding, perfis | |
 | 5 | Configuração pelo computador | |

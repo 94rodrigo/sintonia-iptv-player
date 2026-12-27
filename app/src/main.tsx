@@ -4,8 +4,12 @@ import { createRoot } from 'react-dom/client';
 import { I18nextProvider } from 'react-i18next';
 import { createI18n } from './i18n';
 import { detectLanguage } from './platform/language';
+import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/base.css';
+import './styles/components.css';
+import './styles/screens.css';
+import './styles/player.css';
 import { App } from './ui/App';
 
 async function start(container: HTMLElement) {

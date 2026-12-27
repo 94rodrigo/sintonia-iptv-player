@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { ESLint } from 'eslint';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { checkCss, checkHtml } from './check-bundle.mjs';
 
 // Gaps found by the Phase 0 reviews. Each one fails or is ignored in Chromium 68.
@@ -11,6 +11,9 @@ async function lint(code) {
   const [result] = await eslint.lintText(code, { filePath: path.join(root, 'app/src/ui/App.tsx') });
   return result.messages.map(({ ruleId }) => ruleId);
 }
+
+// Loading ESLint with its types takes seconds, more so beside other checks.
+beforeAll(() => lint(''), 30_000);
 
 describe('source lint rejects', () => {
   it.each([

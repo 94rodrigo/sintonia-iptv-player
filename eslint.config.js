@@ -157,6 +157,7 @@ export default tseslint.config(
       globals: {
         document: 'readonly',
         navigator: 'readonly',
+        getComputedStyle: 'readonly',
         innerWidth: 'readonly',
         innerHeight: 'readonly',
       },

@@ -1,8 +1,10 @@
-# Instalar na TV e rodar a Fase 1
+# Instalar na TV
 
 Baseado no [guia da LG](https://webostv.developer.lge.com/develop/getting-started/developer-mode-app). TV, computador e celular precisam estar na mesma rede.
 
 **Rode todos os comandos dentro da pasta do projeto**, em cada terminal que abrir. As ferramentas da LG estão instaladas só nela. Fora dela, aparece `404 Not Found ... ares-setup-device`.
+
+Os passos 1 e 2 valem para todas as fases. Depois deles, vá ao roteiro da fase atual: [avaliar o mockup (Fase 2)](#avaliar-o-mockup-fase-2).
 
 ## 1. Preparar a TV (uma vez)
 
@@ -32,7 +34,52 @@ npx ares-device --system-info --device tv
 
 Se o IP da TV mudar, corrija com `npx ares-setup-device -m tv -i "host=NOVO_IP"`.
 
-## 3. Liberar o servidor de testes no firewall
+## Avaliar o mockup (Fase 2)
+
+Não usa o servidor de testes nem o firewall.
+
+```bash
+npm run package
+```
+
+```bash
+npx ares-install --device tv build/com.sintonia.tv_0.0.1_all.ipk
+```
+
+```bash
+npx ares-launch --device tv com.sintonia.tv
+```
+
+O app abre como na primeira vez. Para ver o Início já preenchido, ligue **Configurações → Mostrar como se já estivesse em uso**.
+
+O conteúdo é fictício, e fechar o app apaga o que você mudou. Sente onde costuma ver TV e use só o controle.
+
+| Parte | O que fazer | O que observar |
+|---|---|---|
+| **1. Leitura** | Passe pela configuração inicial, Início e TV ao vivo | Consegue ler tudo do sofá, até o texto pequeno? Algo cansa a vista? |
+| **2. Foco** | Navegue rápido, segurando as setas em TV ao vivo → Todos | Sempre sabe onde está? A lista acompanha sem engasgar? |
+| **3. Player ao vivo** | Abra um canal, troque com ↑ e ↓, espere os controles sumirem e aperte OK | O dial ajuda? O canal 5 falha de propósito |
+| **4. Filme e legendas** | Abra um filme, avance com os lados e abra **Legendas** | Tamanho, cor e fundo que você prefere |
+| **5. Teclado** | Em **Busca**, passe pelo campo só com as setas. Depois aperte OK, digite "farol" e aperte Voltar | O teclado só abre com OK? O primeiro Voltar só fecha o teclado? |
+| | Conte quantos toques em Voltar levam do teclado aberto até sair da Busca | O esperado são dois: um fecha o teclado, outro sai |
+| | Digite e termine com o Enter do teclado. Depois aperte OK | O teclado fecha e continua fechado? Abre de novo na primeira vez? |
+| | Se o controle tiver microfone, dite uma palavra | O texto entra no campo? |
+| | Repita segurando OK por 2 segundos | O teclado abre e continua aberto? |
+| | Em **Configurações → Suas listas → Sala → Editar lista**, digite no último campo | O teclado cobre o campo? |
+| **6. Voltar** | Volte de cada tela, sem segurar | Cai onde você espera, no mesmo item? No Início, a TV abre a Home? |
+| **7. Magic Remote**, se tiver | Aponte, clique e role | O destaque segue o ponteiro, sem dois itens acesos? |
+| | Deixe o ponteiro parado sobre a lista de canais e use as setas | A lista anda sem o destaque voltar para o ponteiro? |
+| | Abra o menu com o ponteiro, solte o controle até o cursor sumir e aperte ↓ | O menu continua aberto? |
+| | Pause um filme e clique na imagem | As setas continuam funcionando? |
+| **8. Português e inglês** | Troque em **Configurações → Idioma** | Algum texto cortado ou estranho? |
+
+Anote só o que incomodar, com o nome da tela. Uma foto ajuda.
+
+## Diagnóstico (Fase 1, concluída)
+
+Guardado para repetir os testes, se for preciso.
+
+### 1. Liberar o servidor de testes no firewall
 
 A TV busca os vídeos no computador, pela porta 8090. Se o `ufw` estiver ativo, libere só a TV:
 
@@ -46,7 +93,7 @@ Ao terminar a Fase 1, remova a regra:
 sudo ufw delete allow from IP_DA_TV to any port 8090 proto tcp
 ```
 
-## 4. Gerar, instalar e abrir
+### 2. Gerar, instalar e abrir
 
 Gera o pacote e liga o servidor. **Deixe este terminal aberto:**
 
@@ -68,7 +115,7 @@ O pacote guarda o IP do computador. Se ele mudar, repita este passo. Se houver m
 
 **Não publique este pacote:** ele contém o endereço do seu computador.
 
-## 5. Roteiro de testes
+### 3. Roteiro de testes
 
 Aumente o volume e faça na ordem. "FALHOU" não é erro seu: descobrir o que falha é o objetivo.
 
@@ -84,7 +131,7 @@ Por fim, com o menu aberto, aperte **Voltar** e anote o que acontece. O esperado
 
 - **Repetir ou retomar:** dá para refazer qualquer teste. O resultado novo substitui o antigo, e reabrir o app não perde nada.
 - **Cancelar:** aperte **Voltar** duas vezes.
-- **Sem acesso ao computador:** confira o passo 3 e se `npm run poc` continua aberto. Se nada resolver, use **6. Rever resultados** e fotografe cada página.
+- **Sem acesso ao computador:** confira a regra do firewall e se `npm run poc` continua aberto. Se nada resolver, use **6. Rever resultados** e fotografe cada página.
 
 Os resultados ficam em `build/poc/report.json`, e os pedidos que a TV fez, em `build/poc/requests.log`. Os dois ficam fora do git.
 

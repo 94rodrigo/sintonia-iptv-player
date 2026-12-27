@@ -1,6 +1,17 @@
 # Design system
 
-Base inicial. A Fase 2 completa os componentes e apresenta os mockups. Os valores abaixo estão em `app/src/styles/tokens.css`.
+Os valores estão em `app/src/styles/tokens.css`; os componentes, em `app/src/ui/components`. No app, **Configurações → Componentes e mensagens** mostra letras, cores, espera, tela vazia e todos os erros.
+
+## Ideia
+
+Sintonia é o ato de achar a estação. A interface se comporta como o **dial de um rádio**:
+
+- **O vidro** é verde-petróleo escuro.
+- **A luz** acende só o item focado. Nada mais na tela usa essa cor.
+- **O ponteiro** coral marca sempre "agora": o ponto do programa, do filme ou do dial. Nunca é enfeite.
+- **O olho mágico**, a válvula verde dos rádios antigos, representa toda espera.
+
+Tudo ao redor é quieto: placas retas, sem sombra nem gradiente decorativo.
 
 ## Princípios
 
@@ -16,46 +27,95 @@ Base inicial. A Fase 2 completa os componentes e apresenta os mockups. Os valore
 
 ## Cores
 
-| Token | Valor | Uso | Contraste sobre `--color-bg` | Sobre `--color-surface` |
-|---|---|---|---|---|
-| `--color-bg` | `#0b0f17` | Fundo | | |
-| `--color-surface` | `#161c28` | Cartões e painéis | | |
-| `--color-border` | `#5b6880` | Contorno de controles | 3,4:1 | 3,0:1 |
-| `--color-text` | `#f3f5f9` | Texto principal | 17,6:1 | 15,6:1 |
-| `--color-text-muted` | `#a9b3c4` | Texto secundário | 9,1:1 | 8,1:1 |
-| `--color-accent` | `#ffb547` | **Só foco** | 10,9:1 | 9,7:1 |
+| Token | Valor | Uso | Contraste sobre `bg` | Sobre `surface` | Sobre `raised` |
+|---|---|---|---|---|---|
+| `--color-bg` | `#0f2227` | Fundo | | | |
+| `--color-surface` | `#1b343b` | Placas: botões, linhas, painéis | | | |
+| `--color-raised` | `#26444c` | Ação principal e avisos | | | |
+| `--color-border` | `#75929b` | Contorno de controles e escalas | 5,0:1 | 4,0:1 | 3,1:1 |
+| `--color-text` | `#f4f0e6` | Texto | 14,4:1 | 11,5:1 | 9,2:1 |
+| `--color-text-muted` | `#b0c2c6` | Texto secundário | 8,9:1 | 7,1:1 | 5,7:1 |
+| `--color-accent` | `#ffdf9e` | **Só foco** | 12,8:1 | 10,2:1 | 8,1:1 |
+| `--color-needle` | `#ff7a5c` | **Só "agora"** | 6,4:1 | 5,1:1 | 4,1:1 |
 
-- O âmbar é exclusivo do foco. A ação principal usa preenchimento claro (`--color-text`) com texto escuro (`--color-bg`).
-- Todo controle tem contorno com contraste mínimo de 3:1, para ser reconhecido mesmo sem foco.
+Sobre a luz do foco: texto `--color-ink` (12,2:1), secundário `--color-ink-muted` (7,0:1) e ponteiro `--color-needle-on-light` (4,8:1).
 
-Cor nunca é o único indicador: o foco também mostra um anel e aumenta a escala.
+- A ação principal só tem a placa um tom mais clara. Nada além do foco pode brilhar.
+- Cor nunca é o único indicador. O item escolhido tem um "✓"; o erro tem ícone e texto.
 
 ## Tipografia
 
-Fonte do sistema da TV, com alternativa sem serifa. Tamanho mínimo: 24 px.
+**Barlow** (OFL-1.1, embutida no pacote), inspirada em placas de estrada, feitas para leitura à distância. **Barlow Semi Condensed** fica para números, horários e o dial. As fontes do sistema da TV são a alternativa, inclusive para alfabetos que a Barlow não tem.
 
 | Token | Tamanho | Uso |
 |---|---|---|
-| `--font-size-display` | 72 px | Título de abertura |
+| `--font-size-display` | 72 px | Abertura e nome em destaque |
 | `--font-size-title` | 48 px | Título de tela |
+| `--font-size-heading` | 38 px | Seção |
 | `--font-size-body` | 32 px | Texto e listas |
-| `--font-size-caption` | 24 px | Apoio |
+| `--font-size-caption` | 26 px | Apoio. Nada é menor |
 
 ## Foco
 
-- Anel de 4 px em `--color-accent`, afastado 6 px do elemento (`--focus-ring`), que pode ocupar a margem segura.
-- Escala de até 1,05 só em itens pequenos, como cartões e botões curtos. Linhas, campos e botões largos usam apenas o anel, porque a escala cresce com a largura.
+- **Botões, linhas e campos:** a placa inteira acende. Botões ganham também um anel afastado (`--focus-ring`).
+- **Imagens:** anel e título aceso, sem cobrir a figura.
 - O anel é feito com `box-shadow`: no Chromium 68, `outline` não acompanha cantos arredondados.
 - Use `:focus`. `:focus-visible` não existe no Chromium 68.
-- Mouse do Magic Remote: passar sobre o item move o foco para ele. Não existe estilo `:hover` separado, para nunca haver dois itens destacados.
-- Clicar em área vazia não tira o foco. Se o item focado sumir, a próxima seta ou OK recupera o foco (`app/src/ui/focus/keepFocus.ts`).
+- Clicar em área vazia não tira o foco. Se o item focado sumir, o mais próximo assume na hora (`focus/keepFocus.ts`).
+
+### Magic Remote
+
+- Passar sobre um item move o foco para ele (`focus/pointer.ts`, um só lugar para o app todo). Não existe estilo `:hover`, para nunca haver dois itens destacados.
+- O ponteiro nunca rola a tela; a roda rola a área sob ele.
+- Nas categorias, o ponteiro só destaca. A troca é no clique, para poder atravessá-las a caminho da lista.
+- Na lista de canais, os detalhes ao lado só mudam depois de 0,3 s sobre o mesmo canal. Assim o ponteiro chega a "Favoritar" sem trocar de canal no caminho.
+- O que está atrás de um painel não reage. Clicar fora do painel o fecha.
+- `platform/input.ts` descarta movimentos de um ponteiro parado e reconhece tecla segurada mesmo que a TV não avise. Nenhuma tela precisa tratar isso.
+
+### Campos de texto
+
+As setas param na moldura do campo, não no `<input>`, porque a TV abre o teclado assim que um `<input>` recebe foco. OK entra; OK ou Voltar sai. Ao entrar, o campo sobe para o topo, porque o teclado cobre a parte de baixo.
+
+### Navegação por setas
+
+`focus/spatial.ts` leva ao item mais próximo naquela direção. Marcas no HTML ajustam o comportamento:
+
+| Marca | Efeito |
+|---|---|
+| `data-focus-scope` | Diálogo ou painel: as setas não saem dele |
+| `data-focus-group` e `data-group-entry` | Entrar no grupo leva ao item escolhido, não ao mais próximo |
+| `data-focus-side` | Menu lateral: nunca conta como "abaixo" ou "acima" do conteúdo |
+| `data-scroll` (`x` ou `y`) e `data-scroll-section` | Área que rola para mostrar o item, com o título da seção |
+| `data-focus-id` | Item para onde Voltar devolve o foco |
+| `data-autofocus` | Onde o foco começa |
+
+## Voltar
+
+- Uma pressão sobe um nível: fecha o painel ou diálogo, sai do teclado, volta à tela anterior com o mesmo item focado.
+- De qualquer seção do menu, vai ao Início. No Início, a TV assume.
+- Com alterações não salvas, pergunta antes de sair.
+
+## Padrões de tela
+
+- **Listas e grades** (`VirtualGrid`): desenham só o que aparece. O item ativo para na mesma altura, e o conteúdo desliza sob ele. Canal +/− pula uma página.
+- **Categoria, lista e detalhes** ficam lado a lado. As setas laterais trocam de coluna.
+- **Player:** os controles somem após 6 s. A primeira tecla só os traz de volta; as exceções são as que já agem sozinhas, como trocar de canal e avançar.
+- **Painel lateral** para escolhas durante o vídeo: imagem e legenda se ajustam à área livre.
+- **Poucos valores** (`Choice`, com ‹ ›): os lados mudam o valor e OK passa ao próximo. O resultado aparece na hora.
+- **Linha que abre outra tela** termina com ›. **Liga/desliga** tem uma caixa.
+- **Formulário com erro:** Salvar mostra todos os problemas e leva ao primeiro.
+- **Ação destrutiva:** pergunta antes, com o foco em "Cancelar".
+- **Erro:** o que houve, o que fazer e botões, com o melhor caminho primeiro.
 
 ## Movimento
 
-- `--motion-fast` (120 ms) para foco; `--motion-base` (200 ms) para telas.
+- `--motion-fast` (120 ms) para listas; `--motion-base` (200 ms) para o dial.
 - Anime só `transform` e `opacity`. Nunca no `<video>`.
+- Só a espera se move sozinha.
 
 ## Texto
 
 - Português costuma ser mais longo que inglês. Nenhum rótulo tem largura fixa sem espaço para isso.
 - Frases curtas e ação no verbo: "Tentar de novo", não "Erro 403".
+- Só nomes vindos da lista do usuário podem terminar em reticências. Textos do app nunca são cortados: o teste de fumaça confere.
+- A ação mantém o nome em todo o caminho: "Favoritar" leva a "Desfavoritar".

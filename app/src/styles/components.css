@@ -1,0 +1,715 @@
+/* Icon */
+.icon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon--filled {
+  fill: currentcolor;
+}
+
+/* Button */
+.actions {
+  display: grid;
+  grid-auto-flow: column;
+  justify-content: start;
+  gap: var(--space-3);
+}
+
+.actions--stacked {
+  display: grid;
+  grid-auto-flow: row;
+  justify-content: stretch;
+  gap: 20px;
+}
+
+.button {
+  display: flex;
+  align-items: center;
+  min-height: 72px;
+  padding: 12px var(--space-4);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* A dashed plate, with no light: there is nothing to adjust yet. */
+.button:disabled {
+  border-style: dashed;
+  color: var(--color-text-muted);
+}
+
+/* A lighter plate, never a bright one: only the focus may shine. */
+.button--primary {
+  background: var(--color-raised);
+}
+
+.button > .icon {
+  width: 36px;
+  height: 36px;
+  margin-right: var(--space-2);
+}
+
+.button:focus {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  box-shadow: var(--focus-ring);
+  color: var(--color-ink);
+}
+
+/* Option: a row that opens something or holds a value. */
+.option {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 80px;
+  margin-bottom: var(--space-1);
+  padding: 14px var(--space-3);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.option > .icon {
+  margin-right: var(--space-3);
+}
+
+.option__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.option__title,
+.option__detail {
+  display: block;
+}
+
+.option__title {
+  font-weight: 600;
+}
+
+.option__detail,
+.option__value {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+}
+
+.option__detail > span {
+  display: inline-block;
+  margin-right: var(--space-3);
+}
+
+.option__value {
+  min-width: 120px;
+  margin-left: var(--space-3);
+  text-align: right;
+}
+
+.option__opens {
+  margin-left: var(--space-2);
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.choice__arrow {
+  width: 32px;
+  height: 32px;
+  margin: 0 var(--space-1);
+}
+
+.choice__arrow > .icon {
+  width: 32px;
+  height: 32px;
+}
+
+/* There is nothing more on this side. */
+.choice__arrow--end {
+  opacity: 0.35;
+}
+
+.option__check {
+  width: 40px;
+  height: 40px;
+  margin-left: var(--space-3);
+}
+
+/* A choice shows only where it is. A switch also shows that it is off. */
+.option__check--toggle {
+  border: 2px solid currentcolor;
+  border-radius: var(--radius);
+}
+
+.option__check--toggle > .icon {
+  width: 36px;
+  height: 36px;
+}
+
+.option:focus {
+  --scale-line: var(--color-ink-muted);
+  --scale-needle: var(--color-needle-on-light);
+
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-ink);
+}
+
+.option:focus .option__detail,
+.option:focus .option__value {
+  color: var(--color-ink-muted);
+}
+
+/* Scale: a tuner scale with its needle. */
+.scale {
+  position: relative;
+  display: block;
+  height: 28px;
+  border-right: 2px solid var(--scale-line, var(--color-border));
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--scale-line, var(--color-border)) 0,
+    var(--scale-line, var(--color-border)) 2px,
+    transparent 2px,
+    transparent 5%
+  );
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  background-size: 100% 14px;
+}
+
+.scale__done {
+  position: absolute;
+  bottom: 0;
+  height: 4px;
+  background: currentcolor;
+}
+
+.scale__needle {
+  position: absolute;
+  top: 0;
+  bottom: -4px;
+  width: 6px;
+  margin-left: -3px;
+  background: var(--scale-needle, var(--color-needle));
+}
+
+.scale--small {
+  height: 14px;
+  border: 0;
+  background-image: linear-gradient(
+    var(--scale-line, var(--color-border)),
+    var(--scale-line, var(--color-border))
+  );
+  background-position: 0 50%;
+  background-size: 100% 2px;
+}
+
+.scale--small .scale__done {
+  bottom: 5px;
+}
+
+.scale--small .scale__needle {
+  bottom: 0;
+  width: 4px;
+  margin-left: -2px;
+}
+
+/* Tuning eye */
+.eye {
+  display: flex;
+  align-items: center;
+}
+
+.eye__glass {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  width: 64px;
+  height: 64px;
+  margin-right: var(--space-3);
+  border-radius: 50%;
+  background: #0a3a35;
+}
+
+.eye__light {
+  position: absolute;
+  top: 4%;
+  width: 46%;
+  height: 92%;
+  background: #63d6a8;
+  will-change: transform;
+}
+
+.eye__light--left {
+  left: 4%;
+  border-radius: 200px 0 0 200px;
+  transform-origin: 100% 50%;
+  animation: tune-left 1.6s ease-in-out infinite alternate;
+}
+
+.eye__light--right {
+  right: 4%;
+  border-radius: 0 200px 200px 0;
+  transform-origin: 0 50%;
+  animation: tune-right 1.6s ease-in-out infinite alternate;
+}
+
+.eye__cap {
+  position: absolute;
+  top: 35%;
+  left: 35%;
+  width: 30%;
+  height: 30%;
+  border-radius: 50%;
+  background: var(--color-bg);
+}
+
+.eye--large {
+  flex-direction: column;
+  font-size: var(--font-size-heading);
+  text-align: center;
+}
+
+.eye--large > .eye__glass {
+  width: 200px;
+  height: 200px;
+  margin: 0 0 var(--space-4);
+}
+
+@keyframes tune-left {
+  from {
+    transform: rotate(-38deg);
+  }
+
+  to {
+    transform: rotate(-3deg);
+  }
+}
+
+@keyframes tune-right {
+  from {
+    transform: rotate(38deg);
+  }
+
+  to {
+    transform: rotate(3deg);
+  }
+}
+
+/* Text field */
+.field {
+  display: block;
+  padding-bottom: var(--space-2);
+}
+
+.field__label {
+  display: block;
+  margin-bottom: var(--space-1);
+  font-weight: 600;
+}
+
+.field__box {
+  display: block;
+  height: 80px;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.field__input {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0 var(--space-3);
+}
+
+.field__input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.field__box:focus {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-ink);
+}
+
+.field__box:focus .field__input::placeholder {
+  color: var(--color-ink-muted);
+}
+
+.field__box--editing {
+  border: 6px solid var(--color-accent);
+  background: var(--color-bg);
+}
+
+.field__help {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  margin-top: 4px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+}
+
+.field__help > .icon {
+  width: 32px;
+  height: 32px;
+  margin-right: 12px;
+}
+
+.field--error .field__help {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+/* Grid */
+.grid {
+  position: relative;
+  overflow: hidden;
+}
+
+.grid__track {
+  transition: transform var(--motion-fast) ease-out;
+}
+
+.grid__item {
+  position: absolute;
+  padding: 2px 0;
+}
+
+.category,
+.channel {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 var(--space-3);
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+}
+
+.grid__item--active .category,
+.grid__item--active .channel {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+}
+
+.grid:focus .grid__item--active .category,
+.grid:focus .grid__item--active .channel {
+  --scale-line: var(--color-ink-muted);
+  --scale-needle: var(--color-needle-on-light);
+
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-ink);
+}
+
+.channel__number {
+  flex: none;
+  width: 88px;
+  color: var(--color-text-muted);
+  font-family: var(--font-condensed);
+}
+
+.channel__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.channel__name {
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+}
+
+.channel__label,
+.channel__program {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.channel__name > .icon {
+  width: 26px;
+  height: 26px;
+  margin-left: 12px;
+}
+
+.channel__program {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  line-height: 1.2;
+}
+
+.grid:focus .grid__item--active .channel__number,
+.grid:focus .grid__item--active .channel__program {
+  color: var(--color-ink-muted);
+}
+
+.mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 68px;
+  height: 68px;
+  margin-right: var(--space-3);
+  color: var(--color-text);
+  font-family: var(--font-condensed);
+  font-size: var(--font-size-heading);
+  font-weight: 600;
+}
+
+/* Artwork and cards */
+.artwork {
+  width: 100%;
+  height: 100%;
+}
+
+.row__title {
+  margin-bottom: var(--space-1);
+  font-size: var(--font-size-heading);
+  font-weight: 600;
+}
+
+/* The padding leaves room for the focus ring, which would be cut otherwise. */
+.row__items {
+  display: flex;
+  overflow: hidden;
+  margin: 0 -16px;
+  padding: 12px 16px 16px;
+}
+
+.card {
+  flex: none;
+  width: 320px;
+  margin-right: var(--space-4);
+  padding: 0;
+}
+
+.card__picture {
+  display: block;
+  height: 180px;
+  margin-bottom: 12px;
+}
+
+.card__picture > .mark {
+  width: 100%;
+  height: 100%;
+  font-size: var(--font-size-display);
+}
+
+.card__title,
+.card__detail {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card__title {
+  font-weight: 600;
+}
+
+.card__detail {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+}
+
+.card__detail > span + span {
+  margin-left: var(--space-2);
+}
+
+.card:focus .card__picture {
+  box-shadow: var(--focus-ring);
+}
+
+.card:focus .card__title {
+  color: var(--color-accent);
+}
+
+/* Message: empty screens and errors. */
+.message {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: var(--space-8) 0;
+}
+
+.message > .icon {
+  width: 80px;
+  height: 80px;
+  margin-bottom: var(--space-3);
+}
+
+.message__title {
+  font-size: var(--font-size-title);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.message__detail {
+  max-width: 900px;
+  margin: var(--space-2) 0 var(--space-5);
+  color: var(--color-text-muted);
+}
+
+/* Dialog and side panel */
+.dialog {
+  position: fixed;
+  z-index: 10;
+  top: 0;
+  left: 0;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  background: rgb(8 20 23 / 85%);
+}
+
+.dialog__box {
+  width: 1080px;
+  padding: var(--space-8);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.dialog__title {
+  margin-bottom: var(--space-3);
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: var(--font-size-title);
+  font-weight: 600;
+  line-height: 1.2;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.dialog__text {
+  margin-bottom: var(--space-5);
+  color: var(--color-text-muted);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px var(--space-5);
+  margin-bottom: var(--space-4);
+}
+
+.facts dt {
+  color: var(--color-text-muted);
+}
+
+.panel {
+  position: fixed;
+  z-index: 10;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 760px;
+  padding: var(--safe-y) var(--safe-x) var(--safe-y) var(--space-6);
+  border-left: 2px solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.panel__backdrop {
+  position: fixed;
+  z-index: 9;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.page .panel__backdrop,
+.sheet .panel__backdrop {
+  background: rgb(8 20 23 / 75%);
+}
+
+.panel__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  height: 64px;
+  margin-bottom: var(--space-3);
+  font-size: var(--font-size-title);
+  font-weight: 600;
+  line-height: 64px;
+}
+
+.panel__content {
+  overflow: hidden;
+  height: 884px;
+  margin: 0 -16px;
+  padding: 12px 16px;
+}
+
+.panel__heading {
+  margin: var(--space-4) 0 var(--space-1);
+  font-weight: 600;
+}
+
+.panel__note {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+}
+
+.panel__value {
+  margin-bottom: var(--space-2);
+}
+
+/* Subtitles */
+.subtitle {
+  text-align: center;
+  line-height: 1.3;
+  text-shadow:
+    0 0 4px #000,
+    0 2px 4px #000;
+}
+
+.subtitle__line {
+  display: table;
+  margin: 0 auto;
+  padding: 2px 16px;
+}
+
+.subtitle--small {
+  font-size: 40px;
+}
+
+.subtitle--medium {
+  font-size: 52px;
+}
+
+.subtitle--large {
+  font-size: 66px;
+}
+
+.subtitle--white {
+  color: #fff;
+}
+
+.subtitle--yellow {
+  color: #ffe45c;
+}
+
+.subtitle--shade .subtitle__line {
+  background: rgb(0 0 0 / 55%);
+}
+
+.subtitle--solid .subtitle__line {
+  background: #000;
+}

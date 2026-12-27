@@ -2,7 +2,7 @@
 
 Player de IPTV para TVs LG com webOS 5.6.2 ou posterior. Reproduz listas Xtream e M3U **do próprio usuário**. Não inclui, distribui nem sugere conteúdo, listas ou provedores.
 
-**Estado: Fase 1 (prova de conceito) concluída.** O app abre e troca de idioma, mas ainda não reproduz listas. Um app de diagnóstico à parte testa o que a TV permite. Veja as fases em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Estado: Fase 2 (design) concluída e avaliada na TV.** O app é um mockup navegável em inglês e português, com conteúdo fictício. Ainda não reproduz listas nem salva dados. Veja as fases em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Começar (Ubuntu)
 
@@ -45,4 +45,4 @@ O `npm install` ativa um hook que procura credenciais antes de cada commit. Ele 
 
 ## Licença
 
-[MIT](LICENSE). Projeto independente, sem vínculo com a LG.
+[MIT](LICENSE). A fonte Barlow segue a licença [OFL-1.1](app/public/barlow-license.txt). Projeto independente, sem vínculo com a LG.
