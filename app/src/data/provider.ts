@@ -1,0 +1,65 @@
+import { Failure, toFailure } from '../domain/failure';
+import type { Programme } from '../domain/guide';
+import { startsLikeList } from '../domain/m3u';
+import type { Profile } from '../domain/profile';
+import * as xtream from '../domain/xtream';
+import { readJson, readText, type RequestOptions } from './http';
+
+async function ask(
+  profile: Profile,
+  action: xtream.Action,
+  parameters: Record<string, string>,
+  options?: RequestOptions,
+): Promise<unknown> {
+  try {
+    return await readJson(xtream.apiUrl(profile, action, parameters), options);
+  } catch (error) {
+    throw toFailure(error);
+  }
+}
+
+/** Page of a film of an Xtream list. */
+export const movieDetails = async (profile: Profile, id: string, options?: RequestOptions) =>
+  xtream.readMovieDetails(await ask(profile, 'get_vod_info', { vod_id: id }, options));
+
+/** Page of a series of an Xtream list, with its episodes in order. */
+export const seriesDetails = async (profile: Profile, id: string, options?: RequestOptions) =>
+  xtream.readSeriesDetails(await ask(profile, 'get_series_info', { series_id: id }, options));
+
+/** Next programmes of one channel, for when the whole guide has none of it. */
+export const channelGuide = async (
+  profile: Profile,
+  id: string,
+  options?: RequestOptions,
+): Promise<Programme[]> =>
+  xtream.readShortGuide(
+    await ask(profile, 'get_short_epg', { stream_id: id, limit: '10' }, options),
+  );
+
+/**
+ * Tries the address and the account without saving anything. Resolves with
+ * the account in Xtream, and with null in M3U, which has none.
+ */
+export async function testConnection(
+  profile: Profile,
+  options: RequestOptions = {},
+): Promise<xtream.AccountInfo | null> {
+  try {
+    if (profile.type === 'xtream') {
+      const answer = await readJson(xtream.apiUrl(profile), options);
+      const account = xtream.readAccount(answer, Date.now());
+      if (typeof account === 'string') throw new Failure(account);
+      return account;
+    }
+    let start = '';
+    for await (const text of readText(profile.address.trim(), options)) {
+      start += text.slice(0, 4096);
+      const list = startsLikeList(start);
+      if (list) return null;
+      if (list === false) break;
+    }
+    throw new Failure('format');
+  } catch (error) {
+    throw toFailure(error);
+  }
+}

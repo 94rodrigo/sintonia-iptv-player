@@ -127,7 +127,7 @@ describe('server', () => {
 
   it.each(['abc', '-5', ''])('generates an empty list for the count "%s"', async (count) => {
     const response = await fetch(`${base}/list.m3u?count=${count}`);
-    expect(await response.text()).toBe('#EXTM3U url-tvg="http://localhost/epg.xml"\n');
+    expect(await response.text()).toBe(`#EXTM3U url-tvg="${base}/guide.xml?channels=0"\n`);
   });
 
   it('refuses reports that are too large and keeps working', async () => {

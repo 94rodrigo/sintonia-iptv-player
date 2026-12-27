@@ -4,7 +4,7 @@ Baseado no [guia da LG](https://webostv.developer.lge.com/develop/getting-starte
 
 **Rode todos os comandos dentro da pasta do projeto**, em cada terminal que abrir. As ferramentas da LG estão instaladas só nela. Fora dela, aparece `404 Not Found ... ares-setup-device`.
 
-Os passos 1 e 2 valem para todas as fases. Depois deles, vá ao roteiro da fase atual: [avaliar o mockup (Fase 2)](#avaliar-o-mockup-fase-2).
+Os passos 1 e 2 valem para todas as fases. Depois deles, vá ao roteiro da fase. O mais recente é o da [importação grande (Fase 3)](#importação-grande-fase-3).
 
 ## 1. Preparar a TV (uma vez)
 
@@ -33,6 +33,41 @@ npx ares-device --system-info --device tv
 ```
 
 Se o IP da TV mudar, corrija com `npx ares-setup-device -m tv -i "host=NOVO_IP"`.
+
+## Importação grande (Fase 3)
+
+Concluída em 27/12/2026. Resultados em [POC_RESULTS.md](POC_RESULTS.md#importação-na-tv-fase-3).
+
+Usa o app **Sintonia Diagnóstico** e listas geradas no seu computador. Nada do seu provedor é usado. Leva cerca de 10 minutos, quase todos de espera.
+
+**1. Ligue o servidor de testes.** Se `npm run poc` estiver aberto em algum terminal, encerre com Ctrl+C: ele ainda é o da Fase 1. Depois rode, e deixe aberto:
+
+```bash
+npm run poc
+```
+
+**2. Instale e abra**, em outro terminal:
+
+```bash
+npx ares-install --device tv build/com.sintonia.poc_0.0.1_all.ipk
+```
+
+```bash
+npx ares-launch --device tv com.sintonia.poc
+```
+
+Se a TV disser que não alcança o computador, confira a [regra do firewall](#1-liberar-o-servidor-de-testes-no-firewall).
+
+**3. Faça os dois testes.** O foco já começa no primeiro.
+
+| Teste | O que fazer | O que observar |
+|---|---|---|
+| **7. Importação grande** | Aperte OK e espere. São 11 passos, com progresso na tela | O contador anda? A TV fica lenta ou trava? |
+| **8. Fechar no meio da importação** | Quando aparecer "AGORA aperte Home", aperte **Home**, abra outro app, espere 15 segundos, aperte **Home** e volte para Sintonia Diagnóstico | Se o app reabrir do início, a TV o encerrou. Em poucos segundos, a lista de resultados deve dizer que a lista anterior está **inteira** |
+
+O tempo total depende do Wi-Fi: a lista de 50 mil itens tem 11,4 MB, e a rede da TV, na Fase 1, levaria uns 30 segundos só para baixá-la. Por isso o resultado separa a espera pela rede, a leitura e a gravação. A meta de 30 segundos vale para as duas últimas.
+
+Os resultados chegam sozinhos ao computador, em `build/poc/report.json`. Ao terminar, o servidor pode ser encerrado com Ctrl+C.
 
 ## Avaliar o mockup (Fase 2)
 
@@ -75,7 +110,7 @@ O conteúdo é fictício, e fechar o app apaga o que você mudou. Sente onde cos
 
 Anote só o que incomodar, com o nome da tela. Uma foto ajuda.
 
-## Diagnóstico (Fase 1, concluída)
+## Diagnóstico da Fase 1 (concluída)
 
 Guardado para repetir os testes, se for preciso.
 

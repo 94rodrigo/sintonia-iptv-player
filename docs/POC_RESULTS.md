@@ -55,3 +55,38 @@ O ensaio imita a TV em dois pontos: desliga o CORS e simula a Luna. Tempos e for
 ## Não coberto por esta fase
 
 Uso prolongado, troca rápida de canais, queda de rede durante a reprodução, servidores reais e retomada do vídeo sem que a TV encerre o app.
+
+# Importação na TV (Fase 3)
+
+**Estado: concluída. Testes 7 e 8 feitos pelo usuário em 27/12/2026, na mesma TV, com listas geradas no computador. Nenhuma falha.**
+
+| Teste | Tempo total | Rede | Leitura | Gravação | Guardado |
+|---|---|---|---|---|---|
+| M3U com 50 mil itens | 27,4 s | 4,1 s | 23,0 s | 0,3 s | 2,5 MB |
+| M3U com 100 mil itens | 53,6 s | 7,3 s | 45,5 s | 0,8 s | 5,0 MB |
+| Xtream com 33 mil itens | 28,4 s | 17,7 s | 10,6 s | 0,1 s | 1,4 MB |
+| Guia com 1.000 canais e 168 mil programas | 37,3 s | 1,6 s | 35,4 s | 0,3 s | 2,1 MB |
+| M3U com 10 mil itens, pelo serviço (User-Agent) | 11,3 s | 1,5 s | 9,7 s | 0 s | 0,5 MB |
+
+"Rede" é só o tempo parado à espera de dados. O download continua durante a leitura, então ele também pode atrasá-la. Só baixar a lista de 50 mil levou 16,0 s, a 6 Mbit/s.
+
+- **A meta de 30 s para 50 mil itens foi cumprida, com pouca folga.** A TV lê cerca de 15 vezes mais devagar que o computador.
+- **A tela não travou.** Maior pausa: 83 ms nas listas de 50 mil e 151 ms no guia, acima da meta de 100 ms para responder a uma tecla. Medir de novo quando o guia for atualizado com telas reais.
+- **Lista guardada:** primeira tela em 279 ms com o app aberto, salto de até 130 ms. Programação de 12 canais seguidos em 285 ms e de 12 espalhados em 522 ms.
+- **Queda e cancelamento** mantiveram a lista anterior. Cinco atualizações seguidas ocuparam sempre 7,1 MB, e excluir devolveu o espaço.
+- **A TV encerrou o app durante a importação em segundo plano.** Ao reabrir, a lista estava inteira, a sobra foi apagada e a primeira tela apareceu em 2,5 s, dentro da meta de 4 s. O app real terá mais o que abrir.
+
+## Fase 1 repetida no mesmo dia
+
+O usuário repetiu os testes da Fase 1. O que mudou:
+
+| O quê | Antes | Agora |
+|---|---|---|
+| Sair do app com um vídeo e voltar | A TV encerrou o app nas duas vezes | Após 20 s fora, a TV manteve o app, e o vídeo voltou em 1,9 s, com `webOSRelaunch`. **Os dois casos acontecem** e precisam ser tratados |
+| Teclas do controle | Sem registro | Voltar 461; setas 37 a 40; números 48 a 57; cores 403 a 406; Play 415. A TV manda também 1537 logo antes de uma seta, o que parece ser o aviso de que o cursor sumiu |
+| hls.js | Não carregou a lista | Tocou. A causa da falha anterior segue desconhecida |
+| MKV com DTS | Imagem sem som | Sem imagem em 20 s, com a rede parando no meio. Continua não suportado |
+| MKV com Dolby Digital | Tocou | Tocou, mas começou em 16 s, e o salto falhou. A rede pode ser a causa: medir de novo na Fase 7 |
+| Cota | 36 MB | 35 MB |
+
+**Ainda sem registro:** teclas de canal e de pausa, e o efeito de um toque em Voltar na raiz.

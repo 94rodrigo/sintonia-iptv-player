@@ -1,6 +1,7 @@
 import { createReadStream, openSync, readSync, statSync, closeSync } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { answerAsProvider } from './provider.mjs';
 
 /** User-Agent that the /ua/ routes require, as some providers do. */
 export const REQUIRED_USER_AGENT = 'SintoniaTest/1.0';
@@ -118,32 +119,6 @@ function sendLiveStream(request, response, file) {
   });
 }
 
-async function sendPlaylist(response, count) {
-  response.writeHead(200, { 'Content-Type': 'audio/x-mpegurl' });
-  response.write('#EXTM3U url-tvg="http://localhost/epg.xml"\n');
-  for (let start = 0; start < count && !response.destroyed; start += 500) {
-    let block = '';
-    for (let i = start; i < Math.min(start + 500, count); i += 1) {
-      block +=
-        `#EXTINF:-1 tvg-id="canal${i}.br" tvg-name="Canal ${i}" ` +
-        `tvg-logo="http://localhost/logos/${i}.png" group-title="Grupo ${i % 80}",Canal ${i} HD\n` +
-        `http://localhost/live/demo/demo/${i}.ts\n`;
-    }
-    if (!response.write(block)) {
-      await new Promise((resolve) => {
-        const resume = () => {
-          response.off('drain', resume);
-          response.off('close', resume);
-          resolve();
-        };
-        response.on('drain', resume);
-        response.on('close', resume);
-      });
-    }
-  }
-  response.end();
-}
-
 const isResult = (value) =>
   typeof value === 'object' &&
   value !== null &&
@@ -226,6 +201,12 @@ export function createMockServer({
       return;
     }
     const { pathname, searchParams } = url;
+    /** Playable files, or what a provider of lists would send. */
+    const answer = (route) => {
+      const base = `http://${request.headers.host}`;
+      const asked = { pathname: route, searchParams, base, now: now() };
+      if (!answerAsProvider(response, asked)) media(request, response, route);
+    };
     const isProbe = pathname === '/probe';
     if ((isProbe || pathname === '/report') && (searchParams.get('token') ?? '') !== token) {
       response.writeHead(403).end();
@@ -249,16 +230,13 @@ export function createMockServer({
       sendJson(response, { ok: true }, { 'Access-Control-Allow-Origin': '*' });
     } else if (pathname === '/echo') {
       sendJson(response, { headers: request.headers }, { 'Access-Control-Allow-Origin': '*' });
-    } else if (pathname === '/list.m3u') {
-      const count = Math.min(Number(searchParams.get('count')) || 0, 200_000);
-      void sendPlaylist(response, count);
     } else if (pathname.startsWith('/redirect/')) {
       response.writeHead(302, { Location: pathname.slice('/redirect'.length) }).end();
     } else if (pathname.startsWith('/ua/')) {
       if (request.headers['user-agent'] !== REQUIRED_USER_AGENT) response.writeHead(403).end();
-      else media(request, response, pathname.slice('/ua'.length));
+      else answer(pathname.slice('/ua'.length));
     } else {
-      media(request, response, pathname);
+      answer(pathname);
     }
   });
   return server;

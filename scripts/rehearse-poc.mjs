@@ -79,7 +79,7 @@ async function rehearse(name, binary, steps) {
       const { data } = await tab.send('Page.captureScreenshot');
       writeFileSync(path.join(output, `${name}-${file}.png`), Buffer.from(data, 'base64'));
     };
-    await waitMessage('Aumente o volume', 10);
+    await waitMessage('Fase 3: faça', 10);
     await steps({ tab, browser, click, waitMessage, shot, text });
     const results = await tab.evaluate(
       `[...document.querySelectorAll('.poc__results li')].map((item) => item.innerText.replace(/\\n+/g, ' '))`,
@@ -140,71 +140,101 @@ await new Promise((resolve, reject) => {
   server.listen(PORT, lanAddress(), resolve);
 });
 
-const runs = await Promise.allSettled([
-  rehearse('chromium68', chromium68, async ({ tab, browser, click, waitMessage, shot }) => {
+/** Phase 3: large imports, and the app closed in the middle of one. */
+const rehearseData = () =>
+  rehearse('dados', chromium68, async ({ tab, click, waitMessage, shot, text }) => {
     await sleep(850);
-    await click('1.');
-    await waitMessage('automáticos concluídos', 100);
-    await shot('automaticos');
+    await click('7.');
+    await waitMessage('Importações concluídas', 400);
+    await shot('importacao');
     await sleep(850);
-    await click('3.');
-    const message = await waitMessage('abra http', 10);
-    await shot('conexao');
-    await pair(message, browser);
-    await waitMessage('A TV recebeu', 5);
-    await sleep(850);
-    await click('5.');
-    await waitMessage('toque em Voltar', 5);
-    await press(tab, 461);
-    for (const key of [37, 415]) await press(tab, key);
-    await waitMessage('Todos os testes', 40);
-  }),
-  rehearse('chrome', CHROME, async ({ tab, click, waitMessage, shot, text }) => {
-    const question = () => text('.poc__question');
-    /** Answers like a person: waits, walks to the option and presses OK. */
-    const answer = async () => {
-      if ((await question()) === '') return;
-      const focused = await tab.evaluate('document.activeElement.className');
-      if (focused !== 'poc__question') throw new Error(`a pergunta não tem o foco: ${focused}`);
-      await press(tab, 13);
-      if ((await question()) === '') throw new Error('um OK sem escolha respondeu a pergunta');
-      await sleep(850);
-      await press(tab, 40);
-      await press(tab, 13);
-      await sleep(150);
-    };
-    await sleep(850);
-    await click('2.');
-    await waitMessage('Vídeo 5 de', 30, answer);
-    await poll(question, Boolean, 100);
-    await shot('video');
-    await waitMessage('Vídeos concluídos', 110, answer);
-    await sleep(850);
-    const suggested = await tab.evaluate('document.activeElement.innerText');
-    if (!suggested.startsWith('3.')) throw new Error(`foco depois do teste 2: ${suggested}`);
-    await click('4.');
-    await waitMessage('aperte Home', 10);
-    await sleep(3000);
-    const hide = (hidden) =>
-      tab.evaluate(
-        `Object.defineProperty(document, 'hidden', { value: ${hidden}, configurable: true });
-        document.dispatchEvent(new Event('visibilitychange'))`,
-      );
-    await hide(true);
-    await sleep(1000);
-    await hide(false);
-    await poll(question, Boolean, 200);
-    await answer();
-    await waitMessage('Registrado', 5);
-    // Reopening keeps what was saved, also when the TV ended the app.
-    const count = () => tab.evaluate("document.querySelectorAll('.poc__results li').length");
-    const before = await count();
-    await tab.evaluate("localStorage.setItem('hidden-at', String(Date.now() - 5000))");
+    await click('8.');
+    await waitMessage('AGORA aperte Home', 60);
+    await poll(
+      () => text('.poc__message'),
+      (value) => /[1-9][\d.]* itens/.test(value),
+      100,
+    );
     await tab.send('Page.reload');
-    await waitMessage('Aumente o volume', 10);
-    if ((await count()) !== before) throw new Error('reabrir o app perdeu resultados');
-  }),
-]);
+    await waitMessage('Fase 3: faça', 10);
+    const results = await poll(
+      () => text('.poc__results'),
+      (value) => value.includes('interrompida'),
+    );
+    if (!results.includes('a lista está inteira')) throw new Error('a lista não sobreviveu');
+  });
+
+const runs = await Promise.allSettled(
+  process.argv.includes('--data')
+    ? [rehearseData()]
+    : [
+        rehearse('chromium68', chromium68, async ({ tab, browser, click, waitMessage, shot }) => {
+          await sleep(850);
+          await click('1.');
+          await waitMessage('automáticos concluídos', 100);
+          await shot('automaticos');
+          await sleep(850);
+          await click('3.');
+          const message = await waitMessage('abra http', 10);
+          await shot('conexao');
+          await pair(message, browser);
+          await waitMessage('A TV recebeu', 5);
+          await sleep(850);
+          await click('5.');
+          await waitMessage('toque em Voltar', 5);
+          await press(tab, 461);
+          for (const key of [37, 415]) await press(tab, key);
+          await waitMessage('Todos os testes', 40);
+        }),
+        rehearse('chrome', CHROME, async ({ tab, click, waitMessage, shot, text }) => {
+          const question = () => text('.poc__question');
+          /** Answers like a person: waits, walks to the option and presses OK. */
+          const answer = async () => {
+            if ((await question()) === '') return;
+            const focused = await tab.evaluate('document.activeElement.className');
+            if (focused !== 'poc__question')
+              throw new Error(`a pergunta não tem o foco: ${focused}`);
+            await press(tab, 13);
+            if ((await question()) === '')
+              throw new Error('um OK sem escolha respondeu a pergunta');
+            await sleep(850);
+            await press(tab, 40);
+            await press(tab, 13);
+            await sleep(150);
+          };
+          await sleep(850);
+          await click('2.');
+          await waitMessage('Vídeo 5 de', 30, answer);
+          await poll(question, Boolean, 100);
+          await shot('video');
+          await waitMessage('Vídeos concluídos', 110, answer);
+          await sleep(850);
+          const suggested = await tab.evaluate('document.activeElement.innerText');
+          if (!suggested.startsWith('3.')) throw new Error(`foco depois do teste 2: ${suggested}`);
+          await click('4.');
+          await waitMessage('aperte Home', 10);
+          await sleep(3000);
+          const hide = (hidden) =>
+            tab.evaluate(
+              `Object.defineProperty(document, 'hidden', { value: ${hidden}, configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'))`,
+            );
+          await hide(true);
+          await sleep(1000);
+          await hide(false);
+          await poll(question, Boolean, 200);
+          await answer();
+          await waitMessage('Registrado', 5);
+          // Reopening keeps what was saved, also when the TV ended the app.
+          const count = () => tab.evaluate("document.querySelectorAll('.poc__results li').length");
+          const before = await count();
+          await tab.evaluate("localStorage.setItem('hidden-at', String(Date.now() - 5000))");
+          await tab.send('Page.reload');
+          await waitMessage('Fase 3: faça', 10);
+          if ((await count()) !== before) throw new Error('reabrir o app perdeu resultados');
+        }),
+      ],
+);
 for (const { status, value, reason } of runs) {
   if (status === 'fulfilled') console.log(`\n${value.join('\n')}`);
   else {

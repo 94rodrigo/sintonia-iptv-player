@@ -40,6 +40,8 @@ export function webosConfig(): UserConfig {
   return {
     base: './',
     plugins: [react(), polyfills(), classicScript()],
+    // Workers have their own copy of everything, polyfills included.
+    worker: { format: 'iife', plugins: () => [polyfills()] },
     build: {
       target: TARGET,
       cssTarget: TARGET,

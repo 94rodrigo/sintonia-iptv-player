@@ -3,6 +3,7 @@ import path from 'node:path';
 import { build } from 'vite';
 import { createMockServer } from '../mock/server.mjs';
 import { makeMedia, mediaDir } from './make-media.mjs';
+import { checkDist } from './check-bundle.mjs';
 import { packageIpk } from './package-ipk.mjs';
 import {
   lanAddress,
@@ -40,7 +41,9 @@ process.env.POC_TOKEN = token;
 console.log('Gerando os vídeos de teste (só na primeira vez)...');
 await makeMedia();
 await build({ root: path.join(root, 'poc'), logLevel: 'warn' });
-packageIpk({ dist: path.join(root, 'poc/dist'), serviceId: 'com.sintonia.poc.service' });
+const dist = path.join(root, 'poc/dist');
+if (!(await checkDist(dist, { worker: true }))) process.exit(1);
+packageIpk({ dist, serviceId: 'com.sintonia.poc.service' });
 
 if (!process.argv.includes('--build-only')) {
   const server = createMockServer({

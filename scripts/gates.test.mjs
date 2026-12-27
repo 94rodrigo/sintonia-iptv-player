@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
-import { checkCss, checkHtml, checkScript } from './check-bundle.mjs';
+import { checkCss, checkHtml, checkScript, hasWorker } from './check-bundle.mjs';
 import { findSecrets } from './check-secrets.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -24,6 +24,14 @@ describe('bundle syntax', () => {
     'const a = ;',
   ])('rejects %s', (code) => {
     expect(checkScript(code)).toHaveLength(1);
+  });
+
+  it('also reads the worker that travels as text', () => {
+    const bundle = (code) => `const a = ${JSON.stringify(`${code}/*${'x'.repeat(3000)}*/`)};`;
+    expect(checkScript(bundle('self.onmessage = () => a?.b;'))).toHaveLength(1);
+    expect(checkScript(bundle('self.onmessage = () => a.b;'))).toEqual([]);
+    expect(hasWorker(bundle('self.onmessage = () => a.b;'))).toBe(true);
+    expect(hasWorker('const a = 1;')).toBe(false);
   });
 
   it.each(['const a = { ...b };', 'async () => { for await (const x of y); };', 'try {} catch {}'])(

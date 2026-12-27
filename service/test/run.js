@@ -755,6 +755,36 @@ test('the proxy rewrites a playlist that the player asked for in parts', () =>
       }),
   ));
 
+test('the proxy gives a list of channels as it is, whatever its size', () => {
+  const line = '#EXTINF:-1,Canal\nhttp://a.example.com/1.ts\n';
+  const list = '#EXTM3U\n' + line.repeat(40000);
+  return openRawProvider((socket) =>
+    socket.end('HTTP/1.1 200 OK\r\nContent-Type: audio/x-mpegurl\r\n\r\n' + list),
+  ).then((provider) =>
+    openProxy('Test/1').then(({ proxy, port, route }) => {
+      const address = provider.base + '/list.m3u8';
+      const data = route(address).replace(/^(\/\w+)\//, '$1/data/');
+      const wrong = data.replace(/^\/\w{32}/, '/' + '0'.repeat(32));
+      return call(port, { path: data })
+        .then((answer) => {
+          assert.strictEqual(answer.status, 200);
+          assert.strictEqual(answer.text.length, list.length);
+          assert.ok(/User-Agent: Test\/1/i.test(provider.requests[0]));
+          return call(port, { path: wrong });
+        })
+        .then((answer) => {
+          assert.strictEqual(answer.status, 403);
+          return call(port, { path: data.replace('/data/', '/other/') });
+        })
+        .then((answer) => {
+          assert.strictEqual(answer.status, 403);
+          proxy.close();
+          provider.server.close();
+        });
+    }),
+  );
+});
+
 test('the proxy answers HEAD on an endless stream and frees the provider', () =>
   withProxy(
     (request, response) => {
@@ -826,6 +856,45 @@ test('a password with a stray % reaches the provider', () => {
     .then((result) => {
       assert.strictEqual(result.text, 'demo:100%');
       server.close();
+    });
+});
+
+test('a list can be updated while a video plays, each with its own proxy', () => {
+  const methods = {};
+  register({
+    register(name, handler) {
+      methods[name] = new EventEmitter();
+      if (handler) methods[name].on('request', handler);
+      return methods[name];
+    },
+    activityManager: { create: (name, done) => done(name), complete() {} },
+  });
+  const messages = [];
+  const open = (uniqueToken) =>
+    new Promise((resolve) => {
+      const respond = (body) => {
+        if (body.type === 'ready') resolve(Number(body.prefix.split(':')[2].split('/')[0]));
+      };
+      const payload = { userAgent: 'Test/1' };
+      const message = { payload, isSubscription: true, uniqueToken, respond };
+      messages.push(message);
+      methods.proxy.emit('request', message);
+    });
+  const isOpen = (port) =>
+    call(port, {}).then(
+      () => true,
+      () => false,
+    );
+  return ['a', 'b', 'c', 'd']
+    .reduce(
+      (previous, token) => previous.then((ports) => open(token).then((port) => [...ports, port])),
+      Promise.resolve([]),
+    )
+    .then((ports) => Promise.all(ports.map(isOpen)))
+    .then((open) => {
+      // The fourth takes the place of the oldest one.
+      assert.deepStrictEqual(open, [false, true, true, true]);
+      messages.forEach((message) => methods.proxy.emit('cancel', message));
     });
 });
 

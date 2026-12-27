@@ -1,22 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-
-export type ProfileType = 'xtream' | 'm3u';
-export type LiveOutput = 'hls' | 'ts';
-export const REFRESH = ['daily', 'opening', 'manual'] as const;
-export type Refresh = (typeof REFRESH)[number];
-
-export interface Profile {
-  id: string;
-  name: string;
-  type: ProfileType;
-  address: string;
-  username: string;
-  password: string;
-  output: LiveOutput;
-  guide: string;
-  userAgent: string;
-  refresh: Refresh;
-}
+import { emptyProfile, type Profile } from '../../domain/profile';
 
 export interface SubtitleStyle {
   size: 'small' | 'medium' | 'large';
@@ -53,19 +36,6 @@ interface DemoState {
 }
 
 const DemoContext = createContext<DemoState | null>(null);
-
-export const emptyProfile: Profile = {
-  id: '',
-  name: '',
-  type: 'xtream',
-  address: '',
-  username: '',
-  password: '',
-  output: 'hls',
-  guide: '',
-  userAgent: '',
-  refresh: 'daily',
-};
 
 const PROFILES: Profile[] = [
   {

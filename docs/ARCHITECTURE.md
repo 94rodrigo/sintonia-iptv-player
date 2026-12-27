@@ -20,12 +20,12 @@ Desenho confirmado na TV pela [prova de conceito](POC_RESULTS.md).
 | `app/src/ui/demo` | Conteúdo fictício do mockup. Sai quando houver dados reais | 2 a 7 |
 | `app/src/platform` | Teclas, Voltar, idioma, Luna. Única camada que conhece o webOS | 0 |
 | `app/src/i18n` | Traduções e configuração | 0 |
-| `app/src/domain` | Regras puras, sem React nem webOS | 3 |
-| `app/src/data`, `app/src/workers` | Provedores, cache e parsing | 3 |
+| `app/src/domain` | Regras puras: perfis, endereços, leitores de M3U, Xtream e XMLTV. Sem React nem webOS, e o lint garante | 3 |
+| `app/src/data`, `app/src/workers` | Rede, armazenamento e importação no Worker. A entrada é `data/library.ts` | 3 |
 | `app/src/state`, `app/src/ui` | Estado, componentes e telas | 2 a 4 |
 | `app/src/player`, `app/src/subtitles` | Reprodução e legendas | 6 e 8 |
 | `service/`, `shared/` | Serviço da TV e contratos comuns | 1 e 5 |
-| `poc/` | App de diagnóstico da Fase 1, temporário | 1 |
+| `poc/` | App de diagnóstico na TV: Fase 1 e importações da Fase 3. Temporário | 1 |
 | `mock/`, `e2e/` | Servidor de teste e testes ponta a ponta | 1 e 4 |
 | `scripts/` | Verificações, empacotamento e teste de fumaça | 0 |
 
@@ -49,6 +49,32 @@ Workspaces e bibliotecas entram quando houver código que os use.
 | D12 | Navegação por setas própria, no lugar da Norigin prevista no plano | São pouco mais de 100 linhas, com testes. As regras de painel, menu lateral, lista virtual e volta ao mesmo item ficam num só lugar, sem adaptar uma biblioteca |
 | D13 | Pilha de telas própria | Voltar precisa devolver foco, rolagem e posição de cada tela |
 | D14 | Fonte Barlow embutida | Mesmo visual em toda TV. Soma cerca de 145 KB ao pacote |
+| D15 | Um banco por geração do catálogo, em dois nomes que se revezam | No Chromium 68, linhas apagadas continuaram ocupando até 20 MB. Apagar o banco inteiro devolve o espaço na hora |
+| D16 | Worker embutido no bundle, aberto como Blob | Foi assim que a gravação no IndexedDB funcionou na TV, na Fase 1 |
+| D17 | Guia só dos canais da lista, de 3 h atrás a 36 h à frente, com até 8 MB divididos entre os perfis (mínimo de 2 MB) | O arquivo costuma trazer uma semana e milhares de canais que a lista não tem. Passada a metade do limite, entram só os títulos |
+
+## Dados
+
+```
+Rede → leitor em fluxo (Worker) → blocos de até 500 linhas, por categoria, comprimidos → IndexedDB
+Tela → CatalogReader → só os blocos do trecho visível
+```
+
+- **Troca segura.** A lista nova é gravada num banco à parte. No fim, um único registro passa a apontar para ela. Queda de rede, cancelamento, falta de espaço ou TV desligada mantêm a anterior. O que sobrou é apagado em seguida ou na próxima abertura.
+- **Memória.** Nenhum arquivo é guardado inteiro: M3U é lido por linha; JSON e XMLTV, por item.
+- **M3U.** Filme e episódio são reconhecidos pelo endereço (`/movie/`, `/series/` ou extensão de vídeo), e o episódio, pelo `S01E02` no nome. A lista não informa isso de outra forma.
+- **Identificador em M3U.** É um hash do endereço sem usuário e senha, para favoritos sobreviverem a uma troca de senha. Sem `/live` ou semelhante no caminho, as pastas só são retiradas se forem a conta do endereço da lista.
+- **Guia.** Casa pelo `tvg-id`. Se não houver, pelo nome sem acento e sem HD, FHD etc.
+- **Uma importação por vez.** As demais esperam na fila.
+- **Episódios de M3U.** Ficam em 64 grupos próprios, pelo hash da série, para abrir uma série sem ler as outras da categoria.
+- **Falta de espaço.** Os guias, que podem ser baixados de novo, são apagados, e a importação tenta mais uma vez.
+- **Painel com defeito.** Resposta vazia, texto de recusa com HTTP 200, ou seção que tinha itens e voltou vazia conta como falha e mantém a lista anterior. Se o provedor retirar mesmo uma seção inteira, é preciso excluir a lista e adicioná-la de novo.
+- **Perfil editado.** Mudar servidor ou conta cancela a importação em andamento, que gravaria a lista do endereço antigo.
+- **Textos guardados.** No V8, um trecho de texto prende na memória o pedaço inteiro do arquivo. O que fica guardado passa por `own()`.
+
+**Tetos contra arquivos hostis:** 400 mil itens, 20 mil categorias, 400 MB de lista e 1 GB de guia já descompactados, 300 caracteres por nome. Acima disso, a importação falha com `too-large` ou corta o texto.
+
+**Limites:** entradas que não são `http` ou `https` contam como ignoradas. O cabeçalho por canal (`#EXTVLCOPT`, `|User-Agent=`) é descartado: vale o do perfil.
 
 ## Barreiras contra regressão
 
@@ -56,7 +82,7 @@ Workspaces e bibliotecas entram quando houver código que os use.
 |---|---|
 | ESLint | API web ausente no Chrome 68, opções de `Intl` que falham sem erro e texto fixo, no nosso código. O `eslint-plugin-compat` não conhece tudo: as lacunas achadas ficam em `eslint.config.js` |
 | `stylelint` | CSS não suportado, inclusive `gap` em flex |
-| `scripts/check-bundle.mjs` | Sintaxe posterior ao ES2019 e CSS proibido no bundle final, inclusive das dependências |
+| `scripts/check-bundle.mjs` | Sintaxe posterior ao ES2019 e CSS proibido no bundle final, inclusive das dependências e do Worker embutido |
 | `scripts/smoke-chromium68.mjs` | Percorre as telas nos dois idiomas, só com teclas, em um Chromium 68 real: erros, texto ausente ou cortado e foco perdido ou fora da tela |
 | `scripts/check-secrets.mjs` | Formatos comuns de credencial, no disco e no que será commitado. Roda também no hook de pre-commit |
 
@@ -77,10 +103,13 @@ Workspaces e bibliotecas entram quando houver código que os use.
 
 | Risco | Como tratar |
 |---|---|
-| Códigos das teclas (números, canal, cores, mídia) e um toque em Voltar na raiz, sem registro na Fase 1 | Conferir na TV na Fase 4 |
+| Teclas de canal e de pausa, e um toque em Voltar na raiz, ainda sem registro. As demais estão em [POC_RESULTS.md](POC_RESULTS.md) | Conferir na TV na Fase 4 |
 | Teclado virtual: quem recebe Voltar e Enter com ele aberto, e se cobre o campo | Roteiro da Fase 2 aprovado na TV, sem registro ponto a ponto. Reconferir na Fase 4, com os campos reais |
 | Cursor que some: a TV pode mandar `mouseleave` ou teclas próprias, fechando o menu ou mostrando os controles | Reconferir na Fase 4, com o Magic Remote |
 | Tempo até a primeira imagem, medido em rede lenta | Medir de novo na Fase 6 |
+| O Chromium pode apagar todos os bancos do app se achar o armazenamento corrompido, e com eles os perfis. Frequência na TV desconhecida | Decidir na Fase 4 se vale guardar uma cópia dos perfis, com senha, no `localStorage` |
+| Falta de memória no Worker pode fechar o app inteiro. Não verificado na TV | Na Fase 4, não repetir sozinha uma importação que não terminou na abertura anterior |
+| Atualizar o guia pausou a tela por até 151 ms, e a leitura dele levou 35 s | Medir de novo com as telas reais, na Fase 6. Não atualizar o guia durante a navegação, se atrapalhar |
 | Uso prolongado, troca rápida de canais e servidores reais | Fases 6 e 9 |
 
 ## Pendências por fase
@@ -89,14 +118,15 @@ Achadas nas revisões da Fase 2. O mockup não guarda dados nem toca vídeo, ent
 
 | Fase | Pendência |
 |---|---|
-| 3 | Importação interrompida pela TV: manter a lista anterior |
-| 4 | Salvar tela, posição e rascunho (sem senha) a cada mudança. Tratar `visibilitychange`, `webOSRelaunch` e `webOSLocaleChange`. Esqueletos de carregamento |
+| 4 | Ligar as telas de listas e de importação à `Library`, e incluir o serviço no pacote do app. Gerar o id do perfil ao acaso, nunca a partir do endereço. Avisar quando um endereço `https` levar a um `http`. Salvar tela, posição e rascunho (sem senha) a cada mudança. Tratar `visibilitychange`, `webOSRelaunch` e `webOSLocaleChange`. Esqueletos de carregamento |
 | 5 | Encerrar o pareamento quando o app sai da frente |
 | 6 e 7 | Soltar e retomar o vídeo ao ocultar o app. Salvar o progresso de tempos em tempos. Busca em Worker, com espera entre letras. Limitar os favoritos do Início. Medir `will-change` na TV |
 
 ## Segurança
 
 - As credenciais ficam no armazenamento do app, que não é um cofre criptografado. Quem tiver acesso de desenvolvedor à TV pode lê-las.
+- Um registro apagado pode continuar nos arquivos do Chromium por algum tempo. Excluir um perfil apaga os bancos dele antes de confirmar.
+- **Não verificado:** se a TV grava em log os endereços das requisições que falham.
 - URLs de stream são segredos. Em Xtream, o catálogo guarda só o identificador, e a URL é montada na hora. Uma função única mascara todo log e erro.
 - O pareamento usa HTTP na rede local. Os dados serão cifrados para uma chave temporária da TV, com o PIN **dentro** do conteúdo cifrado e um identificador de sessão de uso único. Isso protege contra escuta passiva, mas não contra quem altere a página na rede.
 - `crypto.subtle` não existe em página HTTP comum. A cifragem usa uma biblioteca JavaScript pequena, tweetnacl, provada no Node 8.12 e no Chromium 68.
@@ -105,7 +135,7 @@ Achadas nas revisões da Fase 2. O mockup não guarda dados nem toca vídeo, ent
   - Qualquer aparelho da rede pode errar o PIN de propósito e encerrar a sessão. Contar erros por aparelho resolve, mas muda a regra PAR-3.
   - Limitar envios indecifráveis e o tempo total de cada requisição.
   - Recusar quem chama o serviço sem ser o próprio app, se o webOS não fizer isso.
-  - O proxy deve recusar redirecionamento de um endereço público para a rede local ou para a própria TV.
+  - O proxy deve recusar redirecionamento de um endereço público para a rede local ou para a própria TV. O guia indicado por uma lista da internet já não pode apontar para a rede local; falta aplicar a mesma regra às imagens, quando houver telas.
 - A alternativa de página hospedada exigiria um intermediário na nuvem. Se for necessária, terá desenho próprio e sua aprovação antes.
 
 ## Fases
@@ -115,7 +145,7 @@ Achadas nas revisões da Fase 2. O mockup não guarda dados nem toca vídeo, ent
 | 0 | Fundação | Concluída |
 | 1 | Prova de conceito na TV | Concluída: [resultados](POC_RESULTS.md) |
 | 2 | Design system e mockups | Concluída: aprovada pelo usuário na TV em 27/12/2026 |
-| 3 | Dados: M3U, Xtream, XMLTV, armazenamento, mocks | |
+| 3 | Dados: M3U, Xtream, XMLTV, armazenamento, mocks | Concluída: [medidas na TV](POC_RESULTS.md#importação-na-tv-fase-3) em 27/12/2026 |
 | 4 | Base do app: foco, i18n, onboarding, perfis | |
 | 5 | Configuração pelo computador | |
 | 6 | TV ao vivo | |

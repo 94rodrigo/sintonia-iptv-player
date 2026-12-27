@@ -2,7 +2,7 @@
 
 App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui, distribui nem sugere conteúdo, listas ou provedores.
 
-**Fase atual: 2, concluída. A Fase 3 (dados) só começa com o ok do usuário.** Fases e estado em `docs/ARCHITECTURE.md`.
+**Fase atual: 3 (dados) concluída. A Fase 4 (base do app) aguarda o ok do usuário.** Fases e estado em `docs/ARCHITECTURE.md`.
 
 ## Comandos
 
@@ -14,8 +14,8 @@ App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui,
 | Baixar Chromium 68 e Node 8.12 (uma vez) | `npm run tools` |
 | Teste de fumaça no Chromium 68 | `npm run build && npm run smoke` |
 | Gerar o .ipk em `build/` | `npm run package` |
-| Diagnóstico da Fase 1 e servidor de testes | `npm run poc` |
-| Ensaiar o diagnóstico no computador | `npm run poc -- --build-only && npm run poc:rehearse` |
+| Diagnóstico na TV e servidor de testes | `npm run poc` |
+| Ensaiar o diagnóstico no computador (só importações: `-- --data` no fim) | `npm run poc -- --build-only && npm run poc:rehearse` |
 | Instalar na TV | `npx ares-install --device <tv> build/<arquivo>.ipk` |
 | Abrir na TV | `npx ares-launch --device <tv> com.sintonia.tv` |
 
@@ -28,7 +28,7 @@ App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui,
 - CSS proibido: `gap` em flex, `inset`, `aspect-ratio`, `clamp()/min()/max()`, `:focus-visible`, `:is()`, `backdrop-filter`, propriedades lógicas. O lint barra.
 - `TextDecoder.decode(undefined)` falha: chame `decode()` sem argumento.
 - Não declare o tipo de MKV no `<source>`: a TV recusa o arquivo. Legenda embutida em MKV não chega ao app.
-- A TV encerra o app em segundo plano e ao segurar Voltar: salve o estado a cada mudança. Cota medida: 36 MB.
+- A TV encerra o app em segundo plano e ao segurar Voltar: salve o estado a cada mudança. Cota medida: 36 MB. Para liberar espaço no IndexedDB, apague o banco, não as linhas.
 - Um só elemento de mídia ativo por vez. Evite `transform`, `opacity` e `border` no `<video>`.
 - Não presuma que algo funciona no webOS 5. Separe o que foi testado do que só a TV comprova. **Nunca afirme ter testado na TV.**
 
@@ -43,7 +43,7 @@ App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui,
 
 - Nunca versionar credenciais, URLs reais de listas, chaves de API ou chave/passphrase do Developer Mode.
 - A chave do OpenSubtitles fica em `app/.env.local` e entra só no build. Nunca crie campo para o usuário digitá-la: os termos proíbem.
-- Senhas e URLs com credenciais nunca aparecem em logs ou telas.
+- Senhas e URLs com credenciais nunca aparecem em logs ou telas. Erros de dados usam `Failure`, só com código; todo outro texto passa por `maskSecrets`.
 
 ## Fechamento de fase
 

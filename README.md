@@ -2,7 +2,7 @@
 
 Player de IPTV para TVs LG com webOS 5.6.2 ou posterior. Reproduz listas Xtream e M3U **do próprio usuário**. Não inclui, distribui nem sugere conteúdo, listas ou provedores.
 
-**Estado: Fase 2 (design) concluída e avaliada na TV.** O app é um mockup navegável em inglês e português, com conteúdo fictício. Ainda não reproduz listas nem salva dados. Veja as fases em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Estado: Fase 3 (dados) concluída e validada na TV.** A importação de listas M3U e Xtream, o guia de programação e o armazenamento estão prontos, mas as telas ainda são um mockup com conteúdo fictício. A ligação entre os dois é a Fase 4. Veja as fases em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Começar (Ubuntu)
 
@@ -25,6 +25,7 @@ O segundo comando baixa cerca de 115 MB para os testes: o Chromium 68 e o Node 8
 | Gerar o `.ipk` em `build/` | `npm run package` |
 | Gerar o diagnóstico e ligar o servidor de testes | `npm run poc` |
 | Ensaiar o diagnóstico no computador, com Chrome instalado | `npm run poc -- --build-only && npm run poc:rehearse` |
+| Ensaiar só as importações grandes, no Chromium 68 | `npm run poc -- --build-only && npm run poc:rehearse -- --data` |
 
 O relatório de cobertura fica em `coverage/index.html`, e as telas capturadas no Chromium 68, em `build/smoke/`.
 

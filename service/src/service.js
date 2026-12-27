@@ -72,7 +72,7 @@ function register(service) {
   }
 
   /** A method that works while the app stays subscribed, and stops with it. */
-  function whileSubscribed(name, start) {
+  function whileSubscribed(name, limit, start) {
     const open = new Map();
     const stop = (key) => {
       const close = open.get(key);
@@ -94,8 +94,10 @@ function register(service) {
         stop(key);
       };
       hold();
-      // One at a time: a new request replaces the previous one.
-      Array.from(open.keys()).forEach(stop);
+      // Past the limit, a new request replaces the oldest one.
+      Array.from(open.keys())
+        .slice(0, Math.max(0, open.size - limit + 1))
+        .forEach(stop);
       open.set(key, start(message.payload || {}, reply, fail));
     });
     method.on('cancel', (message) => stop(message.uniqueToken));
@@ -120,7 +122,7 @@ function register(service) {
     );
   });
 
-  whileSubscribed('pairing', (payload, reply, fail) => {
+  whileSubscribed('pairing', 1, (payload, reply, fail) => {
     const pairing = createPairing({ files, onEvent: reply, validate: readText });
     pairing
       .listen(PAIRING_PORTS)
@@ -129,7 +131,8 @@ function register(service) {
     return () => pairing.close('cancelled');
   });
 
-  whileSubscribed('proxy', (payload, reply, fail) => {
+  // A list may be updated while a video plays, each with its own proxy.
+  whileSubscribed('proxy', 3, (payload, reply, fail) => {
     const proxy = createProxy({ userAgent: String(payload.userAgent || '') });
     proxy
       .listen()

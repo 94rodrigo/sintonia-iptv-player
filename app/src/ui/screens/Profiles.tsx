@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import {
+  accountIn,
+  isInsecure,
+  normalizeAddress,
+  problemsOf,
+  type Field,
+} from '../../domain/address';
+import { emptyProfile, REFRESH, type Profile } from '../../domain/profile';
 import { Button } from '../components/Button';
 import { Message } from '../components/Message';
 import { Notice } from '../components/Notice';
@@ -7,8 +15,7 @@ import { Choice, Option } from '../components/Option';
 import { Dialog, Panel } from '../components/Overlay';
 import { TextField } from '../components/TextField';
 import { TuningEye } from '../components/TuningEye';
-import { accountIn, normalizeAddress, problemsOf, type Field } from '../demo/address';
-import { emptyProfile, REFRESH, useDemo, type Profile } from '../demo/DemoState';
+import { useDemo } from '../demo/DemoState';
 import { focusElement } from '../focus/spatial';
 import { useBack, useNavigation } from '../navigation';
 
@@ -101,7 +108,7 @@ export function ProfileScreen({ id }: { id: string | null }) {
   const changed = JSON.stringify(draft) !== JSON.stringify(saved ?? emptyProfile);
   const xtream = draft.type === 'xtream';
   const account = accountIn(draft.address);
-  const insecure = /^\s*http:\/\//i.test(draft.address);
+  const insecure = isInsecure(draft.address);
 
   useBack(() => setQuestion('leave'), changed && question === null);
   useEffect(() => {
@@ -147,7 +154,7 @@ export function ProfileScreen({ id }: { id: string | null }) {
       onDone: () => {
         setChecked((current) => new Set([...current, name]));
         if (name !== 'address') return;
-        const address = normalizeAddress(draft.address);
+        const address = normalizeAddress(draft.address, draft.type);
         if (address === draft.address) return;
         change({ address });
         setAdjusted(/^\s*https?:/i.test(draft.address) ? 'format' : 'http');

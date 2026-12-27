@@ -4,6 +4,7 @@ import { KEY } from '../../app/src/platform/keys';
 import { subscribeLuna, type LunaReply } from '../../app/src/platform/luna';
 import { keepFocus } from '../../app/src/ui/focus/keepFocus';
 import { runAutomatic } from './automatic';
+import { checkInterruption, interrupt, runData } from './data';
 import {
   measurePlayback,
   PLAYBACK_TESTS,
@@ -34,7 +35,11 @@ const MENU = [
   '4. Sair e voltar',
   '5. Teclas do controle',
   '6. Rever resultados',
+  '7. Importação grande (Fase 3)',
+  '8. Fechar no meio da importação (Fase 3)',
 ];
+/** Where the focus starts: the tests of the current phase. */
+const FIRST = 6;
 const NO_SERVER =
   'A TV não alcança o computador. Confira o passo 3 do roteiro (firewall) e se "npm run poc" está aberto. Depois tente de novo.';
 const SUSPENSION = { id: 'suspension', label: 'Sair do app e voltar' };
@@ -101,7 +106,8 @@ export function App() {
   const [results, setResults] = useState<Result[]>(restoreResults);
   const [message, setMessage] = useState('Verificando o acesso ao computador...');
   const [notice, setNotice] = useState('');
-  const [busy, setBusy] = useState(false);
+  // Until the check for an interrupted import ends: other tests use the same lists.
+  const [busy, setBusy] = useState(true);
   const [question, setQuestion] = useState<Question | null>(null);
   const [showVideo, setShowVideo] = useState(false);
   const [showSubtitle, setShowSubtitle] = useState(false);
@@ -112,7 +118,7 @@ export function App() {
   const menu = useRef<HTMLElement>(null);
   const reply = useRef<(answer: string) => void>(() => undefined);
   const collected = useRef<Result[]>(results);
-  const next = useRef(0);
+  const next = useRef(FIRST);
   const readyAt = useRef(0);
   const back = useRef<() => void>(() => void leaveApp());
 
@@ -125,7 +131,7 @@ export function App() {
   useEffect(() => {
     void serverResponds().then((responds) =>
       setMessage(
-        responds ? 'Aumente o volume da TV. Faça os testes na ordem, de 1 a 5.' : NO_SERVER,
+        responds ? 'Fase 3: faça os testes 7 e 8. Os testes de 1 a 5 são da Fase 1.' : NO_SERVER,
       ),
     );
     if (collected.current.length > 0) void saveResults(collected.current).then(setSent);
@@ -148,6 +154,14 @@ export function App() {
     setResults(collected.current);
     void saveResults(collected.current).then(setSent);
   }, []);
+
+  useEffect(() => {
+    void checkInterruption()
+      .then((result) => {
+        if (result) add(result);
+      })
+      .finally(() => setBusy(false));
+  }, [add]);
 
   const ask = async (signal: AbortSignal, text: string, answers: string[]) => {
     const answer = new Promise<string>((resolve) => {
@@ -446,6 +460,17 @@ export function App() {
     return 'Todos os testes foram feitos. Agora aperte Voltar e veja o que a TV faz.';
   };
 
+  const data = async (signal: AbortSignal) => {
+    await requireServer();
+    await runData(signal, setMessage, add);
+    return 'Importações concluídas. Siga para o teste 8.';
+  };
+
+  const interruption = async (signal: AbortSignal) => {
+    await requireServer();
+    return interrupt(signal, setMessage, add);
+  };
+
   const review = () => {
     const element = list.current;
     if (!element) return;
@@ -456,7 +481,8 @@ export function App() {
 
   const start = (index: number) => {
     if (now() < readyAt.current) return;
-    const task = [automatic, videos, connection, suspension, remote][index];
+    const tasks = [automatic, videos, connection, suspension, remote, null, data, interruption];
+    const task = tasks[index];
     if (task) void run(index, task);
     else review();
   };

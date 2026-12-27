@@ -6,14 +6,39 @@ import stylelint from 'stylelint';
 
 const root = path.resolve(import.meta.dirname, '..');
 
+/** Shorter texts are messages and patterns, never a whole worker. */
+const EMBEDDED_SIZE = 2000;
+
+/** Code of the workers, which the bundle carries as text. */
+function embeddedScripts(tree) {
+  const found = [];
+  const visit = (node) => {
+    if (typeof node !== 'object' || node === null) return;
+    if (Array.isArray(node)) {
+      node.forEach(visit);
+      return;
+    }
+    const text = node.type === 'TemplateElement' ? node.value.cooked : node.value;
+    if (typeof text === 'string' && text.length > EMBEDDED_SIZE && /\bonmessage\b/.test(text)) {
+      found.push(text);
+    }
+    Object.values(node).forEach(visit);
+  };
+  visit(tree);
+  return found;
+}
+
 /** Chromium 68 covers ES2019 syntax. Anything newer fails to parse. */
 export function checkScript(code) {
+  let tree;
   try {
-    parse(code, { ecmaVersion: 2019, sourceType: 'script' });
-    return [];
+    tree = parse(code, { ecmaVersion: 2019, sourceType: 'script' });
   } catch (error) {
     return [`sintaxe não suportada no Chromium 68: ${error.message}`];
   }
+  return embeddedScripts(tree).flatMap((worker) =>
+    checkScript(worker).map((problem) => `no worker, ${problem}`),
+  );
 }
 
 export function checkHtml(source) {
@@ -39,8 +64,12 @@ export async function checkCss(code) {
 
 const CHECKS = { '.js': checkScript, '.html': checkHtml, '.css': checkCss };
 
-async function main() {
-  const dist = path.resolve(root, process.argv[2] ?? 'app/dist');
+/** Whether the code carries a worker that these checks can read. */
+export const hasWorker = (code) =>
+  embeddedScripts(parse(code, { ecmaVersion: 'latest', sourceType: 'script' })).length > 0;
+
+/** Prints what is wrong in a built app. Resolves to whether all of it is right. */
+export async function checkDist(dist, { worker = false } = {}) {
   const files = await readdir(dist, { recursive: true });
   let failed = !files.includes('index.html');
   if (failed) console.error('index.html ausente. Rode npm run build.');
@@ -53,7 +82,14 @@ async function main() {
     if (problems.length > 0) failed = true;
     else console.log(`${file}: ok (${(Buffer.byteLength(content) / 1024).toFixed(0)} KB)`);
   }
-  if (failed) process.exitCode = 1;
+  if (worker && !hasWorker(await readFile(path.join(dist, 'app.js'), 'utf8'))) {
+    console.error('app.js: o worker não foi encontrado, e por isso não foi verificado');
+    failed = true;
+  }
+  return !failed;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const dist = path.resolve(root, process.argv[2] ?? 'app/dist');
+  if (!(await checkDist(dist))) process.exitCode = 1;
+}

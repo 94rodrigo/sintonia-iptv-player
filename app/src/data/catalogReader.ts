@@ -1,0 +1,113 @@
+import type { Part } from '../domain/blocks';
+import { decode, shelfOf, slice, type Categories, type Items, type Kind } from '../domain/catalog';
+import { guideChannel, programmesIn, type GuideIndex, type Programme } from '../domain/guide';
+import { BlockSource, type BlockSet, type Manifest } from './database';
+
+/** Blocks kept in memory: enough to walk through a list in both directions. */
+const KEPT = 24;
+
+/** Reads blocks and keeps the latest ones. */
+class Blocks {
+  private readonly kept = new Map<number, Promise<string[]>>();
+
+  private readonly source: BlockSource;
+
+  constructor(database: IDBDatabase, manifest: Manifest, set: BlockSet) {
+    this.source = new BlockSource(database, manifest, set);
+  }
+
+  close(): void {
+    this.source.close();
+  }
+
+  async rows(parts: readonly Part[]): Promise<string[]> {
+    const pieces = await Promise.all(
+      parts.map(async ([number, start, count]) =>
+        (await this.block(number)).slice(start, start + count),
+      ),
+    );
+    return pieces.flat();
+  }
+
+  private block(number: number): Promise<string[]> {
+    let block = this.kept.get(number);
+    if (!block) {
+      block = this.source.rows(number);
+      block.catch(() => this.kept.delete(number));
+    }
+    // The last one used goes to the end of the line.
+    this.kept.delete(number);
+    this.kept.set(number, block);
+    const [oldest] = this.kept.keys();
+    if (this.kept.size > KEPT && oldest !== undefined) this.kept.delete(oldest);
+    return block;
+  }
+}
+
+/** A saved list. After an update it fails as `outdated`: open it again. Reads only the stretch that a screen asks for. */
+export class CatalogReader<M extends Manifest & { categories: Categories }> {
+  private readonly blocks: Blocks;
+
+  constructor(
+    database: IDBDatabase,
+    readonly manifest: M,
+  ) {
+    this.blocks = new Blocks(database, manifest, 'catalogs');
+  }
+
+  /** Items of a category, or of the whole list when it is null. */
+  count(kind: Kind, category: string | null = null): number {
+    return this.in(kind, category).reduce((sum, { count }) => sum + count, 0);
+  }
+
+  async items<K extends Kind>(
+    kind: K,
+    category: string | null,
+    start: number,
+    count: number,
+  ): Promise<Items[K][]> {
+    const rows = await this.blocks.rows(slice(this.in(kind, category), start, count));
+    return rows.map((line) => decode[kind](line));
+  }
+
+  /** Episodes of a series of an M3U list, in order. */
+  async episodes(series: string): Promise<Items['episodes'][]> {
+    const category = shelfOf(series);
+    const all = await this.items('episodes', category, 0, this.count('episodes', category));
+    return all
+      .filter((episode) => episode.series === series)
+      .sort((a, b) => a.season - b.season || a.episode - b.episode);
+  }
+
+  close(): void {
+    this.blocks.close();
+  }
+
+  private in(kind: Kind, category: string | null) {
+    const all = this.manifest.categories[kind];
+    return category === null ? all : all.filter(({ id }) => id === category);
+  }
+}
+
+/** A saved programme guide. */
+export class GuideReader<M extends Manifest & GuideIndex> {
+  private readonly blocks: Blocks;
+
+  constructor(
+    database: IDBDatabase,
+    readonly manifest: M,
+  ) {
+    this.blocks = new Blocks(database, manifest, 'guides');
+  }
+
+  async programmes(channel: { guide: string; name: string }): Promise<Programme[]> {
+    const guide = guideChannel(this.manifest, channel);
+    if (guide === null) return [];
+    const bucket = this.manifest.channels[guide];
+    const parts = bucket === undefined ? [] : (this.manifest.buckets[bucket] ?? []);
+    return programmesIn(await this.blocks.rows(parts), guide);
+  }
+  close(): void {
+    this.blocks.close();
+  }
+}

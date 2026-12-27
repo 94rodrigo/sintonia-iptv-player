@@ -1,0 +1,255 @@
+import { needsProxy, parseAddress } from '../domain/address';
+import { Failure, toFailure } from '../domain/failure';
+import { isSameSource, type Profile } from '../domain/profile';
+import { CatalogReader, GuideReader } from './catalogReader';
+import {
+  openDatabase,
+  read,
+  readAll,
+  removeBlocks,
+  removeGuides,
+  sweep,
+  transact,
+  type StoreName,
+} from './database';
+import type { CatalogManifest, GuideManifest, Progress } from './importCatalog';
+import type { ImportReply, ImportRequest } from './protocol';
+
+export interface LibraryOptions {
+  name?: string;
+  createWorker: () => Worker;
+  /** Local proxy for the lists that need their own User-Agent. */
+  openProxy: (userAgent: string) => Promise<{ prefix: string; close: () => void }>;
+}
+
+export interface ImportOptions {
+  onProgress?: (progress: Progress) => void;
+  signal?: AbortSignal;
+}
+
+const DEFAULT_PROFILE = 'default-profile';
+const EVERYTHING: StoreName[] = ['profiles', 'settings', 'catalogs', 'guides'];
+
+/** The lists of the user and what was downloaded from them. */
+export class Library {
+  /** How many unfinished lists an interrupted import had left. */
+  recovered: Promise<number> = Promise.resolve(0);
+  private queue: Promise<unknown> = Promise.resolve();
+  private readonly running = new Map<string, Set<AbortController>>();
+
+  private constructor(
+    private readonly database: IDBDatabase,
+    private readonly options: LibraryOptions,
+  ) {}
+
+  /**
+   * Resolves without waiting for the cleaning, which is only useful, and must
+   * not keep the user from the lists.
+   */
+  static async open(options: LibraryOptions): Promise<Library> {
+    const library = new Library(await openDatabase(options.name), options);
+    library.recovered = library.inTurn(() => sweep(library.database)).catch(() => 0);
+    return library;
+  }
+
+  close(): void {
+    for (const id of this.running.keys()) this.cancel(id);
+    this.database.close();
+  }
+
+  profiles(): Promise<Profile[]> {
+    return readAll<Profile>(this.database, 'profiles');
+  }
+
+  async defaultProfile(): Promise<string | null> {
+    return (await read<string>(this.database, 'settings', DEFAULT_PROFILE)) ?? null;
+  }
+
+  setDefaultProfile(id: string): Promise<void> {
+    return transact<undefined>(this.database, 'settings', 'readwrite', (transaction) => {
+      transaction.objectStore('settings').put(id, DEFAULT_PROFILE);
+    });
+  }
+
+  /**
+   * The first profile becomes the default one. A change of server or account
+   * cancels the import in progress, which would save the list of the old one.
+   */
+  async saveProfile(profile: Profile): Promise<void> {
+    if (!parseAddress(profile.address)) throw new Failure('format');
+    const stores: StoreName[] = ['profiles', 'settings'];
+    let moved = false;
+    await transact<undefined>(this.database, stores, 'readwrite', (transaction) => {
+      const settings = transaction.objectStore('settings');
+      const profiles = transaction.objectStore('profiles');
+      const old = profiles.get(profile.id) as IDBRequest<Profile | undefined>;
+      old.onsuccess = () => {
+        const { result } = old;
+        moved = result !== undefined && !isSameSource(result, profile);
+      };
+      profiles.put(profile);
+      const current = settings.get(DEFAULT_PROFILE);
+      current.onsuccess = () => {
+        if (current.result === undefined) settings.put(profile.id, DEFAULT_PROFILE);
+      };
+    });
+    if (moved) this.cancel(profile.id);
+  }
+
+  /** Deletes the account and everything that came from it. */
+  async removeProfile(id: string): Promise<void> {
+    this.cancel(id);
+    await transact<undefined>(this.database, EVERYTHING, 'readwrite', (transaction) => {
+      const profiles = transaction.objectStore('profiles');
+      const settings = transaction.objectStore('settings');
+      profiles.delete(id);
+      transaction.objectStore('catalogs').delete(id);
+      transaction.objectStore('guides').delete(id);
+      const current = settings.get(DEFAULT_PROFILE);
+      current.onsuccess = () => {
+        if (current.result !== id) return;
+        const left = profiles.getAllKeys();
+        left.onsuccess = () => {
+          const [heir] = left.result;
+          if (heir === undefined) settings.delete(DEFAULT_PROFILE);
+          else settings.put(heir, DEFAULT_PROFILE);
+        };
+      };
+    });
+    // If the app closes before this ends, the next opening finishes it.
+    await removeBlocks(this.database, id);
+  }
+
+  /** The saved list, or null when it was never imported. */
+  async catalog(profile: string): Promise<CatalogReader<CatalogManifest> | null> {
+    const manifest = await read<CatalogManifest>(this.database, 'catalogs', profile);
+    return manifest ? new CatalogReader(this.database, manifest) : null;
+  }
+
+  async guide(profile: string): Promise<GuideReader<GuideManifest> | null> {
+    const manifest = await read<GuideManifest>(this.database, 'guides', profile);
+    return manifest ? new GuideReader(this.database, manifest) : null;
+  }
+
+  /** Downloads the list again. The saved one stays valid until the end. */
+  importCatalog(profile: Profile, options: ImportOptions = {}): Promise<CatalogManifest> {
+    return this.enqueue('catalog', profile, options) as Promise<CatalogManifest>;
+  }
+
+  importGuide(profile: Profile, options: ImportOptions = {}): Promise<GuideManifest> {
+    return this.enqueue('guide', profile, options) as Promise<GuideManifest>;
+  }
+
+  private cancel(profile: string): void {
+    this.running.get(profile)?.forEach((controller) => controller.abort());
+  }
+
+  /** One import at a time: two of them would dispute memory and network. */
+  private enqueue(
+    task: ImportRequest['task'],
+    profile: Profile,
+    { onProgress, signal }: ImportOptions,
+  ): Promise<CatalogManifest | GuideManifest> {
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    if (signal?.aborted) cancel();
+    signal?.addEventListener('abort', cancel);
+    const running = this.running.get(profile.id) ?? new Set();
+    this.running.set(profile.id, running.add(controller));
+    let started = false;
+    const given = this.inTurn(() => {
+      started = true;
+      return this.run(task, profile, controller.signal, onProgress).finally(() => {
+        signal?.removeEventListener('abort', cancel);
+        running.delete(controller);
+      });
+    });
+    // Who gives up in the queue does not wait for the import in front.
+    const givenUp = new Promise<never>((_, reject) => {
+      const giveUp = () => {
+        if (!started) reject(new Failure('cancelled'));
+      };
+      if (controller.signal.aborted) giveUp();
+      else controller.signal.addEventListener('abort', giveUp);
+    });
+    return Promise.race([given, givenUp]);
+  }
+
+  private inTurn<T>(work: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(work);
+    this.queue = result.catch(() => undefined);
+    return result;
+  }
+
+  private async run(
+    task: ImportRequest['task'],
+    profile: Profile,
+    signal: AbortSignal,
+    onProgress?: (progress: Progress) => void,
+  ): Promise<CatalogManifest | GuideManifest> {
+    if (signal.aborted) throw new Failure('cancelled');
+    const proxy = needsProxy(profile)
+      ? await this.options.openProxy(profile.userAgent.trim() || navigator.userAgent)
+      : null;
+    try {
+      const request: ImportRequest = {
+        task,
+        database: this.database.name,
+        job: { profile, proxy: proxy?.prefix ?? null, now: Date.now() },
+      };
+      return await this.work(request, signal, onProgress).catch(async (error: unknown) => {
+        if (task !== 'catalog' || toFailure(error).code !== 'storage') throw error;
+        await sweep(this.database);
+        // The guides give their place to the lists, and come back later.
+        if ((await removeGuides(this.database)) === 0) throw error;
+        return this.work(request, signal, onProgress);
+      });
+    } catch (error) {
+      throw toFailure(error);
+    } finally {
+      proxy?.close();
+      // The previous list, or what an import that failed left behind. If it
+      // does not work now, it will when the app opens again.
+      await sweep(this.database).catch(() => undefined);
+    }
+  }
+
+  private work(
+    request: ImportRequest,
+    signal: AbortSignal,
+    onProgress?: (progress: Progress) => void,
+  ): Promise<CatalogManifest | GuideManifest> {
+    return new Promise((resolve, reject) => {
+      if (signal.aborted) {
+        reject(new Failure('cancelled'));
+        return;
+      }
+      const worker = this.options.createWorker();
+      const finish = () => {
+        signal.removeEventListener('abort', cancel);
+        worker.terminate();
+      };
+      const cancel = () => {
+        finish();
+        reject(new Failure('cancelled'));
+      };
+      signal.addEventListener('abort', cancel);
+      worker.onmessage = ({ data }: MessageEvent<ImportReply>) => {
+        if (data.type === 'progress') {
+          onProgress?.(data.progress);
+          return;
+        }
+        finish();
+        if (data.type === 'done') resolve(data.manifest);
+        else reject(new Failure(data.code, data.status));
+      };
+      worker.onerror = (event) => {
+        // Its text may name an address, so it goes no further.
+        event.preventDefault();
+        finish();
+        reject(new Failure('unknown'));
+      };
+      worker.postMessage(request);
+    });
+  }
+}

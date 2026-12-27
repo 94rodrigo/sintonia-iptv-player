@@ -75,6 +75,10 @@ function createProxy(options) {
 
   const server = http.createServer((request, response) => {
     const parts = request.url.split('/');
+    // "/token/data/address" gives the answer as it is. A list of channels
+    // looks like an HLS playlist, but must be neither rewritten nor limited.
+    const untouched = parts.length === 4 && parts[2] === 'data';
+    if (untouched) parts.splice(2, 1);
     // The format comes first: timingSafeEqual throws on different lengths.
     const known =
       parts.length === 3 &&
@@ -110,7 +114,7 @@ function createProxy(options) {
         return null;
       }
       const forwarded = { 'Access-Control-Allow-Origin': '*' };
-      const playlist = isPlaylist(upstream, result.url);
+      const playlist = !untouched && isPlaylist(upstream, result.url);
       if (playlist && upstream.statusCode === 206) {
         // Part of a playlist cannot be rewritten: asks for all of it.
         upstream.destroy();

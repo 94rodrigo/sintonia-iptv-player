@@ -61,7 +61,8 @@ it('reads an account with escaped characters, in spite of spaces around the addr
     '  HTTPS://tv.example.com/x/get.php?type=m3u&password=a%26b%20c&username=jo%C3%A3o  ',
   );
   fireEvent.click(button(en.profile.useXtream));
-  screen.getByDisplayValue('https://tv.example.com');
+  // The folder stays: the panel answers next to the pasted file.
+  screen.getByDisplayValue('https://tv.example.com/x');
   screen.getByDisplayValue('joão');
   screen.getByDisplayValue('a&b c');
 });

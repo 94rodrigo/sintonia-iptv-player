@@ -7,7 +7,16 @@ export default defineConfig({
         test: {
           name: 'app',
           environment: 'jsdom',
-          include: ['app/src/**/*.test.{ts,tsx}'],
+          include: ['app/src/{i18n,platform,ui}/**/*.test.{ts,tsx}'],
+          restoreMocks: true,
+        },
+      },
+      {
+        // No page here, just as in the worker.
+        test: {
+          name: 'data',
+          environment: 'node',
+          include: ['app/src/{domain,data,workers}/**/*.test.ts'],
           restoreMocks: true,
         },
       },
@@ -15,7 +24,12 @@ export default defineConfig({
     ],
     coverage: {
       include: ['app/src/**/*.{ts,tsx}'],
-      exclude: ['app/src/main.tsx', '**/*.d.ts', '**/*.test.*'],
+      exclude: [
+        'app/src/main.tsx',
+        'app/src/workers/{importer,createImporter}.ts',
+        '**/*.d.ts',
+        '**/*.test.*',
+      ],
       reporter: ['text', 'html'],
       thresholds: { lines: 90, branches: 85, functions: 90, statements: 90 },
     },

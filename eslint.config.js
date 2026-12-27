@@ -94,6 +94,16 @@ export default tseslint.config(
     },
   },
   {
+    // Pure rules: they must run in the worker and in tests without a browser.
+    files: ['app/src/domain/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: ['react*', '../data/*', '../platform/*', '../ui/*', '../workers/*'] },
+      ],
+    },
+  },
+  {
     // Internal tool in Portuguese only, thrown away after Phase 1.
     files: ['poc/src/**/*.{ts,tsx}'],
     rules: { 'no-restricted-syntax': ['error', ...unsupported] },
@@ -142,6 +152,7 @@ export default tseslint.config(
         fetch: 'readonly',
         WebSocket: 'readonly',
         URL: 'readonly',
+        URLSearchParams: 'readonly',
         Buffer: 'readonly',
         setTimeout: 'readonly',
         clearTimeout: 'readonly',
