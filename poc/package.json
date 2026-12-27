@@ -1,0 +1,17 @@
+{
+  "name": "@sintonia/poc",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "App de diagnóstico da Fase 1",
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "hls.js": "1.7.5",
+    "mpegts.js": "1.8.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

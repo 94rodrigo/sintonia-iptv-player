@@ -66,7 +66,7 @@ export default tseslint.config(
     extends: [tseslint.configs.strict],
   },
   {
-    files: ['app/src/**/*.{ts,tsx}'],
+    files: ['{app,poc}/src/**/*.{ts,tsx}'],
     extends: [compat.configs['flat/recommended'], reactHooks.configs.flat.recommended],
     settings: {
       // JavaScript built-ins that core-js supplies in the build.
@@ -94,7 +94,47 @@ export default tseslint.config(
     },
   },
   {
-    files: ['scripts/**/*.mjs', '*.js', '*.ts'],
+    // Internal tool in Portuguese only, thrown away after Phase 1.
+    files: ['poc/src/**/*.{ts,tsx}'],
+    rules: { 'no-restricted-syntax': ['error', ...unsupported] },
+  },
+  {
+    // Node 8.12, as on webOS TV 5.x.
+    files: ['service/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2018,
+      sourceType: 'commonjs',
+      globals: {
+        Buffer: 'readonly',
+        console: 'readonly',
+        process: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
+        __dirname: 'readonly',
+      },
+    },
+    // Node 8 has no catch without a variable.
+    rules: { 'no-unused-vars': ['error', { caughtErrors: 'none' }] },
+  },
+  {
+    files: ['poc/public/*.js'],
+    languageOptions: { sourceType: 'script', globals: { self: 'readonly' } },
+  },
+  {
+    files: ['service/src/page/**/*.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: {
+        atob: 'readonly',
+        btoa: 'readonly',
+        document: 'readonly',
+        fetch: 'readonly',
+        TextEncoder: 'readonly',
+      },
+    },
+  },
+  {
+    files: ['{scripts,mock}/**/*.mjs', '*.js', '*.ts'],
     languageOptions: {
       globals: {
         console: 'readonly',
@@ -105,6 +145,8 @@ export default tseslint.config(
         Buffer: 'readonly',
         setTimeout: 'readonly',
         clearTimeout: 'readonly',
+        setInterval: 'readonly',
+        clearInterval: 'readonly',
       },
     },
   },

@@ -4,7 +4,9 @@ const MAX_PARALLEL = 3;
 const npm = (script) => ({ name: script, command: 'npm', args: ['run', '--silent', script] });
 
 const STAGES = [
-  ['typecheck', 'lint', 'lint:css', 'format:check', 'test', 'check:secrets'].map(npm),
+  ['typecheck', 'lint', 'lint:css', 'format:check', 'test', 'test:service', 'check:secrets'].map(
+    npm,
+  ),
   [npm('build')],
   [
     npm('check:bundle'),

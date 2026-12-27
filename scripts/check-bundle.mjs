@@ -40,7 +40,7 @@ export async function checkCss(code) {
 const CHECKS = { '.js': checkScript, '.html': checkHtml, '.css': checkCss };
 
 async function main() {
-  const dist = path.join(root, 'app/dist');
+  const dist = path.resolve(root, process.argv[2] ?? 'app/dist');
   const files = await readdir(dist, { recursive: true });
   let failed = !files.includes('index.html');
   if (failed) console.error('index.html ausente. Rode npm run build.');

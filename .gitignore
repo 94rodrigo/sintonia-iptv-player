@@ -29,3 +29,8 @@ ares-novacom-devices.json
 *.m3u
 *.m3u8
 *.har
+*.pcap
+*.pcapng
+*.xspf
+*.xmltv
+*.xml.gz

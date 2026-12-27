@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sintonia: teste de conexão</title>
+    <link rel="stylesheet" href="/page.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Teste de conexão com a TV</h1>
+      <p>Esta página veio da sua TV. Digite o código que aparece nela.</p>
+      <form id="form">
+        <label for="pin">Código de 6 números</label>
+        <input
+          id="pin"
+          inputmode="numeric"
+          autocomplete="off"
+          maxlength="6"
+          pattern="[0-9]{6}"
+          required
+          autofocus
+        />
+        <label for="text">Mensagem de teste (não use senhas)</label>
+        <input id="text" maxlength="100" value="Olá, TV! Ação e coração." required />
+        <button type="submit">Enviar para a TV</button>
+      </form>
+      <p id="status" role="status"></p>
+    </main>
+    <script src="/nacl.js"></script>
+    <script src="/page.js"></script>
+  </body>
+</html>

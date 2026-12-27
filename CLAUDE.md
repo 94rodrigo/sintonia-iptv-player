@@ -2,7 +2,7 @@
 
 App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui, distribui nem sugere conteúdo, listas ou provedores.
 
-**Fase atual: 0 (fundação), concluída. A Fase 1 aguarda o ok do usuário.** Fases e estado em `docs/ARCHITECTURE.md`.
+**Fase atual: 1 (prova de conceito), concluída. A Fase 2 aguarda o ok do usuário.** Fases e estado em `docs/ARCHITECTURE.md`.
 
 ## Comandos
 
@@ -11,9 +11,11 @@ App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui,
 | Rodar no navegador | `npm run dev` |
 | Tudo (obrigatório antes de commit) | `npm run verify` |
 | Testes / lint / CSS / tipos | `npm test`, `npm run lint`, `npm run lint:css`, `npm run typecheck` |
-| Baixar o Chromium 68 (uma vez) | `npm run chromium68` |
+| Baixar Chromium 68 e Node 8.12 (uma vez) | `npm run tools` |
 | Teste de fumaça no Chromium 68 | `npm run build && npm run smoke` |
 | Gerar o .ipk em `build/` | `npm run package` |
+| Diagnóstico da Fase 1 e servidor de testes | `npm run poc` |
+| Ensaiar o diagnóstico no computador | `npm run poc -- --build-only && npm run poc:rehearse` |
 | Instalar na TV | `npx ares-install --device <tv> build/<arquivo>.ipk` |
 | Abrir na TV | `npx ares-launch --device <tv> com.sintonia.tv` |
 
@@ -24,6 +26,9 @@ App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui,
 - O core-js cobre os recursos novos da linguagem (`es.*`). **Não** cobre APIs web, `Intl`, `WeakRef` nem flags novas de RegExp: detecte e ofereça alternativa.
 - Datas: use `hour`, `minute`, `day`, `month`. `dateStyle` e `timeStyle` falham sem erro. No i18next, não use os formatos `relativetime` e `list`.
 - CSS proibido: `gap` em flex, `inset`, `aspect-ratio`, `clamp()/min()/max()`, `:focus-visible`, `:is()`, `backdrop-filter`, propriedades lógicas. O lint barra.
+- `TextDecoder.decode(undefined)` falha: chame `decode()` sem argumento.
+- Não declare o tipo de MKV no `<source>`: a TV recusa o arquivo. Legenda embutida em MKV não chega ao app.
+- A TV encerra o app em segundo plano e ao segurar Voltar: salve o estado a cada mudança. Cota medida: 36 MB.
 - Um só elemento de mídia ativo por vez. Evite `transform`, `opacity` e `border` no `<video>`.
 - Não presuma que algo funciona no webOS 5. Separe o que foi testado do que só a TV comprova. **Nunca afirme ter testado na TV.**
 
@@ -52,4 +57,6 @@ App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui,
 - `docs/SPEC.md`: regras de negócio e critérios de aceite
 - `docs/ARCHITECTURE.md`: arquitetura, decisões, riscos e fases
 - `docs/DESIGN_SYSTEM.md`: tokens, foco e padrões de tela
+- `docs/TV_SETUP.md`: instalação na TV e roteiro da Fase 1
+- `docs/POC_RESULTS.md`: o que foi provado e o que falta decidir
 - `docs/ROADMAP.md`: melhorias, só com aprovação

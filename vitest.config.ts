@@ -11,7 +11,7 @@ export default defineConfig({
           restoreMocks: true,
         },
       },
-      { test: { name: 'scripts', environment: 'node', include: ['scripts/**/*.test.mjs'] } },
+      { test: { name: 'scripts', environment: 'node', include: ['{scripts,mock}/**/*.test.mjs'] } },
     ],
     coverage: {
       include: ['app/src/**/*.{ts,tsx}'],

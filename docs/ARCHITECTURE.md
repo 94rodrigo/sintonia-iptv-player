@@ -8,10 +8,10 @@ App web (React, Chromium 68)                 Serviço JS (Node 8.12)
                   │                                 ▲ HTTP, só com a tela aberta
                   ├─ Worker: M3U, XMLTV             └── navegador do computador/celular
                   ├─ IndexedDB: catálogo, histórico, legendas
-                  └─ PlayerEngine: nativo → mpegts.js (TS) → hls.js (alternativa)
+                  └─ PlayerEngine: nativo → mpegts.js (reserva para TS)
 ```
 
-O serviço JS, o Worker e as alternativas do player dependem dos resultados da Fase 1.
+Desenho confirmado na TV pela [prova de conceito](POC_RESULTS.md).
 
 ## Pastas
 
@@ -24,6 +24,7 @@ O serviço JS, o Worker e as alternativas do player dependem dos resultados da F
 | `app/src/state`, `app/src/ui` | Estado, componentes e telas | 2 a 4 |
 | `app/src/player`, `app/src/subtitles` | Reprodução e legendas | 6 e 8 |
 | `service/`, `shared/` | Serviço da TV e contratos comuns | 1 e 5 |
+| `poc/` | App de diagnóstico da Fase 1, temporário | 1 |
 | `mock/`, `e2e/` | Servidor de teste e testes ponta a ponta | 1 e 4 |
 | `scripts/` | Verificações, empacotamento e teste de fumaça | 0 |
 
@@ -38,8 +39,12 @@ Workspaces e bibliotecas entram quando houver código que os use.
 | D3 | core-js gerado para o Chrome 68 | O build inclui só os polyfills de JavaScript que o Chromium 68 precisa, e eles valem também para as dependências. Não cobre APIs web, `Intl`, `WeakRef` nem flags novas de RegExp |
 | D4 | TypeScript 6.0 | O typescript-eslint ainda não aceita a versão 7 |
 | D5 | Legendas com renderização própria | Controle de sincronia e estilo; WebVTT nativo é o plano B |
-| D6 | Configuração por servidor na própria TV | Sem nuvem. **Depende da Fase 1.** Alternativa: página hospedada com dados cifrados no navegador |
+| D6 | Configuração por servidor na própria TV | Sem nuvem. Confirmado na TV: celular e computador abriram a página |
 | D7 | Chave do OpenSubtitles embutida no build | Exigência dos termos. Pode ser extraída do .ipk público, então deve ser dedicada e revogável. Trocá-la exige um novo .ipk, e versões antigas ficam sem legendas. Um administrador do serviço [confirma esse modelo](https://forum.opensubtitles.com/t/proper-flow-and-quotas-for-integration-into-free-app/8038) |
+| D8 | Player nativo, sem declarar o tipo do arquivo | A TV toca TS, HLS, MP4 e MKV. Declarar o tipo de MKV faz ela recusar o arquivo |
+| D9 | Vídeo com User-Agent passa pelo proxy do serviço | O app não consegue enviar esse cabeçalho. Só nos perfis que o definem, porque o serviço parado leva cerca de 4 s para responder |
+| D10 | Estado salvo a cada mudança | A TV encerrou o app em segundo plano ao abrir outro, e segurar Voltar também o fecha |
+| D11 | Catálogo compacto e sem imagens | Cota medida: 36 MB |
 
 ## Barreiras contra regressão
 
@@ -64,26 +69,26 @@ Workspaces e bibliotecas entram quando houver código que os use.
 | Só um `<video>` ou `<audio>` por vez | [LG](https://webostv.developer.lge.com/faq) |
 | Formatos do 5.0: TS, MP4 e MKV com H.264/HEVC | [LG](https://webostv.developer.lge.com/develop/specifications/video-audio-50) |
 
-## Riscos a resolver na Fase 1
+## Riscos em aberto
 
-| Risco | Se falhar |
+| Risco | Como tratar |
 |---|---|
-| A TV recusa conexões da rede. No fórum da LG, uma resposta diz que a TV [não pode ser usada como servidor](https://forum.webostv.developer.lge.com/t/open-http-server/9585), sem explicar o motivo | Página hospedada |
-| TS ao vivo não toca no player nativo | mpegts.js; senão, preferir HLS e avisar |
-| Leitura de respostas sem CORS | Requisições pelo serviço JS |
-| User-Agent próprio no vídeo | Proxy local ou limitação documentada |
-| Worker em `file://`. No Chromium 68 de desktop, o Worker por arquivo falhou e o criado por Blob abriu | Parsing em fatias |
-| `navigator.language` pode não refletir o idioma da TV | Ler o idioma do sistema via Luna |
-| `platformBack` e tecla Voltar repetida no 5.6.2 | Ajustar em `platform/back.ts` |
-| Pouca cota ou memória | Carregar por categoria |
+| Códigos das teclas (números, canal, cores, mídia) e um toque em Voltar na raiz, sem registro na Fase 1 | Conferir na TV na Fase 4 |
+| Tempo até a primeira imagem, medido em rede lenta | Medir de novo na Fase 6 |
+| Uso prolongado, troca rápida de canais e servidores reais | Fases 6 e 9 |
 
 ## Segurança
 
 - As credenciais ficam no armazenamento do app, que não é um cofre criptografado. Quem tiver acesso de desenvolvedor à TV pode lê-las.
 - URLs de stream são segredos. Em Xtream, o catálogo guarda só o identificador, e a URL é montada na hora. Uma função única mascara todo log e erro.
 - O pareamento usa HTTP na rede local. Os dados serão cifrados para uma chave temporária da TV, com o PIN **dentro** do conteúdo cifrado e um identificador de sessão de uso único. Isso protege contra escuta passiva, mas não contra quem altere a página na rede.
-- `crypto.subtle` não existe em página HTTP comum. A cifragem usa uma biblioteca JavaScript pequena, candidata: tweetnacl, a provar na Fase 1 no Node 8.12.
-- O serviço JS atende só o próprio app e só acessa `http` e `https`, com limites de tamanho, tempo e redirecionamento.
+- `crypto.subtle` não existe em página HTTP comum. A cifragem usa uma biblioteca JavaScript pequena, tweetnacl, provada no Node 8.12 e no Chromium 68.
+- O serviço JS só acessa `http` e `https`, com limites de tamanho, tempo e redirecionamento. **Não verificado:** se o webOS 5 impede outros apps de chamá-lo.
+- Pendências para a Fase 5, achadas na revisão da Fase 1:
+  - Qualquer aparelho da rede pode errar o PIN de propósito e encerrar a sessão. Contar erros por aparelho resolve, mas muda a regra PAR-3.
+  - Limitar envios indecifráveis e o tempo total de cada requisição.
+  - Recusar quem chama o serviço sem ser o próprio app, se o webOS não fizer isso.
+  - O proxy deve recusar redirecionamento de um endereço público para a rede local ou para a própria TV.
 - A alternativa de página hospedada exigiria um intermediário na nuvem. Se for necessária, terá desenho próprio e sua aprovação antes.
 
 ## Fases
@@ -91,8 +96,8 @@ Workspaces e bibliotecas entram quando houver código que os use.
 | Fase | Entrega | Estado |
 |---|---|---|
 | 0 | Fundação | Concluída |
-| 1 | Prova de conceito na TV | Aguardando ok |
-| 2 | Design system e mockups | |
+| 1 | Prova de conceito na TV | Concluída: [resultados](POC_RESULTS.md) |
+| 2 | Design system e mockups | Aguardando ok |
 | 3 | Dados: M3U, Xtream, XMLTV, armazenamento, mocks | |
 | 4 | Base do app: foco, i18n, onboarding, perfis | |
 | 5 | Configuração pelo computador | |

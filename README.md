@@ -2,7 +2,7 @@
 
 Player de IPTV para TVs LG com webOS 5.6.2 ou posterior. Reproduz listas Xtream e M3U **do próprio usuário**. Não inclui, distribui nem sugere conteúdo, listas ou provedores.
 
-**Estado: Fase 0 (fundação).** O app abre, troca de idioma e gera o pacote. Ainda não reproduz listas. Veja as fases em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Estado: Fase 1 (prova de conceito) concluída.** O app abre e troca de idioma, mas ainda não reproduz listas. Um app de diagnóstico à parte testa o que a TV permite. Veja as fases em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Começar (Ubuntu)
 
@@ -13,16 +13,18 @@ npm install
 ```
 
 ```bash
-npm run chromium68
+npm run tools
 ```
 
-O segundo comando baixa cerca de 100 MB: o Chromium 68, mesmo motor da TV, usado nos testes.
+O segundo comando baixa cerca de 115 MB para os testes: o Chromium 68 e o Node 8.12, as versões da TV.
 
 | Tarefa | Comando |
 |---|---|
 | Rodar no navegador, com recarga automática | `npm run dev` |
 | Verificar tudo | `npm run verify` |
 | Gerar o `.ipk` em `build/` | `npm run package` |
+| Gerar o diagnóstico e ligar o servidor de testes | `npm run poc` |
+| Ensaiar o diagnóstico no computador, com Chrome instalado | `npm run poc -- --build-only && npm run poc:rehearse` |
 
 O relatório de cobertura fica em `coverage/index.html`, e as telas capturadas no Chromium 68, em `build/smoke/`.
 
@@ -31,7 +33,9 @@ O relatório de cobertura fica em `coverage/index.html`, e as telas capturadas n
 - **`Cannot find module '../rolldown-binding...'`**: o npm pulou um pacote opcional. Rode `npm install` de novo.
 - **Alertas do `npm audit`**: hoje vêm todos da CLI da LG (`@webos-tools/cli`), ferramenta de desenvolvimento que não entra no app.
 
-O guia de instalação na TV, emulador e Simulators será escrito na Fase 1, com o primeiro teste na TV, e concluído na Fase 9.
+## Na TV
+
+O passo a passo, da conta LG ao roteiro de testes, está em [docs/TV_SETUP.md](docs/TV_SETUP.md). O guia de emulador e Simulators entra na Fase 9.
 
 ## Segurança
 
