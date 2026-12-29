@@ -41,6 +41,28 @@ export function needsRefresh(refresh: Refresh, updatedAt: number | null, now: nu
   return refresh === 'daily' && (now - updatedAt >= DAY_MS || updatedAt > now + DAY_MS);
 }
 
+const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * The same, for when the user comes back to the app that stayed open: going to
+ * another app for a moment does not count as opening this one again.
+ */
+export const needsRefreshOnReturn = (
+  refresh: Refresh,
+  updatedAt: number | null,
+  now: number,
+): boolean =>
+  needsRefresh(refresh, updatedAt, now) &&
+  (refresh !== 'opening' || updatedAt === null || Math.abs(now - updatedAt) >= HOUR_MS);
+
+/**
+ * Whether what was downloaded for one is still of the other. A new password
+ * does not change the list. In M3U the account is part of the address, and
+ * the old addresses would not play with a new one.
+ */
+export const isSameList = (a: Profile, b: Profile): boolean =>
+  (['type', 'address', 'username'] as const).every((field) => a[field] === b[field]);
+
 /** Whether both take the list from the same place, with the same account. */
 export const isSameSource = (a: Profile, b: Profile): boolean =>
   (['type', 'address', 'username', 'password'] as const).every((field) => a[field] === b[field]);

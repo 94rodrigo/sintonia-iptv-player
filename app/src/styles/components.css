@@ -458,7 +458,9 @@
 }
 
 .mark {
+  position: relative;
   display: flex;
+  overflow: hidden;
   flex: none;
   align-items: center;
   justify-content: center;
@@ -562,6 +564,12 @@
   max-width: 900px;
   margin: var(--space-2) 0 var(--space-5);
   color: var(--color-text-muted);
+}
+
+.message--waiting {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 /* Dialog and side panel */
@@ -712,4 +720,35 @@
 
 .subtitle--solid .subtitle__line {
   background: #000;
+}
+
+/* Pictures of the list. They cover the plate that waited for them. */
+.picture {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.picture--hidden {
+  position: absolute;
+  visibility: hidden;
+}
+
+.poster__picture > .mark,
+.preview__picture > .mark {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  font-size: var(--font-size-display);
+}
+
+.poster__picture .picture {
+  object-fit: cover;
+}
+
+.downloading {
+  min-height: 44px;
+  margin: var(--space-3) 0 var(--space-5);
+  text-align: center;
 }

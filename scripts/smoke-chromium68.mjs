@@ -1,74 +1,131 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createMockServer } from '../mock/server.mjs';
 import { chromium68, openBrowser, poll, sleep } from './browser.mjs';
+import { availableMemory } from './memory.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const page = path.join(root, 'app/dist/index.html');
+const { version } = JSON.parse(readFileSync(path.join(root, 'app/package.json'), 'utf8'));
 const shots = path.join(root, 'build/smoke');
 // The first run also builds the font cache, which takes about 25 s.
 const TIMEOUT_MS = 90_000;
 
 const KEYS = { L: 37, U: 38, R: 39, D: 40, O: 13, B: 461 };
 
-/** What a step types into a field. */
-const QUERY = 'farol';
-
 /**
- * The walk over the mockup, with the remote only. Each step has its keys and a
+ * The walk over the app, with the remote only. Each step has its keys and a
  * text of the app that must show up. L, U, R, D are arrows, O is OK, B is Back.
- * H holds OK without the TV saying that it repeats, and T types.
+ * H holds OK without the TV saying that it repeats, and T types the next of the
+ * texts at the end of the step.
+ *
+ * First the app itself, with a list that comes from the test server.
  */
-const steps = (texts, language) => [
+const appSteps = (texts, language, provider, origin) => [
   // A held OK must not also press the button of the next screen.
   ['method', language === 'en' ? 'H' : 'DH', texts.method.title],
-  ['pair', 'O', texts.pair.step3],
-  ['received', 'O', texts.pair.received],
-  ['importing', 'O', texts.importing.wait],
-  ['imported', '', texts.importing.done],
-  ['home-first', 'O', texts.home.firstTitle],
-  ['live', 'O', texts.live.next],
-  ['live-down', 'DDDDDDDDDDDDDDD', texts.live.next],
-  ['live-player', 'O', texts.live.zap],
-  ['live-zap', 'UUUU', texts.live.zap],
-  ['live-error', 'DDDDDDDDDDDDDDDDDDDD', texts.errors.unavailable.title],
-  ['live-again', 'B', texts.live.next],
-  ['live-category', 'LDDDDDDDD', texts.live.next],
-  ['menu', 'L', texts.menu.settings],
+  ['form', 'O', texts.profile.nameHelp],
+  ['form-name', 'OTO', texts.profile.nameHelp, 'Sala'],
+  ['form-server', 'DDOTO', texts.profile.insecure, provider],
+  ['form-account', 'DOTODOTO', texts.profile.output, 'demo', 'dem'],
+  ['import-failed', 'RO', texts.listErrors.credentials.title],
+  ['import-fix', 'O', texts.profile.edit],
+  ['form-password', 'OTO', texts.profile.output, 'o'],
+  ['form-test', 'RDO', texts.profile.works],
+  ['importing', 'UO', texts.importing.done],
+  ['home', 'O', texts.home.firstTitle],
+  ['live', 'O', texts.live.watch],
+  ['live-down', 'DDDDDDDDDDDDDDD', texts.live.watch],
+  ['live-soon', 'O', texts.soon.detail],
+  ['live-again', 'B', texts.live.watch],
+  ['live-category', 'LDDD', texts.live.watch],
+  ['live-watch', 'RR', texts.live.watch],
+  ['menu', 'LLL', texts.menu.settings],
   ['movies', 'DO', texts.menu.movies],
-  ['movie', 'DO', texts.title.watch],
-  ['player', 'O', texts.player.audio],
-  ['timeline', 'U', texts.player.seekHint],
-  ['subtitles', 'DRRRO', texts.subtitles.credit],
-  ['subtitles-look', 'DDDDDDDDD', texts.subtitles.background],
-  ['movies-again', 'BBB', texts.menu.movies],
-  ['series', 'LLDO', texts.menu.series],
-  ['episodes', 'DO', texts.common.favorite],
-  ['episode-player', 'O', texts.player.audio],
-  ['episode-list', 'BDD', texts.title.season.replace(/{{.*}}/, '2')],
-  ['search', 'BLLDO', texts.search.help],
-  ['search-typing', 'H', texts.search.help],
-  ['search-found', 'T', texts.search.movies],
-  ['search-rows', 'BDD', texts.search.series],
-  ['settings', 'LDO', texts.settings.lists],
-  ['appearance', 'DO', texts.subtitles.size],
-  ['profiles', 'BUO', texts.profiles.add],
-  ['profile-panel', 'O', texts.profiles.update],
-  ['profile', 'DO', texts.profile.nameHelp],
-  ['profile-end', 'DDDDDDDDDDDD', texts.profile.userAgentHelp],
-  ['profile-remove', 'RDDO', texts.profile.removeDetail],
-  ['profile-new', 'BBDDODO', texts.profile.new],
-  ['profile-missing', 'RO', texts.profile.required],
-  ['gallery', 'BBBDDDO', texts.gallery.caption],
-  ...Object.keys(texts.errors)
-    .filter((code) => texts.errors[code].title)
-    .map((code, index) => [
-      `error-${code}`,
-      index === 0 ? 'DDD' : 'D',
-      texts.errors[code].detail.slice(0, 40),
-    ]),
-  ['home', 'BDDOB', texts.home.lastChannel],
-  ['home-rows', 'DDD', texts.home.favorites],
+  ['movies-down', 'DDR', texts.menu.movies],
+  ['series', 'LLLDO', texts.menu.series],
+  ['settings', 'LLDO', texts.settings.lists],
+  ['language-panel', 'DO', texts.language['pt-BR']],
+  ['lists', 'BUO', texts.profiles.add],
+  ['list-panel', 'O', texts.profiles.update],
+  ['list-form', 'DO', texts.profile.nameHelp],
+  ['list-form-end', 'DDDDDDDDDDDD', texts.profile.userAgentHelp],
+  ['list-remove', 'RDDO', texts.profile.removeDetail],
+  ['list-new', 'BBDOO', texts.profile.new],
+  ['list-missing', 'RO', texts.profile.required],
+  ['second-form', 'LOTODRO', texts.profile.listAddress, 'Casa'],
+  ['second-list', 'DOTORO', texts.importing.done, `${origin}/list.m3u?count=2000`],
+  ['lists-both', 'B', texts.profiles.default],
+  ['list-masked', 'ODDO', texts.profile.show.address],
+  ['list-draft', 'OTO', texts.profile.show.address, ' 2'],
+  ['list-left', 'BRO', texts.profiles.default],
+  ['gallery', 'BDDDO', texts.gallery.caption],
+  ...['listErrors', 'errors'].flatMap((group) =>
+    Object.keys(texts[group])
+      .filter((code) => texts[group][code].title)
+      .map((code) => [
+        `${group}-${code}`,
+        group === 'listErrors' && code === 'offline' ? 'DDD' : 'D',
+        texts[group][code].detail.slice(0, 40),
+      ]),
+  ),
+];
+
+/** The first download, seen from Home while the server takes its time. */
+const slowSteps = (texts, language, origin) => [
+  ['slow-method', language === 'en' ? 'O' : 'DO', texts.method.title],
+  ['slow-form', 'OOTODRO', texts.profile.listHelp, 'Sala'],
+  ['slow-importing', 'DOTORO', texts.importing.title, `${origin}/slow.m3u`],
+  ['slow-home', 'B', texts.lists.downloading],
+  ['slow-follow', 'O', texts.importing.title],
+  ['slow-cancelled', 'O', texts.lists.notDownloaded],
+];
+
+/** The button that must have the focus when a screen changes by itself. */
+const focusAfter = (texts) => ({
+  'import-failed': texts.errors.editList,
+  importing: texts.importing.start,
+  'second-list': texts.importing.start,
+  'slow-home': texts.lists.follow,
+});
+
+/** What a step types into the search. */
+const QUERY = 'farol';
+
+/** Then the mockup of the next versions, from the settings of the app. */
+const demoSteps = (texts) => [
+  ['demo-home', 'DDO', texts.home.lastChannel],
+  ['demo-home-rows', 'DDD', texts.home.favorites],
+  ['demo-live', 'LDO', texts.live.next],
+  ['demo-live-down', 'DDDDDDDDDDDDDDD', texts.live.next],
+  ['demo-live-player', 'O', texts.live.zap],
+  ['demo-live-zap', 'UUUU', texts.live.zap],
+  ['demo-live-error', 'DDDDDDDDDDDDDDDDDDDD', texts.errors.unavailable.title],
+  ['demo-live-again', 'B', texts.live.next],
+  ['demo-live-category', 'LDDDDDDDD', texts.live.next],
+  ['demo-movies', 'LDO', texts.menu.movies],
+  ['demo-movie', 'DO', texts.title.watch],
+  ['demo-player', 'O', texts.player.audio],
+  ['demo-timeline', 'U', texts.player.seekHint],
+  ['demo-subtitles', 'DRRRO', texts.subtitles.credit],
+  ['demo-subtitles-look', 'DDDDDDDDD', texts.subtitles.background],
+  ['demo-movies-again', 'BBB', texts.menu.movies],
+  ['demo-series', 'LLDO', texts.menu.series],
+  ['demo-episodes', 'DO', texts.common.favorite],
+  ['demo-episode-player', 'O', texts.player.audio],
+  ['demo-episode-list', 'BDD', texts.title.season.replace(/{{.*}}/, '2')],
+  ['demo-search', 'BLLDO', texts.search.help],
+  ['demo-search-typing', 'H', texts.search.help],
+  ['demo-search-found', 'T', texts.search.movies, QUERY],
+  ['demo-search-rows', 'BDD', texts.search.series],
+  ['demo-settings', 'LDO', texts.settings.subtitles],
+  ['demo-appearance', 'O', texts.subtitles.size],
+  ['demo-pair', 'BDO', texts.pair.step3],
+  ['demo-received', 'O', texts.pair.received],
+  ['demo-first', 'BBDOB', texts.home.firstTitle],
+  ['app-again', 'B', texts.settings.lists],
 ];
 
 for (const [file, hint] of [
@@ -127,16 +184,17 @@ function readScreen() {
   };
 }
 
-async function walk(client, language) {
+async function walk(client, part, language, origin) {
   const texts = JSON.parse(readFileSync(path.join(root, `app/src/i18n/${language}.json`), 'utf8'));
   const problems = [];
   const expect = (condition, message) => {
     if (!condition) problems.push(`[${language}] ${message}`);
   };
   const read = async () => (await client.evaluate(`(${readScreen})()`)) ?? { text: '' };
-  const press = async (letter) => {
+  const press = async (letter, typed = []) => {
     if (letter === 'T') {
-      for (const text of QUERY) await client.send('Input.dispatchKeyEvent', { type: 'char', text });
+      for (const text of typed.shift())
+        await client.send('Input.dispatchKeyEvent', { type: 'char', text });
       return undefined;
     }
     if (letter === 'H') {
@@ -181,31 +239,33 @@ async function walk(client, language) {
       y,
       ...(type !== 'mouseMoved' && { button: 'left', clickCount: 1 }),
     });
+  /** The list slides under a pointer that stands still, which must not count. */
+  const followPointer = async () => {
+    const active = () =>
+      client.evaluate(
+        `document.activeElement.querySelector('.grid__item--active').id.split('-').pop()`,
+      );
+    await point('mouseMoved', 900, 500);
+    const before = Number(await active());
+    for (const letter of 'DDDDD') await press(letter);
+    await sleep(400);
+    await point('mouseMoved', 900, 500);
+    const after = Number(await active());
+    expect(after === before + 5, `ponteiro parado: do item ${before} foi para ${after}`);
+    await point('mouseMoved', 5, 1075);
+  };
   /** What the Magic Remote does, right after the step with that name. */
   const pointer = {
-    'live-down': async () => {
-      const active = () =>
-        client.evaluate(
-          `document.activeElement.querySelector('.grid__item--active').id.split('-').pop()`,
-        );
-      // The list slides under a pointer that stands still, which must not count.
-      await point('mouseMoved', 900, 500);
-      const before = Number(await active());
-      for (const letter of 'DDDDD') await press(letter);
-      await sleep(400);
-      await point('mouseMoved', 900, 500);
-      const after = Number(await active());
-      expect(after === before + 5, `ponteiro parado: do item ${before} foi para ${after}`);
-      await point('mouseMoved', 5, 1075);
-    },
-    player: async () => {
+    'live-down': followPointer,
+    'demo-live-down': followPointer,
+    'demo-player': async () => {
       await point('mouseMoved', 900, 300);
       await point('mousePressed', 900, 300);
       await point('mouseReleased', 900, 300);
       const { focused } = await read();
       expect(/button|timeline/.test(focused), `clique na imagem: foco em ${focused || 'nada'}`);
     },
-    'search-typing': async () => {
+    'demo-search-typing': async () => {
       const { focused } = await read();
       expect(focused === 'field__input', `OK segurado no campo: foco em ${focused}`);
     },
@@ -225,8 +285,56 @@ async function walk(client, language) {
   const calls = await client.evaluate('backCalls');
   expect(calls === 1, `Voltar chamou o sistema ${calls} vez(es), não 1`);
 
-  for (const [name, keys, expected] of steps(texts, language)) {
-    for (const letter of keys) await press(letter);
+  // As if the TV ended the app after hiding it: it must come back to the same place.
+  const reopened = async (name, expected) => {
+    await client.evaluate(`
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));`);
+    // A field has no text of its own, and a list has only one name.
+    const where = `[
+      document.activeElement.dataset.focusId,
+      document.activeElement.innerText,
+    ].join(' ')`;
+    const before = await client.evaluate(where);
+    await client.send('Page.reload');
+    await check(`${name}-reopened`, expected);
+    const after = await poll(
+      () => client.evaluate(where),
+      (text) => text === before,
+      20,
+    );
+    expect(after === before, `${name}: reabriu em outro lugar: ${after}`);
+  };
+
+  if (part === 'demo') {
+    // Straight to the settings, from where the mockup opens.
+    const stack = ['home', 'settings'].map((screen) => ({ route: { screen }, memory: [] }));
+    const session = JSON.stringify({ version, at: Date.now(), stack });
+    // Before the app loads, or the one that is open would write its own place.
+    await client.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `
+        localStorage.setItem('sintonia:language', '${language}');
+        localStorage.setItem('sintonia:session', ${JSON.stringify(session)});`,
+    });
+    await client.send('Page.reload');
+    await check('demo-start', texts.mock.open);
+  }
+  const provider = `${origin}/panel/900-600-120`;
+  const steps = {
+    app: () => appSteps(texts, language, provider, origin),
+    demo: () => demoSteps(texts),
+    slow: () => slowSteps(texts, language, origin),
+  }[part]();
+  const mainButtons = focusAfter(texts);
+  // Where the TV ends the app, and what must be on the screen after that.
+  const endings = {
+    'live-category': texts.live.watch,
+    'movies-down': texts.menu.movies,
+    'list-form-end': texts.profile.userAgentHelp,
+    'list-draft': texts.profile.resumed,
+  };
+  for (const [name, keys, expected, ...typed] of steps) {
+    for (const letter of keys) await press(letter, typed);
     const screen = await check(name, expected);
     // Off the path: the next steps would only wait for screens that never come.
     if (!screen.text.includes(expected)) {
@@ -234,32 +342,73 @@ async function walk(client, language) {
       break;
     }
     expect(screen.language === language, `${name}: lang do documento: ${screen.language}`);
+    const main = mainButtons[name];
+    if (main) {
+      const label = await client.evaluate('document.activeElement.innerText.trim()');
+      expect(label === main, `${name}: foco em ${label}, não em ${main}`);
+    }
     await pointer[name]?.();
+    if (endings[name]) await reopened(name, endings[name]);
   }
-  for (const error of client.errors) expect(false, `erro na página: ${error}`);
+  // The pictures of the test list do not exist.
+  const errors = client.errors.filter((error) => !error.startsWith('Failed to load resource'));
+  for (const error of errors) expect(false, `erro na página: ${error}`);
   return problems;
 }
 
 mkdirSync(shots, { recursive: true });
+const mock = createMockServer({ mediaDir: '' });
+const server = createServer((request, response) => {
+  if (!request.url.startsWith('/slow')) {
+    mock.emit('request', request, response);
+    return;
+  }
+  // Sends a piece of the list, and then nothing else.
+  const entry = '#EXTINF:-1 group-title="A",Canal\nhttp://127.0.0.1/a.ts\n';
+  response.writeHead(200, { 'Access-Control-Allow-Origin': '*' });
+  response.write(`#EXTM3U\n${entry.repeat(3000)}`);
+});
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+const origin = `http://127.0.0.1:${server.address().port}`;
 let timer;
 const browsers = [];
 const timeout = new Promise((_, reject) => {
   timer = setTimeout(() => reject(new Error('Tempo esgotado.')), TIMEOUT_MS);
 });
 try {
-  const walks = ['en', 'pt-BR'].map(async (language) => {
-    const browser = await openBrowser(chromium68);
+  // The parts do not depend on each other, and four browsers take around 1.5 GB.
+  const queue = ['app', 'demo', 'slow'].flatMap((part) => [
+    [part, 'en'],
+    [part, 'pt-BR'],
+  ]);
+  const run = async ([part, language]) => {
+    const browser = await openBrowser(chromium68, [
+      // The TV does not apply CORS to packaged apps.
+      '--disable-web-security',
+      // Nothing leaves this computer, not even for the pictures of the list.
+      '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+    ]);
     browsers.push(browser);
-    return walk(browser.page, language);
+    return walk(browser.page, part, language, origin);
+  };
+  const walks = Array.from({ length: availableMemory() < 3000 ? 2 : 4 }, async () => {
+    const problems = [];
+    for (let task = queue.shift(); task; task = queue.shift()) problems.push(...(await run(task)));
+    return problems;
   });
   const problems = (await Promise.race([Promise.all(walks), timeout])).flat();
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exitCode = 1;
-  else console.log('Chromium 68: todas as telas do mockup em en e pt-BR, só com o controle.');
+  else
+    console.log(
+      'Chromium 68: todas as telas, com uma lista importada, em en e pt-BR, só com o controle.',
+    );
 } catch (error) {
   console.error(error.message, error.cause?.message ?? '');
   process.exitCode = 1;
 } finally {
   clearTimeout(timer);
   await Promise.all(browsers.map((browser) => browser.close()));
+  server.closeAllConnections();
+  server.close();
 }

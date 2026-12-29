@@ -36,26 +36,37 @@ export const channelGuide = async (
     await ask(profile, 'get_short_epg', { stream_id: id, limit: '10' }, options),
   );
 
-/**
- * Tries the address and the account without saving anything. Resolves with
- * the account in Xtream, and with null in M3U, which has none.
- */
+export interface Connection {
+  /** Null in M3U, which has none. */
+  account: xtream.AccountInfo | null;
+  /** The server led to an address without encryption. */
+  insecure: boolean;
+}
+
+/** Tries the address and the account without saving anything. */
 export async function testConnection(
   profile: Profile,
   options: RequestOptions = {},
-): Promise<xtream.AccountInfo | null> {
+): Promise<Connection> {
+  let insecure = false;
+  const watched: RequestOptions = {
+    ...options,
+    onInsecure: () => {
+      insecure = true;
+    },
+  };
   try {
     if (profile.type === 'xtream') {
-      const answer = await readJson(xtream.apiUrl(profile), options);
+      const answer = await readJson(xtream.apiUrl(profile), watched);
       const account = xtream.readAccount(answer, Date.now());
       if (typeof account === 'string') throw new Failure(account);
-      return account;
+      return { account, insecure };
     }
     let start = '';
-    for await (const text of readText(profile.address.trim(), options)) {
+    for await (const text of readText(profile.address.trim(), watched)) {
       start += text.slice(0, 4096);
       const list = startsLikeList(start);
-      if (list) return null;
+      if (list) return { account: null, insecure };
       if (list === false) break;
     }
     throw new Failure('format');

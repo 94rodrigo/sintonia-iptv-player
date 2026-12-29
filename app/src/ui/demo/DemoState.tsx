@@ -1,5 +1,4 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
-import { emptyProfile, type Profile } from '../../domain/profile';
 
 export interface SubtitleStyle {
   size: 'small' | 'medium' | 'large';
@@ -28,32 +27,9 @@ interface DemoState {
   /** Whether the app was ever used, with history and favorites to show. */
   used: boolean;
   setUsed: (used: boolean) => void;
-  profiles: readonly Profile[];
-  defaultProfile: string;
-  setDefaultProfile: (id: string) => void;
-  saveProfile: (profile: Profile) => void;
-  removeProfile: (id: string) => void;
 }
 
 const DemoContext = createContext<DemoState | null>(null);
-
-const PROFILES: Profile[] = [
-  {
-    ...emptyProfile,
-    id: 'sala',
-    name: 'Sala',
-    address: 'http://tv.example.com:8080',
-    username: 'visitante',
-    password: 'exemplo',
-  },
-  {
-    ...emptyProfile,
-    id: 'viagem',
-    name: 'Viagem',
-    type: 'm3u',
-    address: 'https://lists.example.com/viagem.m3u',
-  },
-];
 
 const FAVORITES = ['channel:0', 'channel:5', 'channel:9', 'channel:13', 'channel:21', 'movie:4'];
 const LAST_CHANNEL = 9;
@@ -65,21 +41,17 @@ const PROGRESS: Record<WatchKey, number> = {
 };
 
 /** Lives only while the app is open: the mockup saves nothing. */
-export function DemoProvider({ fresh, children }: { fresh: boolean; children: ReactNode }) {
-  const [used, markUsed] = useState(!fresh);
-  const [favorites, setFavorites] = useState<ReadonlySet<string>>(
-    () => new Set(fresh ? [] : FAVORITES),
-  );
-  const [lastChannel, setLastChannel] = useState(fresh ? null : LAST_CHANNEL);
-  const [progress, setAllProgress] = useState<Record<WatchKey, number>>(fresh ? {} : PROGRESS);
+export function DemoProvider({ children }: { children: ReactNode }) {
+  const [used, markUsed] = useState(true);
+  const [favorites, setFavorites] = useState<ReadonlySet<string>>(() => new Set(FAVORITES));
+  const [lastChannel, setLastChannel] = useState<number | null>(LAST_CHANNEL);
+  const [progress, setAllProgress] = useState<Record<WatchKey, number>>(PROGRESS);
   const [subtitleLanguage, setSubtitleLanguage] = useState<SubtitleLanguage>('pt-BR');
   const [subtitleStyle, setSubtitleStyle] = useState<SubtitleStyle>({
     size: 'medium',
     color: 'white',
     background: 'shade',
   });
-  const [profiles, setProfiles] = useState<readonly Profile[]>(PROFILES);
-  const [defaultProfile, setDefaultProfile] = useState('sala');
 
   // Never changes: the player saves on the way out, and a new function each
   // time would make every save cause another one.
@@ -113,34 +85,8 @@ export function DemoProvider({ fresh, children }: { fresh: boolean; children: Re
         setLastChannel(next ? LAST_CHANNEL : null);
         setAllProgress(next ? PROGRESS : {});
       },
-      profiles,
-      defaultProfile,
-      setDefaultProfile,
-      saveProfile: (profile) => {
-        setProfiles((current) =>
-          current.some(({ id }) => id === profile.id)
-            ? current.map((other) => (other.id === profile.id ? profile : other))
-            : [...current, profile],
-        );
-        if (profiles.length === 0) setDefaultProfile(profile.id);
-      },
-      removeProfile: (id) => {
-        const left = profiles.filter((profile) => profile.id !== id);
-        setProfiles(left);
-        if (id === defaultProfile) setDefaultProfile(left[0]?.id ?? '');
-      },
     }),
-    [
-      favorites,
-      lastChannel,
-      progress,
-      setProgress,
-      subtitleStyle,
-      subtitleLanguage,
-      used,
-      profiles,
-      defaultProfile,
-    ],
+    [favorites, lastChannel, progress, setProgress, subtitleStyle, subtitleLanguage, used],
   );
   return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
 }

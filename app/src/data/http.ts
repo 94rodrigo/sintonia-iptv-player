@@ -1,5 +1,5 @@
 import { Gunzip, gzipSync } from 'fflate';
-import { parseAddress } from '../domain/address';
+import { isInsecure, parseAddress } from '../domain/address';
 import { Failure } from '../domain/failure';
 
 const CONNECT_MS = 20_000;
@@ -15,6 +15,11 @@ export interface RequestOptions {
   onWait?: (ms: number) => void;
   /** Most bytes that the whole text may have, once unpacked. */
   limit?: number;
+  /**
+   * An `https` address led to an `http` one, where the account travels in the
+   * open.
+   */
+  onInsecure?: () => void;
 }
 
 /** `fetch` refuses an address with an account in front of the server. */
@@ -45,7 +50,7 @@ const unreachable = () => new Failure(navigator.onLine === false ? 'offline' : '
 /** Bytes as they arrive. Leaving the loop early also closes the connection. */
 export async function* readBytes(
   address: string,
-  { signal, proxy = null, onBytes, onWait }: RequestOptions = {},
+  { signal, proxy = null, onBytes, onWait, onInsecure }: RequestOptions = {},
 ): AsyncGenerator<Uint8Array> {
   if (!parseAddress(address)) throw new Failure('format');
   const controller = new AbortController();
@@ -79,6 +84,10 @@ export async function* readBytes(
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
     }).catch(orElse(unreachable));
+    const isDowngraded = proxy
+      ? response.headers.get('x-insecure') !== null
+      : !isInsecure(url) && isInsecure(response.url);
+    if (isDowngraded) onInsecure?.();
     if (!response.ok) throw failureOf(response.status);
     if (!response.body) return;
     const reader = response.body.getReader();

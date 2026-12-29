@@ -7,7 +7,7 @@ const root = path.resolve(import.meta.dirname, '..');
 const output = path.join(root, 'build');
 
 /** Copies the TV service with its only dependency and its final name. */
-function stageService(id) {
+function stageService(id, diagnostic) {
   const folder = path.join(output, 'service');
   const library = path.join(folder, 'node_modules/tweetnacl');
   rmSync(folder, { recursive: true, force: true });
@@ -19,14 +19,15 @@ function stageService(id) {
   const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
   const write = (file, content) =>
     writeFileSync(path.join(folder, file), JSON.stringify(content, null, 2));
-  write('package.json', { name: id, version, main: 'main.js' });
+  write('package.json', { name: id, version, main: 'main.js', diagnostic });
   write('services.json', { id, description: 'Sintonia', services: [{ name: id }] });
   return folder;
 }
 
-export function packageIpk({ dist, serviceId }) {
+/** `diagnostic` adds the methods that only the test app uses. */
+export function packageIpk({ dist, serviceId, diagnostic = false }) {
   mkdirSync(output, { recursive: true });
-  const folders = [dist, ...(serviceId ? [stageService(serviceId)] : [])];
+  const folders = [dist, ...(serviceId ? [stageService(serviceId, diagnostic)] : [])];
   // The bundle is already minified for Chromium 68. A second pass by the CLI
   // could change its syntax, so it stays off.
   execFileSync(
@@ -38,5 +39,8 @@ export function packageIpk({ dist, serviceId }) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  packageIpk({ dist: path.join(root, 'app/dist') });
+  const dist = path.join(root, 'app/dist');
+  const { id } = JSON.parse(readFileSync(path.join(dist, 'appinfo.json'), 'utf8'));
+  // The name that app/src/main.tsx calls. It must begin with the one of the app.
+  packageIpk({ dist, serviceId: `${id}.service` });
 }

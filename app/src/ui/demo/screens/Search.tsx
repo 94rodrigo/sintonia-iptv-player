@@ -1,13 +1,13 @@
 import { useTranslation } from 'react-i18next';
-import { Page } from '../components/Menu';
-import { Message } from '../components/Message';
-import { Card, Row } from '../components/Row';
-import { TextField } from '../components/TextField';
-import { ChannelMark } from '../demo/Artwork';
-import { channels, movies, series, type Title } from '../demo/content';
-import { useDemo } from '../demo/DemoState';
-import { useFormat } from '../format';
-import { useNavigation, useScreenState, type TitleKind } from '../navigation';
+import { Page } from '../../components/Menu';
+import { Message } from '../../components/Message';
+import { Card, Row } from '../../components/Row';
+import { TextField } from '../../components/TextField';
+import { ChannelMark } from '../../components/ChannelMark';
+import { channels, movies, series, type Title } from '../content';
+import { useDemo } from '../DemoState';
+import { useFormat } from '../../format';
+import { useNavigation, useScreenState, type TitleKind } from '../../navigation';
 
 const MAX_RESULTS = 20;
 
@@ -82,7 +82,7 @@ export function SearchScreen() {
                   go({ screen: 'watch-live', channel: channel.id });
                 }}
               >
-                <ChannelMark name={channel.name} seed={channel.art} />
+                <ChannelMark name={channel.name} />
               </Card>
             ))}
           </Row>

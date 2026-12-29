@@ -287,6 +287,58 @@ test('a text request reports its failures', () =>
       });
   }));
 
+test('the app gets only the proxy, without what the diagnostic uses', () => {
+  const names = [];
+  const service = {
+    register(name) {
+      names.push(name);
+      return new EventEmitter();
+    },
+    activityManager: {},
+  };
+  register(service, { diagnostic: false });
+  assert.deepStrictEqual(names, ['proxy']);
+});
+
+test('the proxy tells when a protected address leads to an open one', () => {
+  const https = require('https');
+  const original = https.get;
+  const secure = http.createServer((request, response) => {
+    if (request.url === '/open') response.end('ok');
+    else {
+      response.writeHead(302, { Location: base('http') + '/open' });
+      response.end();
+    }
+  });
+  const base = (protocol) => protocol + '://127.0.0.1:' + secure.address().port;
+  // The certificate is not what matters here.
+  https.get = (options, done) => http.get(Object.assign({}, options, { protocol: 'http:' }), done);
+  const proxy = createProxy({ userAgent: 'Test/1' });
+  const finish = () => {
+    https.get = original;
+    proxy.close();
+    secure.close();
+  };
+  return new Promise((resolve) => secure.listen(0, '127.0.0.1', resolve))
+    .then(() => proxy.listen())
+    .then((prefix) => {
+      const port = Number(prefix.split(':')[2].split('/')[0]);
+      const through = (address) =>
+        call(port, { path: '/' + prefix.split('/')[3] + '/data/' + encodeURIComponent(address) });
+      return through(base('https') + '/moved')
+        .then(({ text, headers }) => {
+          assert.strictEqual(text, 'ok');
+          assert.strictEqual(headers['x-insecure'], '1');
+          return through(base('http') + '/moved');
+        })
+        .then(({ headers }) => assert.strictEqual(headers['x-insecure'], undefined));
+    })
+    .then(finish, (error) => {
+      finish();
+      throw error;
+    });
+});
+
 test('the service stays alive only while the app is subscribed', () => {
   const methods = {};
   const activities = [];
@@ -307,7 +359,7 @@ test('the service stays alive only while the app is subscribed', () => {
       },
     },
   };
-  register(service);
+  register(service, { diagnostic: true });
   const send = (name, payload, isSubscription, uniqueToken) =>
     new Promise((resolve) => {
       const replies = [];
@@ -583,21 +635,24 @@ test('a text request fails when the answer is cut', () =>
 test('opening and closing many times leaves no server or activity behind', () => {
   const methods = {};
   const activities = new Set();
-  register({
-    register(name, handler) {
-      methods[name] = new EventEmitter();
-      if (handler) methods[name].on('request', handler);
-      return methods[name];
-    },
-    activityManager: {
-      create(name, done) {
-        const activity = { name };
-        activities.add(activity);
-        done(activity);
+  register(
+    {
+      register(name, handler) {
+        methods[name] = new EventEmitter();
+        if (handler) methods[name].on('request', handler);
+        return methods[name];
       },
-      complete: (activity) => activities.delete(activity),
+      activityManager: {
+        create(name, done) {
+          const activity = { name };
+          activities.add(activity);
+          done(activity);
+        },
+        complete: (activity) => activities.delete(activity),
+      },
     },
-  });
+    { diagnostic: true },
+  );
   const ports = [];
   const cycle = (index) =>
     new Promise((resolve, reject) => {
@@ -861,14 +916,17 @@ test('a password with a stray % reaches the provider', () => {
 
 test('a list can be updated while a video plays, each with its own proxy', () => {
   const methods = {};
-  register({
-    register(name, handler) {
-      methods[name] = new EventEmitter();
-      if (handler) methods[name].on('request', handler);
-      return methods[name];
+  register(
+    {
+      register(name, handler) {
+        methods[name] = new EventEmitter();
+        if (handler) methods[name].on('request', handler);
+        return methods[name];
+      },
+      activityManager: { create: (name, done) => done(name), complete() {} },
     },
-    activityManager: { create: (name, done) => done(name), complete() {} },
-  });
+    { diagnostic: true },
+  );
   const messages = [];
   const open = (uniqueToken) =>
     new Promise((resolve) => {
@@ -901,21 +959,24 @@ test('a list can be updated while a video plays, each with its own proxy', () =>
 test('opening and closing fast leaves no activity behind', () => {
   const methods = {};
   let active = 0;
-  register({
-    register(name, handler) {
-      methods[name] = new EventEmitter();
-      if (handler) methods[name].on('request', handler);
-      return methods[name];
+  register(
+    {
+      register(name, handler) {
+        methods[name] = new EventEmitter();
+        if (handler) methods[name].on('request', handler);
+        return methods[name];
+      },
+      activityManager: {
+        create: (name, done) =>
+          setTimeout(() => {
+            active += 1;
+            done(name);
+          }, 20),
+        complete: () => (active -= 1),
+      },
     },
-    activityManager: {
-      create: (name, done) =>
-        setTimeout(() => {
-          active += 1;
-          done(name);
-        }, 20),
-      complete: () => (active -= 1),
-    },
-  });
+    { diagnostic: true },
+  );
   const cycle = (uniqueToken) => {
     // Without a payload, as a careless caller would do.
     const message = { isSubscription: true, uniqueToken, respond() {} };

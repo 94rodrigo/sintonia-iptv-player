@@ -1,16 +1,18 @@
 import { useTranslation } from 'react-i18next';
-import { Categories } from '../components/Categories';
-import { Button } from '../components/Button';
-import { Icon } from '../components/Icon';
-import { Page } from '../components/Menu';
-import { Message } from '../components/Message';
-import { Scale } from '../components/Scale';
-import { VirtualGrid } from '../components/VirtualGrid';
-import { Artwork, ChannelMark } from '../demo/Artwork';
-import { ALL, channelCategories, channelsIn, programsOf, type Channel } from '../demo/content';
-import { useDemo } from '../demo/DemoState';
-import { useFormat, useNow } from '../format';
-import { useNavigation, useScreenState } from '../navigation';
+import { Categories } from '../../components/Categories';
+import { Button } from '../../components/Button';
+import { Icon } from '../../components/Icon';
+import { Page } from '../../components/Menu';
+import { Message } from '../../components/Message';
+import { Scale } from '../../components/Scale';
+import { VirtualGrid } from '../../components/VirtualGrid';
+import { ChannelMark } from '../../components/ChannelMark';
+import { Artwork } from '../Artwork';
+import { ALL, channelCategories, channelsIn, programsOf, type Channel } from '../content';
+import { useCategoryItems } from '../categories';
+import { useDemo } from '../DemoState';
+import { useFormat, useNow } from '../../format';
+import { useNavigation, useScreenState } from '../../navigation';
 
 function Preview({ channel, category, now }: { channel: Channel; category: string; now: number }) {
   const { t } = useTranslation();
@@ -73,6 +75,7 @@ export function LiveScreen() {
   const { go } = useNavigation();
   const { favorites, setLastChannel } = useDemo();
   const now = useNow();
+  const itemsOf = useCategoryItems();
   const [category, setCategory] = useScreenState('category', ALL);
   const [positions, setPositions] = useScreenState<Record<string, number>>('positions', {});
   const shown = channelsIn(category, favorites);
@@ -83,10 +86,10 @@ export function LiveScreen() {
     <Page section="live">
       <div className="browse">
         <Categories
-          categories={channelCategories}
+          categories={itemsOf(channelCategories)}
           current={category}
           autoFocus={!channel}
-          onChange={setCategory}
+          onChange={(chosen) => setCategory(chosen ?? ALL)}
         />
         {channel ? (
           <>
@@ -117,7 +120,7 @@ export function LiveScreen() {
                   return (
                     <div className="channel">
                       <span className="channel__number">{item.number}</span>
-                      <ChannelMark name={item.name} seed={item.art} />
+                      <ChannelMark name={item.name} />
                       <span className="channel__text">
                         <span className="channel__name">
                           <span className="channel__label">{item.name}</span>

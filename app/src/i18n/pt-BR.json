@@ -1,19 +1,23 @@
 {
   "app": {
     "name": "Sintonia",
-    "tagline": "Suas listas, na sua TV."
+    "tagline": "Suas listas, na sua TV.",
+    "broken": "Algo deu errado",
+    "brokenDetail": "Suas listas estão salvas. Tente de novo."
   },
   "mock": {
-    "notice": "Isto é um mockup. O conteúdo é fictício e nada fica salvo.",
-    "group": "Mockup",
+    "group": "Em construção",
     "gallery": "Componentes e mensagens",
     "galleryDetail": "Carregamento, telas vazias e todos os erros",
-    "restart": "Rever a configuração inicial",
-    "restartDetail": "Abre o app como se fosse a primeira vez",
     "used": "Mostrar como se já estivesse em uso",
     "usedDetail": "Preenche o Início com histórico e favoritos",
     "simulate": "Simular o envio pelo computador",
-    "example": "No mockup, o endereço e o código são só exemplos."
+    "example": "Nesta demonstração, o endereço e o código são só exemplos.",
+    "tag": "Demonstração, com conteúdo fictício",
+    "open": "Ver o que vem por aí",
+    "openDetail": "Player, busca, favoritos e legendas, com conteúdo fictício",
+    "pair": "Configurar pelo celular ou computador",
+    "pairDetail": "Como vai ser o pareamento"
   },
   "language": {
     "current": "Português",
@@ -25,10 +29,9 @@
   "method": {
     "title": "Adicione sua lista",
     "intro": "O Sintonia reproduz as listas que você já tem. Ele não vem com canais nem filmes.",
-    "computer": "Usar o celular ou o computador",
-    "computerDetail": "Mais fácil. Digite ou cole seus dados em outro aparelho.",
     "tv": "Usar o controle remoto",
-    "tvDetail": "Digite tudo aqui, com o teclado da TV."
+    "tvDetail": "Digite tudo aqui, com o teclado da TV.",
+    "soon": "A configuração pelo celular ou computador chega na próxima versão."
   },
   "pair": {
     "title": "Configure pelo celular ou computador",
@@ -46,7 +49,7 @@
   },
   "importing": {
     "title": "Importando sua lista",
-    "wait": "Você poderá assistir assim que terminar.",
+    "wait": "Listas grandes podem levar um ou dois minutos.",
     "done": "Sua lista está pronta",
     "channels_zero": "{{number}} canais",
     "movies_zero": "{{number}} filmes",
@@ -59,7 +62,8 @@
     "series_other": "{{number}} séries",
     "ignored_one": "{{number}} item não pôde ser lido e foi ignorado.",
     "ignored_other": "{{number}} itens não puderam ser lidos e foram ignorados.",
-    "start": "Começar a assistir"
+    "start": "Ver minha lista",
+    "keep": "Continuar com “{{name}}”"
   },
   "menu": {
     "label": "Menu principal",
@@ -83,7 +87,9 @@
     "categories": "Categorias",
     "minutes": "{{number}} min",
     "percent": "{{number}}% assistido",
-    "loading": "Carregando"
+    "loading": "Carregando",
+    "uncategorized": "Sem categoria",
+    "moment": "{{date}} às {{time}}"
   },
   "home": {
     "watchChannel": "Assistir agora",
@@ -93,9 +99,9 @@
     "favorites": "Canais favoritos",
     "minutesLeft_one": "Falta {{number}} min",
     "minutesLeft_other": "Faltam {{number}} min",
-    "firstTitle": "Tudo pronto para assistir",
-    "firstDetail": "O último canal que você assistir e o que ficar pela metade aparecem aqui.",
-    "openMovies": "Ver os filmes"
+    "firstTitle": "Explore sua lista",
+    "openMovies": "Ver os filmes",
+    "openSeries": "Ver as séries"
   },
   "live": {
     "channels": "Canais",
@@ -189,7 +195,7 @@
     "useDetail": "Os canais dela entram no lugar dos atuais",
     "update": "Atualizar agora",
     "updateDetail": "Busca a lista de novo",
-    "editDetail": "Endereço, senha e opções",
+    "editDetail": "Endereço, senha, opções e exclusão",
     "xtream": "Conta Xtream",
     "m3u": "Lista M3U",
     "xtreamDetail": "Endereço, usuário e senha",
@@ -209,8 +215,14 @@
     "listAddress": "Endereço da lista",
     "username": "Usuário",
     "password": "Senha",
-    "show": "Mostrar senha",
-    "hide": "Ocultar senha",
+    "show": {
+      "password": "Mostrar senha",
+      "address": "Mostrar endereço"
+    },
+    "hide": {
+      "password": "Ocultar senha",
+      "address": "Ocultar endereço"
+    },
     "output": "Formato da TV ao vivo",
     "hls": "HLS (recomendado)",
     "ts": "MPEG-TS",
@@ -246,7 +258,15 @@
       "format": "Tiramos o que sobrava no endereço."
     },
     "getphp": "Este endereço contém usuário e senha. Preencher uma conta Xtream com eles?",
-    "useXtream": "Preencher como Xtream"
+    "useXtream": "Preencher como Xtream",
+    "validUntil": "Válida até {{date}}.",
+    "downgraded": "O servidor leva a um endereço sem criptografia: os dados da sua conta trafegam sem proteção.",
+    "notSaved": "A TV não conseguiu salvar a mudança. Tente de novo.",
+    "removing": "Excluindo",
+    "restored": "A TV fechou o app, e guardamos o que você digitou. Por segurança, a senha e os links completos ficaram de fora: digite de novo.",
+    "passwordMoves": "A senha salva será enviada a {{host}}.",
+    "listHelp": "O link completo, que começa com http:// ou https://",
+    "resumed": "A TV fechou o app, e guardamos o que você digitou."
   },
   "settings": {
     "lists": "Suas listas",
@@ -307,10 +327,6 @@
       "title": "Esta TV não reproduz este vídeo",
       "detail": "O arquivo usa um formato que a TV não aceita."
     },
-    "importFailed": {
-      "title": "A lista não foi importada",
-      "detail": "A conexão caiu no meio. A lista anterior, se havia uma, continua aqui."
-    },
     "pinExpired": {
       "title": "O PIN venceu",
       "detail": "Cada PIN vale por 5 minutos e só funciona uma vez."
@@ -335,5 +351,84 @@
     "editList": "Editar lista",
     "otherChannel": "Escolher outro canal",
     "changeFormat": "Trocar formato"
+  },
+  "soon": {
+    "detail": "Esta versão ainda não reproduz vídeos. Isso chega em uma próxima versão."
+  },
+  "lists": {
+    "none": "Adicione sua primeira lista",
+    "noneDetail": "Os canais, filmes e séries dela aparecem aqui.",
+    "updating": "Atualizando a lista",
+    "downloading": "Baixando sua lista",
+    "follow": "Ver o andamento",
+    "notDownloaded": "Ainda não foi baixada",
+    "notDownloadedDetail": "Os dados estão salvos. Baixe a lista para ver o que há nela.",
+    "download": "Baixar agora",
+    "broken": "Não é possível ler esta lista",
+    "brokenDetail": "A cópia salva nesta TV está com problema. Atualizar baixa uma nova.",
+    "noStorage": "O app não conseguiu abrir os dados",
+    "noStorageDetail": "Tente de novo. Se continuar, desligue e ligue a TV.",
+    "interrupted": "A última atualização não terminou",
+    "stillFrom": "Você está vendo a versão de {{date}}.",
+    "updatedAt": "Atualizada em {{date}}",
+    "see": "Ver suas listas",
+    "emptyDetail": "Outra lista pode ter.",
+    "empty": {
+      "channels": "Esta lista não tem canais",
+      "movies": "Esta lista não tem filmes",
+      "series": "Esta lista não tem séries"
+    },
+    "insecure": "Conexão sem criptografia",
+    "emptyOnly": "Você pode adicionar outra lista que tenha."
+  },
+  "listErrors": {
+    "offline": {
+      "title": "Sem conexão com a rede",
+      "detail": "Verifique o Wi-Fi ou o cabo da TV e tente de novo."
+    },
+    "timeout": {
+      "title": "O servidor demorou a responder",
+      "detail": "Ele pode estar sobrecarregado. Tente de novo em instantes."
+    },
+    "unavailable": {
+      "title": "O servidor não enviou a lista",
+      "detail": "Confira o endereço e a porta. Se estiverem certos, tente mais tarde."
+    },
+    "interrupted": {
+      "title": "A lista veio incompleta",
+      "detail": "A conexão caiu no meio. Tente de novo."
+    },
+    "credentials": {
+      "title": "Usuário ou senha não aceitos",
+      "detail": "Confira os dados desta lista. A senha diferencia maiúsculas de minúsculas."
+    },
+    "expired": {
+      "title": "Sua conta expirou",
+      "detail": "Fale com o seu provedor para renovar."
+    },
+    "format": {
+      "title": "Este endereço não leva a uma lista",
+      "detail": "Algo respondeu, mas não é uma lista. Confira o endereço e o tipo."
+    },
+    "empty": {
+      "title": "A lista está vazia",
+      "detail": "O servidor respondeu, mas não enviou nada para assistir."
+    },
+    "too-large": {
+      "title": "Esta lista é grande demais para a TV",
+      "detail": "Peça uma menor ao seu provedor."
+    },
+    "storage": {
+      "title": "A TV não conseguiu salvar a lista",
+      "detail": "Pode faltar espaço. Exclua uma lista que não usa mais e tente de novo."
+    },
+    "service": {
+      "title": "Uma parte do app não respondeu",
+      "detail": "Ela é necessária para listas com User-Agent. Feche o app, abra de novo e repita."
+    },
+    "unknown": {
+      "title": "Não foi possível baixar a lista",
+      "detail": "Tente de novo. Se continuar, desligue e ligue a TV."
+    }
   }
 }

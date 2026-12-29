@@ -35,6 +35,8 @@ interface Props {
   focusId?: string;
   renderItem: (index: number, active: boolean) => ReactNode;
   onActive?: (index: number) => void;
+  /** Items that are drawn, for a list that loads little by little. */
+  onShow?: (first: number, last: number) => void;
   onSelect: (index: number) => void;
 }
 
@@ -60,6 +62,7 @@ export function VirtualGrid({
   focusId,
   renderItem,
   onActive,
+  onShow,
   onSelect,
 }: Props) {
   const id = useId();
@@ -72,7 +75,13 @@ export function VirtualGrid({
   const active = limit(saved, count - 1);
   const [wanted, setTop] = useState(() => restingTop(active));
   // The list may have shrunk: the active item is always in sight.
-  const top = limit(limit(wanted, rowOf(active)), lastTop);
+  const lowest = rowOf(active) - fullRows + 1;
+  const top = limit(Math.max(limit(wanted, rowOf(active)), lowest), lastTop);
+
+  // The chosen item may move to another row without the user, after an update.
+  useEffect(() => {
+    if (chosen !== undefined) setSaved(chosen);
+  }, [chosen, setSaved]);
 
   const resting = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(resting.current), []);
@@ -147,6 +156,9 @@ export function VirtualGrid({
 
   const first = Math.max(0, top - 1) * columns;
   const last = Math.min(count, (Math.ceil(top + visibleRows) + 1) * columns);
+  useEffect(() => {
+    if (last > first) onShow?.(first, last - 1);
+  }, [onShow, first, last]);
   const items = Array.from({ length: Math.max(0, last - first) }, (_, offset) => {
     const index = first + offset;
     const isActive = index === active;

@@ -1,93 +1,276 @@
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import 'fake-indexeddb/auto';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { Library } from '../data/library';
+import { readSetting, writeSetting } from '../data/settings';
+import { localWorker, m3uProfile, xtreamProfile } from '../data/testing';
+import type { Profile } from '../domain/profile';
 import en from '../i18n/en.json';
 import ptBR from '../i18n/pt-BR.json';
 import { KEY } from '../platform/keys';
-import { FAVORITES } from './demo/content';
-import { button, field, focused, open, pointAt, press, showEverything, type } from './testing';
+import { Lists } from '../state/lists';
+import type { Route } from './navigation';
+import { button, choose, field, focused, open, press, showEverything, type } from './testing';
+
+const LIST = 'https://tv.example.com/list.m3u';
+const SERVER = 'https://tv.example.com';
+
+/** What the network answers, by the start of the address. */
+let answers: Record<string, () => Response | Promise<Response>>;
+let asked: string[];
+let databases = 0;
+let library: Library;
+
+const entry = (name: string, group: string, path: string) =>
+  `#EXTINF:-1 tvg-logo="https://img.example.com/${path}.png" group-title="${group}",${name}\nhttp://tv.example.com/${path}\n`;
+const m3u = (channels: number, films = 2) =>
+  '#EXTM3U\n' +
+  Array.from({ length: channels }, (_, index) =>
+    entry(`Canal ${index + 1}`, index < 3 ? 'Notícias' : 'Esportes', `live/${index}.ts`),
+  ).join('') +
+  Array.from({ length: films }, (_, index) =>
+    entry(`Filme ${index + 1}`, 'Drama', `movie/${index}.mp4`),
+  ).join('');
+
+const json = (value: unknown) => new Response(JSON.stringify(value));
+const never = () => new Promise<Response>(() => undefined);
 
 beforeEach(() => {
   showEverything();
+  localStorage.clear();
+  writeSetting('language', 'en');
+  answers = { [LIST]: () => new Response(m3u(10)) };
+  asked = [];
+  vi.stubGlobal('fetch', (address: string) => {
+    asked.push(address);
+    const match = Object.keys(answers).find((start) => address.startsWith(start));
+    const answer = match === undefined ? undefined : answers[match];
+    return answer ? Promise.resolve(answer()) : Promise.reject(new TypeError('Failed to fetch'));
+  });
 });
 
 afterEach(() => {
   cleanup();
+  library?.close();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.useRealTimers();
   delete window.webOSSystem;
 });
 
-it('starts by asking for the language, on the current one', async () => {
-  await open();
-  expect(focused()).toBe(screen.getByRole('radio', { name: en.language.en }));
-});
+interface Setup {
+  profiles?: Profile[];
+  /** Lists that were already downloaded. */
+  downloaded?: Profile[];
+  start?: Route;
+  /** Storage of a previous opening, to see what the app finds in it. */
+  storage?: string;
+}
 
-it('switches the language and goes on', async () => {
-  await open();
+async function openApp({ profiles = [], downloaded = [], start, storage }: Setup = {}) {
+  databases += 1;
+  const name = storage ?? `app-${databases}`;
+  library = await Library.open({
+    name,
+    createWorker: localWorker,
+    openProxy: () => Promise.reject(new Error('no service')),
+  });
+  for (const profile of [...downloaded, ...profiles]) await library.saveProfile(profile);
+  for (const profile of downloaded) await library.importCatalog(profile);
+  asked = [];
+  const lists = new Lists(() => Promise.resolve(library));
+  await open(lists, start);
+  await waitFor(() => expect(lists.getState().status).toBe('ready'));
+  return { lists, name };
+}
+
+/** As if the TV ended the app: nothing in the screen gets to say goodbye. */
+function closeByTv() {
+  Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+  document.dispatchEvent(new Event('visibilitychange'));
+  Object.defineProperty(document, 'hidden', { value: false, configurable: true });
+  cleanup();
+  library.close();
+}
+
+const sala = m3uProfile(LIST, { id: 'sala', name: 'Sala' });
+const viagem = xtreamProfile(SERVER, { id: 'viagem', name: 'Viagem' });
+
+it('asks for the language first, on the one of the TV', async () => {
+  localStorage.clear();
+  await openApp();
+  expect(focused()).toBe(screen.getByRole('radio', { name: en.language.en }));
   fireEvent.click(screen.getByRole('radio', { name: ptBR.language['pt-BR'] }));
   await screen.findByText(ptBR.method.title);
-  expect(focused().textContent).toContain(ptBR.method.computer);
+  expect(focused().textContent).toContain(ptBR.method.tv);
   expect(document.documentElement.lang).toBe('pt-BR');
-});
-
-it('goes back one screen at a time and returns to the same item', async () => {
-  await open({ screen: 'method' });
-  const option = screen.getByRole('button', { name: new RegExp(en.method.tv) });
-  option.focus();
-  fireEvent.click(option);
-  screen.getByText(en.profile.new);
-  press(KEY.back);
-  expect(focused().textContent).toContain(en.method.tv);
+  expect(readSetting('language')).toBe('pt-BR');
 });
 
 it('hands Back over to the system once at the first screen', async () => {
   const platformBack = vi.fn();
   window.webOSSystem = { platformBack };
-  await open({ screen: 'home' });
+  await openApp({ downloaded: [sala] });
   press(KEY.back);
   press(KEY.back, { repeat: true });
   expect(platformBack).toHaveBeenCalledOnce();
 });
 
-it('returns to Home from any section', async () => {
-  const platformBack = vi.fn();
-  window.webOSSystem = { platformBack };
-  await open({ screen: 'home' });
-  fireEvent.click(button(en.menu.movies));
-  fireEvent.click(button(en.menu.settings));
+it('goes from the first list typed to its channels', async () => {
+  const { lists } = await openApp();
+  choose(button(new RegExp(en.method.tv)));
+  fireEvent.click(screen.getByRole('radio', { name: new RegExp(en.profiles.m3u) }));
+  type(en.profile.name, ' Praia ');
+  type(en.profile.listAddress, LIST);
+  choose(button(en.common.save));
+  await screen.findByText(en.importing.done);
+  screen.getByText('10 channels');
+  screen.getByText('2 movies');
+  expect(focused()).toBe(button(en.importing.start));
+  const [saved] = lists.getState().profiles;
+  expect(saved).toMatchObject({ name: 'Praia', type: 'm3u', address: LIST });
+  expect(saved?.id).not.toContain('example');
+  fireEvent.click(focused());
+  await screen.findByText(en.home.firstTitle);
+  // The series are not offered: there are none.
+  expect(screen.queryByRole('button', { name: en.home.openSeries })).toBeNull();
+  choose(button(en.home.openGuide));
+  await screen.findAllByText('Canal 1');
+  expect(focused()).toBe(screen.getByRole('listbox', { name: en.live.channels }));
+});
+
+it('chooses a category and comes back to the same channel', async () => {
+  await openApp({ downloaded: [sala], start: { screen: 'live' } });
+  await screen.findAllByText('Canal 1');
+  screen.getByRole('listbox', { name: en.common.categories }).focus();
+  press(KEY.down);
+  press(KEY.down);
+  await screen.findAllByText('Canal 4');
+  expect(screen.queryByText('Canal 1')).toBeNull();
+  screen.getByRole('listbox', { name: en.live.channels }).focus();
+  press(KEY.down);
+  await screen.findByRole('heading', { name: 'Canal 5' });
+  press(KEY.ok);
+  screen.getByText(en.soon.detail);
+  press(KEY.back);
+  await screen.findByRole('heading', { name: 'Canal 5' });
+  expect(focused()).toBe(screen.getByRole('listbox', { name: en.live.channels }));
+});
+
+it('shows films, and says when there are no series', async () => {
+  await openApp({ downloaded: [sala], start: { screen: 'movies' } });
+  await screen.findByText('Filme 2');
+  press(KEY.ok);
+  screen.getByRole('heading', { name: 'Filme 1' });
+  fireEvent.click(button(en.common.back));
+  fireEvent.click(button(en.menu.series));
+  screen.getByText(en.lists.empty.series);
+  // There is no other list to look for them in.
+  expect(focused()).toBe(button(en.profiles.add));
+});
+
+it('loads the stretch of a long list that is in sight', async () => {
+  answers[LIST] = () => new Response(m3u(700));
+  await openApp({ downloaded: [sala], start: { screen: 'live' } });
+  await screen.findAllByText('Canal 1');
+  for (let step = 0; step < 640; step += 1) press(KEY.down);
+  await screen.findByRole('heading', { name: 'Canal 641' });
+  for (let step = 0; step < 640; step += 1) press(KEY.up);
+  await screen.findByRole('heading', { name: 'Canal 1' });
+});
+
+it('says why the list failed, and tries again', async () => {
+  answers = {};
+  await openApp({ profiles: [sala], start: { screen: 'importing', list: 'sala' } });
+  await screen.findByText(en.listErrors.unavailable.title);
+  expect(focused()).toBe(button(en.common.retry));
+  answers[LIST] = () => new Response(m3u(1));
+  fireEvent.click(focused());
+  await screen.findByText('1 channel');
+});
+
+it('offers to fix the account when it is refused', async () => {
+  answers[SERVER] = () => json({ user_info: { auth: 0 } });
+  await openApp({ profiles: [viagem], start: { screen: 'importing', list: 'viagem' } });
+  await screen.findByText(en.listErrors.credentials.title);
+  choose(button(en.errors.editList));
+  screen.getByDisplayValue('Viagem');
+});
+
+it('leads out of the first setup after a wrong password is fixed', async () => {
+  answers[SERVER] = () => json({ user_info: { auth: 0 } });
+  await openApp();
+  choose(button(new RegExp(en.method.tv)));
+  type(en.profile.name, 'Viagem');
+  type(en.profile.server, SERVER);
+  type(en.profile.username, 'demo');
+  type(en.profile.password, 'errada');
+  choose(button(en.common.save));
+  await screen.findByText(en.listErrors.credentials.title);
+  // The same password again would fail again.
+  expect(focused()).toBe(button(en.errors.editList));
+  choose(focused());
+  // Straight to what has to be typed again.
+  expect(focused().contains(field(en.profile.password))).toBe(true);
+  // Saved as it is, it still has to be downloaded.
+  choose(button(en.common.save));
+  await screen.findByText(en.listErrors.credentials.title);
+  press(KEY.back);
+  screen.getByRole('heading', { name: en.profiles.title });
+  press(KEY.back);
   press(KEY.back);
   screen.getByRole('heading', { name: en.menu.home });
-  expect(platformBack).not.toHaveBeenCalled();
 });
 
-it('returns to the same channel after watching it', async () => {
-  await open({ screen: 'live' });
-  for (let step = 0; step < 6; step += 1) press(KEY.down);
-  const selected = () => screen.getAllByRole('option', { selected: true })[1]?.textContent;
-  const before = selected();
-  press(KEY.ok);
-  screen.getByRole('group', { name: en.player.dial });
+it('goes on downloading the first list when Back leaves the progress', async () => {
+  answers[LIST] = never;
+  const { lists } = await openApp();
+  choose(button(new RegExp(en.method.tv)));
+  fireEvent.click(screen.getByRole('radio', { name: new RegExp(en.profiles.m3u) }));
+  type(en.profile.name, 'Praia');
+  type(en.profile.listAddress, LIST);
+  choose(button(en.common.save));
+  await screen.findByText(en.importing.title);
   press(KEY.back);
-  expect(selected()).toBe(before);
-  expect(focused().getAttribute('role')).toBe('listbox');
+  await waitFor(() => expect(focused()).toBe(button(en.lists.follow)));
+  screen.getByRole('heading', { name: en.menu.home });
+  expect(lists.getState().importing).not.toBeNull();
 });
 
-it('keeps the focus inside a panel and gives it back on close', async () => {
-  await open({ screen: 'settings' });
-  const opener = button(new RegExp(en.settings.language));
-  opener.focus();
-  fireEvent.click(opener);
-  const panel = screen.getByRole('dialog', { name: en.settings.language });
-  expect(panel.contains(focused())).toBe(true);
+it('goes to the saved list when the import is cancelled, not to the form again', async () => {
+  answers[LIST] = never;
+  await openApp();
+  choose(button(new RegExp(en.method.tv)));
+  fireEvent.click(screen.getByRole('radio', { name: new RegExp(en.profiles.m3u) }));
+  type(en.profile.name, 'Praia');
+  type(en.profile.listAddress, LIST);
+  choose(button(en.common.save));
+  choose(await screen.findByRole('button', { name: en.common.cancel }));
+  await waitFor(() => expect(focused()).toBe(button(/^Praia/)));
+  await waitFor(() => expect(focused().textContent).toContain(en.lists.notDownloaded));
+  expect(focused().textContent).toContain(en.profiles.default);
   press(KEY.back);
-  expect(screen.queryByRole('dialog')).toBeNull();
-  expect(focused()).toBe(opener);
+  screen.getByRole('heading', { name: en.menu.settings });
+});
+
+it('keeps the list in use when another one is added', async () => {
+  await openApp({
+    downloaded: [m3uProfile(`${LIST}?a`, { id: 'casa', name: 'Casa' })],
+    profiles: [sala],
+    start: { screen: 'importing', list: 'sala' },
+  });
+  await screen.findByText(en.importing.done);
+  choose(button('Keep using “Casa”'));
+  expect(button(/^Casa/).textContent).toContain(en.profiles.default);
+  choose(button(/^Sala/));
+  choose(button(new RegExp(en.profiles.use)));
+  expect(focused()).toBe(button(/^Sala/));
+  await waitFor(() => expect(button(/^Sala/).textContent).toContain(en.profiles.default));
 });
 
 it('asks before dropping what was typed', async () => {
-  await open({ screen: 'profiles' });
-  fireEvent.click(button(en.profiles.add));
-  fireEvent.click(screen.getByText(en.method.tv));
+  await openApp({ start: { screen: 'method' } });
+  choose(button(new RegExp(en.method.tv)));
   type(en.profile.name, 'Den');
   press(KEY.back);
   const question = screen.getByRole('dialog', { name: en.profile.leaveTitle });
@@ -97,380 +280,473 @@ it('asks before dropping what was typed', async () => {
 });
 
 it('shows what is missing instead of saving', async () => {
-  await open({ screen: 'profile', id: null });
+  const { lists } = await openApp({ start: { screen: 'profile', id: null } });
   fireEvent.click(button(en.common.save));
   expect(screen.getAllByText(en.profile.required)).toHaveLength(4);
+  expect(lists.getState().profiles).toEqual([]);
 });
 
 it('fills in an Xtream account from a get.php address', async () => {
-  await open({ screen: 'profile', id: 'viagem' });
+  await openApp({ profiles: [sala], start: { screen: 'profile', id: 'sala' } });
   type(en.profile.listAddress, 'http://tv.example.com:8080/get.php?username=ana&password=mar');
-  fireEvent.click(button(en.profile.useXtream));
+  screen.getByText(en.profile.insecure);
+  choose(button(en.profile.useXtream));
   screen.getByDisplayValue('http://tv.example.com:8080');
   screen.getByDisplayValue('ana');
   expect(screen.getByDisplayValue('mar').getAttribute('type')).toBe('password');
+  expect(focused().dataset['focusId']).toBe('field:address');
 });
 
-it('deletes a list only after the confirmation, which starts on Cancel', async () => {
-  await open({ screen: 'profiles' });
-  fireEvent.click(screen.getByText('Viagem'));
-  fireEvent.click(button(new RegExp(en.profile.edit)));
-  fireEvent.click(button(en.profile.remove));
-  expect(focused().textContent).toBe(en.common.cancel);
-  fireEvent.click(within(screen.getByRole('dialog')).getByText(en.profile.removeConfirm));
-  screen.getByText(en.profiles.title);
-  expect(screen.queryByText('Viagem')).toBeNull();
-});
-
-it('opens the keyboard only on OK and closes it before going back', async () => {
-  await open({ screen: 'search' });
-  const input = field(en.search.field);
-  const box = focused();
-  expect(box).not.toBe(input);
-  press(KEY.ok);
-  expect(focused()).toBe(input);
-  press(KEY.left);
-  expect(focused()).toBe(input);
-  press(KEY.back);
-  expect(focused()).toBe(box);
-  press(KEY.ok);
-  press(KEY.ok);
-  expect(focused()).toBe(box);
-  screen.getByRole('heading', { name: en.menu.search });
-});
-
-it('keeps the field open while OK is held', async () => {
-  await open({ screen: 'search' });
-  press(KEY.ok, { repeat: false });
-  press(KEY.ok, { repeat: true });
-  expect(focused()).toBe(field(en.search.field));
-});
-
-it('leaves the field on the next key when the TV closes its keyboard', async () => {
-  await open({ screen: 'search' });
-  const box = focused();
-  const closeKeyboard = () =>
-    document.dispatchEvent(
-      new CustomEvent('keyboardStateChange', { detail: { visibility: false } }),
-    );
-  press(KEY.ok);
-  closeKeyboard();
-  expect(focused()).toBe(field(en.search.field));
-  press(KEY.left);
-  expect(focused()).not.toBe(field(en.search.field));
-  box.focus();
-  press(KEY.ok);
-  closeKeyboard();
-  press(KEY.ok);
-  expect(focused()).toBe(field(en.search.field));
-});
-
-it('searches without caring for accents', async () => {
-  await open({ screen: 'search' });
-  type(en.search.field, 'NOTICIAS');
-  screen.getByText('Praça Notícias');
-});
-
-it('hides the controls, and the first key only brings them back', async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  await open({ screen: 'watch', kind: 'movie', id: 0 });
-  button(en.player.pause);
-  act(() => void vi.advanceTimersByTime(7000));
-  expect(screen.queryByRole('button', { name: en.player.pause })).toBeNull();
-  expect(focused()).not.toBe(document.body);
-  press(KEY.up);
-  button(en.player.pause);
-});
-
-it('says when a channel fails and offers a way out', async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  await open({ screen: 'watch-live', channel: 4 });
-  act(() => void vi.advanceTimersByTime(1000));
-  screen.getByText(en.errors.unavailable.title);
-  expect(focused().textContent).toBe(en.common.retry);
-  press(KEY.up);
-  act(() => void vi.advanceTimersByTime(1000));
-  expect(screen.queryByText(en.errors.unavailable.title)).toBeNull();
-  expect(focused()).not.toBe(document.body);
-});
-
-it('brings a lost focus back on the next arrow', async () => {
-  await open({ screen: 'settings' });
-  const before = focused();
-  before.blur();
-  expect(focused()).toBe(document.body);
-  press(KEY.down);
-  expect(focused()).toBe(before);
-});
-
-it('sets up from the computer, from the code to Home', async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  await open({ screen: 'method' });
-  fireEvent.click(button(new RegExp(en.method.computer)));
-  screen.getByRole('img', { name: en.pair.qr });
-  fireEvent.click(button(en.mock.simulate));
-  const question = screen.getByRole('dialog', { name: en.pair.received });
-  expect(question.textContent).not.toContain('exemplo');
-  fireEvent.click(button(en.pair.reject));
-  expect(question.isConnected).toBe(false);
-  fireEvent.click(button(en.mock.simulate));
-  fireEvent.click(button(en.pair.confirm));
-  for (let step = 0; step < 30; step += 1) act(() => void vi.advanceTimersByTime(130));
-  screen.getByText('8,412 channels');
-  expect(focused()).toBe(button(en.importing.start));
-  fireEvent.click(focused());
-  expect(focused()).toBe(button(en.home.watchChannel));
-});
-
-it('can leave the pairing for the remote', async () => {
-  await open({ screen: 'pair' });
-  fireEvent.click(button(en.pair.useRemote));
-  screen.getByText(en.profile.new);
-});
-
-it('resumes the last channel and a movie from Home', async () => {
-  await open({ screen: 'home' });
-  press(KEY.ok);
-  fireEvent.click(focused());
-  screen.getByRole('group', { name: en.player.dial });
-  press(KEY.back);
-  fireEvent.click(button(/A ilha de agosto/));
-  expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('1:11:00');
-  press(KEY.back);
-  fireEvent.click(button(/^Praça Notícias/));
-  screen.getByRole('group', { name: en.player.dial });
-  press(KEY.back);
-  fireEvent.click(button(en.home.openGuide));
-  screen.getByRole('heading', { name: en.menu.live });
-});
-
-it('goes from the menu back to where the user was', async () => {
-  await open({ screen: 'settings' });
-  const before = focused();
-  const item = button(en.menu.search);
-  pointAt(item);
-  expect(focused()).toBe(item);
-  press(KEY.right);
-  expect(focused()).toBe(before);
-  pointAt(item);
-  press(KEY.back);
-  expect(focused()).toBe(before);
-  pointAt(item);
-  fireEvent.mouseLeave(screen.getByRole('navigation'));
-  expect(focused()).toBe(before);
-});
-
-it('adds and removes favorites, down to an empty list with a way out', async () => {
-  await open({ screen: 'live' });
-  fireEvent.click(button(en.common.unfavorite));
-  fireEvent.click(button(en.common.favorite));
-  button(en.common.unfavorite);
-  fireEvent.click(button(en.live.watch));
-  screen.getByRole('group', { name: en.player.dial });
-  press(KEY.back);
-  screen.getByRole('listbox', { name: en.common.categories }).focus();
-  press(KEY.up);
-  expect(screen.getAllByRole('option', { selected: true })[0]?.textContent).toBe(
-    en.common.favorites,
+it('reads an account with escaped characters, in spite of spaces around the address', async () => {
+  await openApp({ profiles: [sala], start: { screen: 'profile', id: 'sala' } });
+  type(
+    en.profile.listAddress,
+    '  HTTPS://tv.example.com/x/get.php?type=m3u&password=a%26b%20c&username=jo%C3%A3o  ',
   );
-  for (let left = 5; left > 0; left -= 1) fireEvent.click(button(en.common.unfavorite));
-  screen.getByText(en.live.emptyFavorites);
+  fireEvent.click(button(en.profile.useXtream));
+  screen.getByDisplayValue('https://tv.example.com/x');
+  screen.getByDisplayValue('joão');
+  screen.getByDisplayValue('a&b c');
 });
 
-it('opens a movie, watches it and offers to continue', async () => {
-  await open({ screen: 'movies' });
-  press(KEY.right);
-  press(KEY.ok);
-  fireEvent.click(button(en.common.favorite));
-  button(en.common.unfavorite);
-  fireEvent.click(button(en.title.watch));
-  const slider = screen.getByRole('slider');
-  slider.focus();
-  for (let step = 0; step < 6; step += 1) press(KEY.right);
-  expect(slider.getAttribute('aria-valuetext')).toBe('1:00');
-  press(KEY.left);
-  expect(slider.getAttribute('aria-valuetext')).toBe('0:50');
+it.each([
+  'http://tv.example.com/get.php',
+  'http://tv.example.com/get.php?username=&password=',
+  'http://tv.example.com:99999/get.php?username=ana&password=mar',
+  'ftp://tv.example.com/get.php?username=ana&password=mar',
+])('does not offer an Xtream account for %s', async (address) => {
+  await openApp({ profiles: [sala], start: { screen: 'profile', id: 'sala' } });
+  type(en.profile.listAddress, address);
+  expect(screen.queryByRole('button', { name: en.profile.useXtream })).toBeNull();
+});
+
+it.each(['http://a b c', 'http://?', 'http://tv.example.com:99999', 'file:///etc/passwd'])(
+  'refuses the address %s',
+  async (address) => {
+    await openApp({ profiles: [sala], start: { screen: 'profile', id: 'sala' } });
+    type(en.profile.listAddress, address);
+    fireEvent.click(button(en.common.save));
+    screen.getByText(en.profile.badAddress);
+  },
+);
+
+it('refuses a guide that is not http and a blank username, and goes to the first', async () => {
+  await openApp({ profiles: [viagem], start: { screen: 'profile', id: 'viagem' } });
+  type(en.profile.username, '   ');
+  type(en.profile.guide, 'javascript:alert(1)');
+  fireEvent.click(button(en.common.save));
+  screen.getByText(en.profile.required);
+  screen.getByText(en.profile.badAddress);
+  expect(focused().dataset['focusId']).toBe('field:username');
+});
+
+it('completes the address and says so', async () => {
+  await openApp({ start: { screen: 'profile', id: null } });
+  type(en.profile.server, 'tv.example.com');
+  fireEvent.blur(field(en.profile.server));
+  screen.getByText(en.profile.adjusted.http);
+  screen.getByDisplayValue('http://tv.example.com');
+});
+
+it('tests the connection, and forgets the result when something changes', async () => {
+  answers[SERVER] = () =>
+    json({ user_info: { auth: 1, status: 'Active', exp_date: '4102444800' } });
+  await openApp({ profiles: [viagem], start: { screen: 'profile', id: 'viagem' } });
+  fireEvent.click(button(en.profile.test));
+  screen.getByText(en.profile.testing);
+  await screen.findByText(en.profile.works);
+  screen.getByText(/^Valid until/);
+  type(en.profile.password, 'outra');
+  expect(screen.queryByText(en.profile.works)).toBeNull();
+  answers[SERVER] = () => new Response('', { status: 403 });
+  fireEvent.click(button(en.profile.test));
+  await screen.findByText(en.listErrors.credentials.title);
+});
+
+it('warns when a protected address leads to one that is not', async () => {
+  answers[SERVER] = () => {
+    const answer = json({ user_info: { auth: 1, status: 'Active' } });
+    Object.defineProperty(answer, 'url', { value: 'http://tv.example.com/player_api.php' });
+    return answer;
+  };
+  await openApp({ profiles: [viagem], start: { screen: 'profile', id: 'viagem' } });
+  expect(screen.queryByText(en.profile.insecure)).toBeNull();
+  fireEvent.click(button(en.profile.test));
+  await screen.findByText(en.profile.downgraded);
+});
+
+it('saves a new name without downloading, and downloads after a new address', async () => {
+  await openApp({ downloaded: [sala] });
+  choose(button(en.menu.settings));
+  choose(button(new RegExp(en.settings.lists)));
+  choose(button(/^Sala/));
+  choose(button(new RegExp(en.profile.edit)));
+  type(en.profile.name, 'Quarto');
+  choose(button(en.common.save));
+  await waitFor(() => expect(focused()).toBe(button(/^Quarto/)));
+  expect(asked).toEqual([]);
+  choose(button(/^Quarto/));
+  choose(button(new RegExp(en.profile.edit)));
+  answers['https://other.example.com'] = () => new Response(m3u(4));
+  type(en.profile.listAddress, 'https://other.example.com/list.m3u');
+  choose(button(en.common.save));
+  await screen.findByText('4 channels');
+});
+
+it('goes back one level only while Back is held', async () => {
+  await openApp({ downloaded: [sala], start: { screen: 'settings' } });
+  choose(button(new RegExp(en.settings.lists)));
+  choose(button(/^Sala/));
+  choose(button(new RegExp(en.profile.edit)));
   press(KEY.back);
-  fireEvent.click(button(en.title.restart));
-  expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('0:00');
+  for (let step = 0; step < 10; step += 1) press(KEY.back, { repeat: true });
+  screen.getByRole('heading', { name: en.profiles.title });
+  expect(focused()).toBe(button(/^Sala/));
 });
 
-it('says when a movie category has no favorites', async () => {
-  await open({ screen: 'series' });
-  screen.getByRole('listbox', { name: en.common.categories }).focus();
-  press(KEY.up);
-  screen.getByText(en.title.emptyFavorites);
-});
-
-it('changes the season and plays an episode', async () => {
-  await open({ screen: 'title', kind: 'series', id: 3 });
-  fireEvent.click(screen.getByRole('radio', { name: 'Season 2' }));
-  fireEvent.click(button(/S2 E1/));
-  screen.getByText('S2 E1');
-});
-
-it('plays and pauses with the remote keys', async () => {
-  await open({ screen: 'watch', kind: 'movie', id: 0 });
-  const position = () => screen.getByRole('slider').getAttribute('aria-valuetext');
-  screen.getByRole('slider').focus();
-  press(KEY.pause);
-  button(en.player.play);
-  press(KEY.play);
-  button(en.player.pause);
-  press(KEY.ok);
-  button(en.player.play);
-  press(KEY.forward);
-  press(KEY.forward, { repeat: true });
-  expect(position()).toBe('0:40');
-  press(KEY.rewind);
-  expect(position()).toBe('0:30');
-  fireEvent.click(button(en.player.restart));
-  expect(position()).toBe('0:00');
-});
-
-it('chooses, delays and turns off the subtitle', async () => {
-  await open({ screen: 'watch', kind: 'movie', id: 0 });
-  screen.getByText('Você trouxe a lanterna?');
-  fireEvent.click(button(en.player.subtitles));
-  screen.getByText(en.subtitles.credit);
-  fireEvent.click(button(en.subtitles.later));
-  screen.getByText('0.5 s later');
-  expect(screen.queryByText('Você trouxe a lanterna?')).toBeNull();
-  fireEvent.click(button(en.subtitles.earlier));
-  fireEvent.click(button(en.subtitles.earlier));
-  screen.getByText('0.5 s earlier');
-  fireEvent.click(screen.getByRole('radio', { name: /HDTV/ }));
-  screen.getByText(/still download 4 subtitles/);
-  screen.getByText(en.subtitles.inSync);
-  fireEvent.click(screen.getByRole('radio', { name: en.subtitles.off }));
-  expect(screen.queryByText('Você trouxe a lanterna?')).toBeNull();
-});
-
-it('changes how subtitles look and shows it at once', async () => {
-  await open({ screen: 'settings' });
-  fireEvent.click(button(new RegExp(en.settings.subtitles)));
-  const sample = () => screen.getByText(en.subtitles.preview).parentElement?.className;
-  fireEvent.click(button(new RegExp(`^${en.subtitles.size}`)));
-  fireEvent.click(button(new RegExp(`^${en.subtitles.color}`)));
-  fireEvent.click(button(new RegExp(`^${en.subtitles.background}`)));
-  expect(sample()).toBe('subtitle subtitle--large subtitle--yellow subtitle--solid');
-});
-
-it('chooses the audio and the channel from the player', async () => {
-  await open({ screen: 'watch-live', channel: 0 });
-  fireEvent.click(button(en.player.audio));
-  const original = screen.getByRole('radio', { name: en.player.audioTracks.original });
-  fireEvent.click(original);
-  expect(original.getAttribute('aria-checked')).toBe('true');
+it('deletes a list only after the confirmation, down to none', async () => {
+  const { lists } = await openApp({ downloaded: [sala], profiles: [viagem] });
+  choose(button(en.menu.settings));
+  choose(button(new RegExp(en.settings.lists)));
+  for (const name of ['Sala', 'Viagem']) {
+    choose(button(new RegExp(`^${name}`)));
+    choose(button(new RegExp(en.profile.edit)));
+    choose(button(en.profile.remove));
+    expect(focused().textContent).toBe(en.common.cancel);
+    if (name === 'Sala') screen.getByText('“Viagem” will be used from now on.');
+    choose(within(screen.getByRole('dialog')).getByText(en.profile.removeConfirm));
+    await screen.findByText(en.profiles.title);
+    expect(screen.queryByText(name)).toBeNull();
+  }
+  screen.getByText(en.profiles.empty);
+  expect(focused()).toBe(button(en.profiles.add));
+  expect(lists.getState()).toMatchObject({ current: null, catalog: null, summaries: {} });
   press(KEY.back);
-  fireEvent.click(button(en.player.channelList));
-  press(KEY.down);
-  press(KEY.ok);
+  press(KEY.back);
+  await screen.findByText(en.lists.none);
+});
+
+it('changes the language in Settings without losing the place', async () => {
+  await openApp({ downloaded: [sala], start: { screen: 'settings' } });
+  choose(button(new RegExp(`^${en.settings.language}`)));
+  fireEvent.click(within(screen.getByRole('dialog')).getByText(en.language['pt-BR']));
+  await screen.findByRole('heading', { name: ptBR.menu.settings });
   expect(screen.queryByRole('dialog')).toBeNull();
-  screen.getByText(/Hora Certa$/, { selector: '[role=status] *' });
+  expect(focused()).toBe(button(new RegExp(`^${ptBR.settings.language}`)));
 });
 
-it('goes around from the first channel to the last one', async () => {
-  await open({ screen: 'watch-live', channel: 0 });
-  press(KEY.channelDown);
-  screen.getByText('Regional 400');
+it('follows the language of the TV until the user chooses one', async () => {
+  localStorage.clear();
+  await openApp();
+  vi.spyOn(navigator, 'language', 'get').mockReturnValue('pt-BR');
+  document.dispatchEvent(new Event('webOSLocaleChange'));
+  await screen.findByText(ptBR.language.title);
+  fireEvent.click(screen.getByRole('radio', { name: ptBR.language.en }));
+  await screen.findByText(en.method.title);
+  await act(async () => void document.dispatchEvent(new Event('webOSLocaleChange')));
+  screen.getByText(en.method.title);
+});
+
+it('returns to the same place after the TV ended the app', async () => {
+  const { name } = await openApp({ downloaded: [sala] });
+  choose(button(en.menu.live));
+  await screen.findAllByText('Canal 1');
+  screen.getByRole('listbox', { name: en.common.categories }).focus();
+  press(KEY.down);
+  press(KEY.down);
+  await screen.findAllByText('Canal 4');
+  screen.getByRole('listbox', { name: en.live.channels }).focus();
+  press(KEY.down);
+  press(KEY.down);
+  closeByTv();
+  await openApp({ storage: name });
+  await screen.findByRole('heading', { name: 'Canal 6' });
+  expect(focused()).toBe(screen.getByRole('listbox', { name: en.live.channels }));
+  press(KEY.back);
+  screen.getByRole('heading', { name: en.menu.home });
+});
+
+it('opens at Home again after a long time away', async () => {
+  const { name } = await openApp({ downloaded: [sala] });
+  choose(button(en.menu.movies));
+  closeByTv();
+  const later = Date.now() + 2 * 60 * 60 * 1000;
+  vi.spyOn(Date, 'now').mockReturnValue(later);
+  await openApp({ storage: name });
+  await screen.findByText(en.home.firstTitle);
+});
+
+it('keeps what was typed when the TV ends the app, but not the account', async () => {
+  localStorage.clear();
+  const { name } = await openApp();
+  fireEvent.click(screen.getByRole('radio', { name: en.language.en }));
+  choose(await screen.findByRole('button', { name: new RegExp(en.method.tv) }));
+  type(en.profile.name, 'Praia');
+  type(en.profile.server, SERVER);
+  type(en.profile.username, 'ana');
+  type(en.profile.password, 'segredo-1');
+  type(en.profile.guide, 'http://tv.example.com/x.php?password=segredo-2');
+  closeByTv();
+  expect(JSON.stringify(localStorage)).not.toContain('segredo');
+  await openApp({ storage: name });
+  screen.getByDisplayValue('Praia');
+  screen.getByDisplayValue(SERVER);
+  screen.getByText(en.profile.restored);
+  expect((field(en.profile.password) as HTMLInputElement).value).toBe('');
+  press(KEY.back);
+  screen.getByRole('dialog', { name: en.profile.leaveTitle });
+});
+
+it('fills in the saved password again in a form that the TV closed', async () => {
+  const { name } = await openApp({ profiles: [viagem], start: { screen: 'home' } });
+  choose(button(en.menu.settings));
+  choose(button(new RegExp(en.settings.lists)));
+  choose(button(/^Viagem/));
+  choose(button(new RegExp(en.profile.edit)));
+  type(en.profile.name, 'Praia');
+  closeByTv();
+  await openApp({ storage: name });
+  screen.getByDisplayValue('Praia');
+  expect((field(en.profile.password) as HTMLInputElement).value).toBe('demo');
+  type(en.profile.name, 'Serra');
+  expect((field(en.profile.password) as HTMLInputElement).value).toBe('demo');
+});
+
+it('does not repeat by itself an import that the TV interrupted', async () => {
+  answers[LIST] = never;
+  const { name } = await openApp({
+    profiles: [sala],
+    start: { screen: 'importing', list: 'sala' },
+  });
+  await waitFor(() => expect(asked).toHaveLength(1));
+  // The app is gone, so it cannot say that the import ended.
+  const unfinished = readSetting('unfinished');
+  closeByTv();
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+  writeSetting('unfinished', unfinished);
+  writeSetting('session', null);
+  const { lists } = await openApp({ storage: name });
+  await screen.findByText(en.lists.notDownloaded);
+  act(() => lists.refresh());
+  expect(asked).toEqual([]);
+  answers[LIST] = () => new Response(m3u(2));
+  choose(button(en.lists.download));
+  await screen.findByText(en.importing.done);
+  screen.getByText('2 channels');
+  expect(readSetting('unfinished')).toBeNull();
+});
+
+it('updates an old list in the background and shows the new one in place', async () => {
+  const { lists } = await openApp({ downloaded: [sala], start: { screen: 'live' } });
+  await screen.findAllByText('Canal 1');
+  answers[LIST] = () => new Response(m3u(12).replace('Canal 1\n', 'Canal Um\n'));
+  const tomorrow = Date.now() + 25 * 60 * 60 * 1000;
+  act(() => lists.refresh({ now: tomorrow }));
+  screen.getByText(en.lists.updating);
+  await screen.findAllByText('Canal Um');
+  expect(screen.queryByText(en.lists.updating)).toBeNull();
+  expect(focused()).toBe(screen.getByRole('listbox', { name: en.live.channels }));
+});
+
+it('keeps the old list when the update fails, and says so at Home', async () => {
+  const { lists } = await openApp({ downloaded: [sala] });
+  await screen.findByText(en.home.firstTitle);
+  answers = {};
+  act(() => lists.refresh({ now: Date.now() + 25 * 60 * 60 * 1000 }));
+  await screen.findByText(en.listErrors.unavailable.title);
+  choose(button(en.lists.see));
+  expect(button(/^Sala/).textContent).toContain(en.listErrors.unavailable.title);
+});
+
+it('offers a new copy when the saved one cannot be read', async () => {
+  await openApp({ downloaded: [sala] });
+  const catalog = await library.catalog('sala');
+  const { prototype } = Object.getPrototypeOf(catalog).constructor as { prototype: object };
+  vi.spyOn(prototype as { items: () => Promise<never> }, 'items').mockRejectedValue(new Error());
+  choose(button(en.menu.live));
+  await screen.findByText(en.lists.broken);
+  expect(focused()).toBe(button(en.profiles.update));
+});
+
+it('says when the storage does not open, and tries again', async () => {
+  databases += 1;
+  library = await Library.open({
+    name: `app-${databases}`,
+    createWorker: localWorker,
+    openProxy: () => Promise.reject(new Error('no service')),
+  });
+  const openLibrary = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValue(library);
+  await open(new Lists(openLibrary));
+  await screen.findByText(en.lists.noStorage);
+  expect(focused()).toBe(button(en.common.retry));
+  fireEvent.click(focused());
+  await screen.findByText(en.method.title);
 });
 
 it('shows every message in the gallery', async () => {
-  await open({ screen: 'settings' });
-  fireEvent.click(button(new RegExp(en.mock.gallery)));
+  await openApp({ downloaded: [sala], start: { screen: 'settings' } });
+  choose(button(new RegExp(en.mock.gallery)));
   for (const [title, detail] of [
     [en.gallery.loading, en.common.loading],
     [en.gallery.empty, en.live.emptyFavoritesDetail],
-    [en.errors.expired.title, en.errors.expired.detail],
+    [en.listErrors['too-large'].title, en.listErrors['too-large'].detail],
     [en.errors.format.title, en.errors.format.detail],
   ] as const) {
-    pointAt(screen.getByRole('radio', { name: title }));
+    fireEvent.focus(screen.getByRole('radio', { name: title }));
     screen.getAllByText(detail);
   }
 });
 
-it('saves the edited list and tests the connection', async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  await open({ screen: 'profiles' });
-  fireEvent.click(screen.getByText('Viagem'));
-  fireEvent.click(button(new RegExp(en.profiles.use)));
-  fireEvent.click(screen.getByText('Viagem'));
-  fireEvent.click(button(new RegExp(en.profile.edit)));
-  fireEvent.click(button(new RegExp(en.profile.refresh)));
-  screen.getByText(en.profile.refreshes.opening);
-  fireEvent.click(button(en.profile.test));
-  screen.getByText(en.profile.testing);
-  act(() => void vi.advanceTimersByTime(1700));
-  screen.getByText(en.profile.listWorks);
-  type(en.profile.name, 'Praia');
-  fireEvent.click(button(en.common.save));
-  expect(screen.getByText('Praia').closest('button')?.textContent).toContain(en.profiles.default);
-});
-
-it('finds movies and series, or says that nothing was found', async () => {
-  await open({ screen: 'search' });
-  type(en.search.field, 'xyz');
-  screen.getByText('Nothing found for “xyz”');
-  type(en.search.field, 'farol');
-  const results = screen.getAllByRole('button', { name: /farol/ });
-  fireEvent.click(results[0] as HTMLElement);
-  button(en.title.watch);
-});
-
-it('survives a change of the subtitles in a movie already started', async () => {
-  await open({ screen: 'watch', kind: 'movie', id: 7 });
-  fireEvent.click(button(en.player.subtitles));
-  fireEvent.click(button(new RegExp(`^${en.subtitles.size}`)));
-  screen.getByText(en.subtitles.sizes.large);
-  expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('42:00');
-});
-
-it('starts with an empty Home after the first setup, and fills it with use', async () => {
-  await open();
-  fireEvent.click(screen.getByRole('radio', { name: en.language.en }));
-  fireEvent.click(await screen.findByRole('button', { name: new RegExp(en.method.computer) }));
-  fireEvent.click(button(en.mock.simulate));
-  fireEvent.click(button(en.pair.confirm));
-  fireEvent.click(
-    await screen.findByRole('button', { name: en.importing.start }, { timeout: 8000 }),
-  );
-  screen.getByText(en.home.firstTitle);
-  expect(focused()).toBe(button(en.home.openGuide));
-  fireEvent.click(focused());
-  press(KEY.ok);
-  press(KEY.back);
+it('opens the mockup and comes back from it', async () => {
+  await openApp({ downloaded: [sala], start: { screen: 'settings' } });
+  choose(button(new RegExp(en.mock.open)));
+  button(en.home.watchChannel);
+  choose(button(en.menu.search));
   press(KEY.back);
   button(en.home.watchChannel);
-  expect(screen.queryByText(en.home.firstTitle)).toBeNull();
-}, 15_000);
-
-it('goes through a few values with the arrows and leaves at the ends', async () => {
-  await open({ screen: 'settings' });
-  fireEvent.click(button(new RegExp(en.settings.subtitles)));
-  const size = button(new RegExp(`^${en.subtitles.size}`));
-  size.focus();
-  press(KEY.left);
-  expect(size.textContent).toContain(en.subtitles.sizes.small);
-  press(KEY.left);
-  expect(size.textContent).toContain(en.subtitles.sizes.small);
-  press(KEY.right);
-  press(KEY.right);
-  expect(size.textContent).toContain(en.subtitles.sizes.large);
+  press(KEY.back);
+  screen.getByRole('heading', { name: en.menu.settings });
+  expect(focused()).toBe(button(new RegExp(en.mock.open)));
+  expect(screen.queryByRole('button', { name: en.menu.search })).toBeNull();
 });
 
-it('takes a series up where it was left', async () => {
-  await open({ screen: 'title', kind: 'series', id: 12 });
-  expect(focused().textContent).toBe('Continue S1 E4');
-  fireEvent.click(focused());
-  expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('25:00');
+it('hides an address that may have a password until the user asks', async () => {
+  await openApp({ profiles: [sala], start: { screen: 'profile', id: 'sala' } });
+  const address = () => field(en.profile.listAddress).getAttribute('type');
+  expect(address()).toBe('password');
+  choose(button(en.profile.show.address));
+  expect(address()).toBe('url');
+  choose(button(en.profile.hide.address));
+  expect(address()).toBe('password');
 });
 
-it('keeps to the category while changing channels', async () => {
-  await open({ screen: 'watch-live', channel: 5, category: FAVORITES });
+it('says where the saved password goes when the server changes', async () => {
+  await openApp({ profiles: [viagem], start: { screen: 'profile', id: 'viagem' } });
+  const notice = 'The saved password will be sent to other.example.com.';
+  type(en.profile.server, 'https://other.example.com');
+  screen.getByText(notice);
+  type(en.profile.password, 'outra');
+  expect(screen.queryByText(notice)).toBeNull();
+});
+
+it('never puts the saved password in a draft with another server', async () => {
+  const { name } = await openApp({ profiles: [viagem], start: { screen: 'home' } });
+  choose(button(en.menu.settings));
+  choose(button(new RegExp(en.settings.lists)));
+  choose(button(/^Viagem/));
+  choose(button(new RegExp(en.profile.edit)));
+  type(en.profile.server, 'https://other.example.com');
+  closeByTv();
+  await openApp({ storage: name });
+  screen.getByDisplayValue('https://other.example.com');
+  screen.getByText(en.profile.restored);
+  expect((field(en.profile.password) as HTMLInputElement).value).toBe('');
+});
+
+it('leaves the password out when the new server could not be kept either', async () => {
+  const { name } = await openApp({
+    profiles: [viagem],
+    start: { screen: 'profile', id: 'viagem' },
+  });
+  type(en.profile.server, 'https://other.example.com/ana/list?k=mar');
+  closeByTv();
+  await openApp({ storage: name });
+  screen.getByText(en.profile.restored);
+  expect((field(en.profile.server) as HTMLInputElement).value).toBe('');
+  expect((field(en.profile.password) as HTMLInputElement).value).toBe('');
+});
+
+it('says that a new address of the guide was lost when the TV closes the app', async () => {
+  const profile = { ...viagem, guide: 'https://tv.example.com/guide?k=mar' };
+  const { name } = await openApp({
+    profiles: [profile],
+    start: { screen: 'profile', id: 'viagem' },
+  });
+  type(en.profile.guide, 'https://tv.example.com/other?k=mar');
+  closeByTv();
+  await openApp({ storage: name });
+  screen.getByText(en.profile.restored);
+  expect((field(en.profile.guide) as HTMLInputElement).value).toBe('');
+  // This one was as saved, and comes back.
+  expect((field(en.profile.password) as HTMLInputElement).value).toBe(viagem.password);
+});
+
+it('shows the address without showing the password', async () => {
+  const profile = { ...viagem, guide: 'https://tv.example.com/guide?k=mar' };
+  await openApp({ profiles: [profile], start: { screen: 'profile', id: 'viagem' } });
+  choose(button(en.profile.show.address));
+  expect(field(en.profile.guide).getAttribute('type')).toBe('url');
+  expect(field(en.profile.password).getAttribute('type')).toBe('password');
+});
+
+it('does not keep an account that the form no longer shows', async () => {
+  const { lists } = await openApp({
+    profiles: [viagem],
+    start: { screen: 'profile', id: 'viagem' },
+  });
+  fireEvent.click(screen.getByRole('radio', { name: new RegExp(en.profiles.m3u) }));
+  type(en.profile.listAddress, LIST);
+  choose(button(en.common.save));
+  await screen.findByText(en.importing.done);
+  expect(lists.getState().profiles[0]).toMatchObject({ type: 'm3u', username: '', password: '' });
+});
+
+it('keeps the category on the screen when an older one arrives late', async () => {
+  await openApp({ downloaded: [sala], start: { screen: 'live' } });
+  await screen.findAllByText('Canal 1');
+  const { prototype } = Object.getPrototypeOf(await library.catalog('sala')).constructor as {
+    prototype: { items: (...args: unknown[]) => Promise<unknown> };
+  };
+  const original = prototype.items;
+  const held: (() => void)[] = [];
+  vi.spyOn(prototype, 'items').mockImplementation(async function (this: unknown, ...args) {
+    const items = await original.apply(this as typeof prototype, args);
+    if (args[1] !== null) await new Promise<void>((resolve) => held.push(resolve));
+    return items;
+  });
+  screen.getByRole('listbox', { name: en.common.categories }).focus();
+  press(KEY.down);
+  await waitFor(() => expect(held).toHaveLength(1));
   press(KEY.up);
-  fireEvent.click(button(en.player.channelList));
-  const panel = screen.getByRole('dialog', { name: en.common.favorites });
-  expect(within(panel).getAllByRole('option')).toHaveLength(5);
-  expect(within(panel).getByRole('option', { selected: true }).textContent).toMatch(/^10/);
+  await screen.findAllByText('Canal 1');
+  await act(async () => held.forEach((release) => release()));
+  screen.getAllByText('Canal 1');
+  screen.getByText('Canal 5');
+});
+
+it('starts over at Home when a screen breaks, and offers a way out if it goes on', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  await openApp({ downloaded: [sala], start: { screen: 'home' } });
+  const catalog = Object.getPrototypeOf(await library.catalog('sala')) as { count: () => number };
+  const count = vi.spyOn(catalog, 'count').mockImplementation(() => {
+    throw new Error('broken');
+  });
+  choose(button(en.menu.live));
+  screen.getByText(en.home.firstTitle);
+  choose(button(en.menu.live));
+  screen.getByText(en.app.broken);
+  expect(focused()).toBe(button(en.common.retry));
+  count.mockRestore();
+  choose(focused());
+  screen.getByText(en.home.firstTitle);
+});
+
+it('shows a logo when it arrives, and does not ask again for one that failed', async () => {
+  await openApp({ downloaded: [sala], start: { screen: 'live' } });
+  await screen.findAllByText('Canal 1');
+  const images = () => [...document.querySelectorAll<HTMLImageElement>('.channel img')];
+  await waitFor(() => expect(images().length).toBeGreaterThan(1));
+  const [first, second] = images();
+  if (!first || !second) throw new Error('no images');
+  expect(first.getAttribute('referrerpolicy')).toBe('no-referrer');
+  const failed = second.src;
+  fireEvent.load(first);
+  expect(first.className).toBe('picture');
+  fireEvent.error(second);
+  expect(images().map(({ src }) => src)).not.toContain(failed);
+  press(KEY.ok);
+  press(KEY.back);
+  await screen.findAllByText('Canal 1');
+  await waitFor(() => expect(images().length).toBeGreaterThan(1));
+  expect(images().map(({ src }) => src)).not.toContain(failed);
 });

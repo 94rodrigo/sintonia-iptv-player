@@ -91,5 +91,5 @@ export async function checkDist(dist, { worker = false } = {}) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dist = path.resolve(root, process.argv[2] ?? 'app/dist');
-  if (!(await checkDist(dist))) process.exitCode = 1;
+  if (!(await checkDist(dist, { worker: true }))) process.exitCode = 1;
 }

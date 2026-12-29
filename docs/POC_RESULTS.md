@@ -43,7 +43,7 @@ O ensaio imita a TV em dois pontos: desliga o CORS e simula a Luna. Tempos e for
 | O idioma do navegador é o da TV? | **Sim**, os dois em pt-BR | `navigator.language`. Falta conferir com a TV em inglês |
 | React 19 e fluidez | Abre. 58 quadros por segundo | React 19 mantido |
 | O que acontece ao segurar Voltar? | **O app fecha**, segundo o usuário | O sistema decide, não o app. Vale a mesma proteção: estado sempre salvo |
-| Quais teclas chegam? Um toque em Voltar no menu abre a Home? | Sem registro: o app fechou antes de gravar | Conferir na Fase 4, com a navegação real |
+| Quais teclas chegam? Um toque em Voltar no menu abre a Home? | Sem registro na Fase 1: o app fechou antes de gravar | Roteiro da Fase 4 aprovado pelo usuário, com Voltar e as teclas de canal |
 
 ## Observações
 
@@ -90,3 +90,13 @@ O usuário repetiu os testes da Fase 1. O que mudou:
 | Cota | 36 MB | 35 MB |
 
 **Ainda sem registro:** teclas de canal e de pausa, e o efeito de um toque em Voltar na raiz.
+
+# Base do app na TV (Fase 4)
+
+Em 28/12/2026, o usuário abriu o app na 50UN7310PSC (webOS 5.6.2), com o [roteiro da Fase 4](TV_SETUP.md#base-do-app-fase-4), e respondeu: "Tudo certo na TV".
+
+A aprovação é geral. Não há registro por item nem medidas, então continuam sem número:
+
+- tempo para importar e para excluir uma lista real;
+- memória ao percorrer capas por vários minutos;
+- uso do Magic Remote, que era opcional no roteiro.

@@ -6,9 +6,10 @@ import {
   normalizeAddress,
   problemsOf,
   secretsOf,
+  withoutAccount,
   xtreamBase,
 } from './address';
-import { emptyProfile, needsRefresh } from './profile';
+import { emptyProfile, needsRefresh, needsRefreshOnReturn } from './profile';
 
 const PANEL = 'http://tv.example.com:8080';
 const query = new URLSearchParams({ username: 'ana', password: 'p&s' }).toString();
@@ -102,3 +103,55 @@ describe('needsRefresh', () => {
     expect(needsRefresh(refresh, updatedAt, now)).toBe(expected);
   });
 });
+
+it.each([
+  ['daily', 23, false],
+  ['daily', 24, true],
+  ['opening', 0.9, false],
+  ['opening', 1, true],
+  ['manual', 999, false],
+] as const)('on the return to the app, %s after %s h: %s', (refresh, hours, expected) => {
+  const now = Date.UTC(2026, 11, 27);
+  expect(needsRefreshOnReturn(refresh, now - hours * 3_600_000, now)).toBe(expected);
+  expect(needsRefreshOnReturn(refresh, null, now)).toBe(true);
+});
+
+it('leaves the password and the addresses with an account out of a draft', () => {
+  const plain = {
+    ...emptyProfile,
+    name: 'Sala',
+    address: 'http://tv.example.com',
+    username: 'ana',
+  };
+  expect(withoutAccount(plain)).toEqual({ profile: plain, dropped: [] });
+  for (const address of [
+    'http://tv.example.com/get.php?username=ana&password=mar',
+    'http://tv.example.com/list?k=mar',
+    'http://ana:mar@tv.example.com/list',
+    'http://tv.example.com/list#mar',
+    'http://tv.example.com/ana/mar/list.m3u',
+    'tv.example.com/p/mar.m3u',
+    'http://ana:mar',
+    // Still being typed.
+    'ana:mar@tv.example',
+  ]) {
+    const { profile, dropped } = withoutAccount({
+      ...plain,
+      address,
+      guide: address,
+      password: 'mar',
+    });
+    expect(JSON.stringify(profile)).not.toContain('mar');
+    expect(dropped).toEqual(['password', 'address', 'guide']);
+  }
+});
+
+it('knows the account in the folders of a list', () => {
+  const profile = { ...emptyProfile, address: 'http://tv.example.com/ana/m%26r/list.m3u' };
+  expect(secretsOf(profile)).toEqual(['ana', 'm&r']);
+});
+
+it.each(['http://nas.local./x', 'http://localhost./x', 'http://tv.home.arpa/x'])(
+  'takes %s for a device of the home',
+  (address) => expect(isLocal(address)).toBe(true),
+);

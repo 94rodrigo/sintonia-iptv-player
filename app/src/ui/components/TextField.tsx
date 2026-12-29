@@ -114,6 +114,8 @@ export function TextField(props: Props) {
           onFocus={(event) => {
             keyboardGone.current = false;
             setEditing(true);
+            // To go on from what is there, and not in front of it.
+            event.currentTarget.setSelectionRange(value.length, value.length);
             // Goes to the top, because the keyboard covers the bottom.
             const field = event.currentTarget.closest('.field');
             const area = field?.closest<HTMLElement>('[data-scroll="y"]');

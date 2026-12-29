@@ -34,7 +34,10 @@ export function keepFocus(): () => void {
     const items = focusables(scope);
     const from = place;
     if (last && items.includes(last)) return focusElement(last);
-    if (!from) return focusFirst(scope);
+    // The main button gave its place to the main one of what came next.
+    const isMain = last?.dataset['autofocus'] !== undefined;
+    const hasMain = items.some((item) => item.dataset['autofocus'] !== undefined);
+    if (!from || (isMain && hasMain)) return focusFirst(scope);
     const farness = (item: HTMLElement) => {
       const to = item.getBoundingClientRect();
       return Math.abs(to.left - from.left) + Math.abs(to.top - from.top);

@@ -61,7 +61,7 @@ Sobre a luz do foco: texto `--color-ink` (12,2:1), secundário `--color-ink-mute
 - **Imagens:** anel e título aceso, sem cobrir a figura.
 - O anel é feito com `box-shadow`: no Chromium 68, `outline` não acompanha cantos arredondados.
 - Use `:focus`. `:focus-visible` não existe no Chromium 68.
-- Clicar em área vazia não tira o foco. Se o item focado sumir, o mais próximo assume na hora (`focus/keepFocus.ts`).
+- Clicar em área vazia não tira o foco. Se o item focado sumir, o mais próximo assume na hora; se era a ação principal, assume a nova ação principal (`focus/keepFocus.ts`).
 
 ### Magic Remote
 
@@ -105,6 +105,13 @@ As setas param na moldura do campo, não no `<input>`, porque a TV abre o teclad
 - **Linha que abre outra tela** termina com ›. **Liga/desliga** tem uma caixa.
 - **Formulário com erro:** Salvar mostra todos os problemas e leva ao primeiro.
 - **Ação destrutiva:** pergunta antes, com o foco em "Cancelar".
+- **Enquanto carrega:** placas vazias do tamanho do conteúdo. O olho mágico fica para esperas de tela inteira e testes.
+- **Lista vazia ou não baixada:** diz o que falta e oferece um caminho.
+- **Atualização em segundo plano:** um aviso discreto no cabeçalho. A lista anterior continua em uso, inclusive se a atualização falhar.
+- **Imagem que não chega:** ficam as iniciais, na cor derivada do nome.
+- **Mockup de fase futura:** traz "Demonstração, com conteúdo fictício" no topo de toda tela. O aviso fica acima da margem segura, para não cobrir o cabeçalho: única exceção à regra.
+- **Endereço que pode ter senha:** ao editar, começa oculto, com "Mostrar endereço".
+- **Nome longo de categoria:** duas linhas menores na lista, e o nome completo ao lado do título.
 - **Erro:** o que houve, o que fazer e botões, com o melhor caminho primeiro.
 
 ## Movimento

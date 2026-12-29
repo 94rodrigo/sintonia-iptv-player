@@ -37,9 +37,11 @@ function readFiles(folder) {
   };
 }
 
-/** Registers the methods. The service only runs while one of them is in use. */
-function register(service) {
-  const files = readFiles(path.join(__dirname, 'page'));
+/**
+ * Registers the methods. The service only runs while one of them is in use.
+ * The app only needs the proxy: the others are for the diagnostic app.
+ */
+function register(service, options) {
   let running = 0;
   let activity = null;
   let creating = false;
@@ -103,6 +105,17 @@ function register(service) {
     method.on('cancel', (message) => stop(message.uniqueToken));
   }
 
+  // A list may be updated while a video plays, each with its own proxy.
+  whileSubscribed('proxy', 3, (payload, reply, fail) => {
+    const proxy = createProxy({ userAgent: String(payload.userAgent || '') });
+    proxy
+      .listen()
+      .then((prefix) => reply({ type: 'ready', prefix }))
+      .catch(fail);
+    return () => proxy.close();
+  });
+  if (!options.diagnostic) return;
+
   // Not "info": the TV library already has a method with that name.
   service.register('diagnostics', (message) => {
     message.respond({
@@ -122,6 +135,7 @@ function register(service) {
     );
   });
 
+  const files = readFiles(path.join(__dirname, 'page'));
   whileSubscribed('pairing', 1, (payload, reply, fail) => {
     const pairing = createPairing({ files, onEvent: reply, validate: readText });
     pairing
@@ -129,16 +143,6 @@ function register(service) {
       .then((port) => reply({ type: 'ready', port, addresses: lanAddresses() }))
       .catch(fail);
     return () => pairing.close('cancelled');
-  });
-
-  // A list may be updated while a video plays, each with its own proxy.
-  whileSubscribed('proxy', 3, (payload, reply, fail) => {
-    const proxy = createProxy({ userAgent: String(payload.userAgent || '') });
-    proxy
-      .listen()
-      .then((prefix) => reply({ type: 'ready', prefix }))
-      .catch(fail);
-    return () => proxy.close();
   });
 }
 

@@ -147,3 +147,31 @@ describe('readText', () => {
     await expect(readJson(`${server.base}/html`)).rejects.toMatchObject({ code: 'format' });
   });
 });
+
+it.each([
+  ['https://tv.example.com/a', 'http://tv.example.com/a', 1],
+  ['https://tv.example.com/a', 'https://cdn.example.com/a', 0],
+  // The user already knows about this one.
+  ['http://tv.example.com/a', 'http://cdn.example.com/a', 0],
+])('from %s to %s warns %i time(s)', async (address, url, times) => {
+  const answer = new Response('{}');
+  Object.defineProperty(answer, 'url', { value: url });
+  vi.stubGlobal('fetch', () => Promise.resolve(answer));
+  const onInsecure = vi.fn();
+  await readJson(address, { onInsecure });
+  vi.unstubAllGlobals();
+  expect(onInsecure).toHaveBeenCalledTimes(times);
+});
+
+it('believes the proxy, which is the one that sees the way', async () => {
+  const onInsecure = vi.fn();
+  vi.stubGlobal('fetch', () => Promise.resolve(new Response('{}')));
+  await readJson('https://a.example.com', { proxy: 'http://127.0.0.1:1/x/', onInsecure });
+  expect(onInsecure).not.toHaveBeenCalled();
+  vi.stubGlobal('fetch', () =>
+    Promise.resolve(new Response('{}', { headers: { 'X-Insecure': '1' } })),
+  );
+  await readJson('https://a.example.com', { proxy: 'http://127.0.0.1:1/x/', onInsecure });
+  vi.unstubAllGlobals();
+  expect(onInsecure).toHaveBeenCalledOnce();
+});

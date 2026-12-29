@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { leaveApp, onBack } from '../platform/back';
+import type { SavedEntry, Session } from './session';
 import { currentScope, focusables, focusElement, focusFirst } from './focus/spatial';
 
 export type Section = 'home' | 'live' | 'movies' | 'series' | 'search' | 'settings';
@@ -17,7 +18,9 @@ export type TitleKind = 'movie' | 'series';
 
 export type Route =
   | { screen: Section }
-  | { screen: 'language' | 'method' | 'pair' | 'profiles' | 'gallery' }
+  | { screen: 'language' | 'method' | 'pair' | 'profiles' | 'gallery' | 'demo' }
+  /** In place of what this version does not have yet. */
+  | { screen: 'soon'; name: string }
   | { screen: 'importing'; list: string }
   | { screen: 'profile'; id: string | null }
   | { screen: 'title'; kind: TitleKind; id: number }
@@ -28,11 +31,21 @@ interface Entry {
   key: number;
   route: Route;
   focusId: string | null;
-  memory: Map<string, unknown>;
+  memory: Map<string, Remembered>;
+}
+
+interface Remembered {
+  value: unknown;
+  /** The part that may be saved in the TV. */
+  saved: unknown;
 }
 
 interface Navigation {
   route: Route;
+  /** What the main menu offers. */
+  sections: readonly Section[];
+  /** The screens hold made-up content. */
+  mock: boolean;
   /** Opens a screen. Back returns to the current one. */
   go: (route: Route) => void;
   /** Opens a section of the menu. Back returns to Home. */
@@ -41,13 +54,20 @@ interface Navigation {
   restart: (route: Route) => void;
   /** Puts another screen in place of this one. */
   replace: (route: Route) => void;
-  /** Opens the lists with one of them in focus, as if reached through Settings. */
-  openLists: (id: string) => void;
+  /**
+   * Opens the lists with one of them in focus, as if reached through Settings.
+   * With `next`, goes on to that screen, and Back returns to the lists.
+   */
+  openLists: (id: string, next?: Route, focusId?: string) => void;
+  /** Opens a screen from which Back returns to Home. */
+  openFromHome: (route: Route) => void;
   back: () => void;
 }
 
 interface Internals extends Navigation {
   entry: Entry;
+  /** The place of the user changed, and is worth saving. */
+  touch: () => void;
   /** Returns a function that removes the handler. */
   interceptBack: (handler: () => void) => () => void;
 }
@@ -61,10 +81,24 @@ function useInternals(): Internals {
 }
 
 let lastKey = 0;
-const createEntry = (route: Route, focusId: string | null = null): Entry => {
+const createEntry = (
+  route: Route,
+  focusId: string | null = null,
+  memory: SavedEntry['memory'] = [],
+): Entry => {
   lastKey += 1;
-  return { key: lastKey, route, focusId, memory: new Map() };
+  const remembered = memory.map(([name, value]) => [name, { value, saved: value }] as const);
+  return { key: lastKey, route, focusId, memory: new Map(remembered) };
 };
+
+/**
+ * The item in focus, or the one that opened the dialog in front. The menu, the
+ * panels and the dialogs know the item the user came from.
+ */
+const focusedId = (): string | null =>
+  currentScope().dataset['focusId'] ??
+  document.activeElement?.closest<HTMLElement>('[data-focus-id]')?.dataset['focusId'] ??
+  null;
 
 /** Home stays as it was left, so that Back finds it in place. */
 const homeEntry = (stack: Entry[]): Entry => {
@@ -72,22 +106,58 @@ const homeEntry = (stack: Entry[]): Entry => {
   return first?.route.screen === 'home' ? first : createEntry({ screen: 'home' });
 };
 
-export function NavigationProvider({ start, children }: { start: Route; children: ReactNode }) {
-  const [stack, setStack] = useState<Entry[]>(() => [createEntry(start)]);
+const SECTIONS: readonly Section[] = ['home', 'live', 'movies', 'series', 'search', 'settings'];
+
+interface ProviderProps {
+  start: Route | readonly SavedEntry[];
+  sections?: readonly Section[];
+  mock?: boolean;
+  /** Keeps the place of the user for when the TV ends the app. */
+  session?: Session;
+  /** Back on the first screen. */
+  onLeave?: () => void;
+  children: ReactNode;
+}
+
+export function NavigationProvider(props: ProviderProps) {
+  const { start, sections = SECTIONS, mock = false, session, onLeave = leaveApp, children } = props;
+  const [stack, setStack] = useState<Entry[]>(() =>
+    'screen' in start
+      ? [createEntry(start)]
+      : start.map(({ route, focusId, memory }) => createEntry(route, focusId, memory)),
+  );
   const handlers = useRef<(() => void)[]>([]);
   const current = useRef(stack);
   const entry = stack[stack.length - 1] as Entry;
 
   const change = useCallback((next: Entry[]) => {
     const leaving = current.current[current.current.length - 1];
-    // The menu, the panels and the dialogs know the item the user came from.
-    const focused = document.activeElement?.closest<HTMLElement>('[data-focus-id]');
-    const id = currentScope().dataset['focusId'] ?? focused?.dataset['focusId'];
-    if (leaving) leaving.focusId = id ?? null;
+    if (leaving) leaving.focusId = focusedId();
     current.current = next;
     setStack(next);
   }, []);
 
+  const touch = useCallback(() => {
+    session?.changed(() =>
+      current.current.map(({ route, focusId, memory }, index) => ({
+        route,
+        focusId: index === current.current.length - 1 ? focusedId() : focusId,
+        memory: [...memory]
+          .filter(([, { saved }]) => saved !== undefined)
+          .map(([name, { saved }]) => [name, saved]),
+      })),
+    );
+  }, [session]);
+  useEffect(() => {
+    touch();
+    document.addEventListener('focusin', touch);
+    return () => document.removeEventListener('focusin', touch);
+  }, [touch, stack]);
+
+  const leave = useRef(onLeave);
+  useEffect(() => {
+    leave.current = onLeave;
+  });
   const actions = useMemo(
     () => ({
       go: (route: Route) => change([...current.current, createEntry(route)]),
@@ -99,15 +169,17 @@ export function NavigationProvider({ start, children }: { start: Route; children
             ? [createEntry({ screen: 'home' })]
             : [homeEntry(current.current), createEntry({ screen: section })],
         ),
-      openLists: (id: string) =>
+      openFromHome: (route: Route) => change([homeEntry(current.current), createEntry(route)]),
+      openLists: (id: string, next?: Route, focusId?: string) =>
         change([
           homeEntry(current.current),
           createEntry({ screen: 'settings' }, 'lists'),
           createEntry({ screen: 'profiles' }, id),
+          ...(next ? [createEntry(next, focusId)] : []),
         ]),
       back: () => {
         if (current.current.length > 1) change(current.current.slice(0, -1));
-        else leaveApp();
+        else leave.current();
       },
       interceptBack: (handler: () => void) => {
         handlers.current.push(handler);
@@ -129,7 +201,10 @@ export function NavigationProvider({ start, children }: { start: Route; children
     [actions],
   );
 
-  const value = useMemo(() => ({ ...actions, route: entry.route, entry }), [actions, entry]);
+  const value = useMemo(
+    () => ({ ...actions, route: entry.route, entry, sections, mock, touch }),
+    [actions, entry, sections, mock, touch],
+  );
   return <NavigationContext.Provider value={value}>{children}</NavigationContext.Provider>;
 }
 
@@ -148,18 +223,47 @@ export function useBack(handler: () => void, enabled = true) {
   }, [enabled, interceptBack]);
 }
 
-/** State that is still there when Back returns to this screen. */
-export function useScreenState<T>(name: string, initial: T): [T, (value: T) => void] {
-  const { memory } = useInternals().entry;
-  const [value, setValue] = useState<T>(() =>
-    memory.has(name) ? (memory.get(name) as T) : initial,
-  );
+/** For what ends later: the user may already be on another screen. */
+export function useIsShown(): () => boolean {
+  const shown = useRef(false);
+  useEffect(() => {
+    shown.current = true;
+    return () => {
+      shown.current = false;
+    };
+  }, []);
+  return useCallback(() => shown.current, []);
+}
+
+const whole = (value: unknown): unknown => value;
+
+/**
+ * State that is still there when Back returns to this screen, and when the TV
+ * ended the app a moment ago. `keep` leaves out what must not be saved.
+ */
+export function useScreenState<T>(
+  name: string,
+  initial: T | (() => T),
+  keep: (value: T) => unknown = whole,
+): [T, (value: T) => void] {
+  const { entry, touch } = useInternals();
+  const { memory } = entry;
+  const [value, setValue] = useState<T>(() => {
+    const remembered = memory.get(name);
+    if (remembered) return remembered.value as T;
+    return initial instanceof Function ? initial() : initial;
+  });
+  const latestKeep = useRef(keep);
+  useEffect(() => {
+    latestKeep.current = keep;
+  });
   const save = useCallback(
     (next: T) => {
-      memory.set(name, next);
-      setValue(next);
+      memory.set(name, { value: next, saved: latestKeep.current(next) });
+      setValue(() => next);
+      touch();
     },
-    [memory, name],
+    [memory, name, touch],
   );
   return [value, save];
 }

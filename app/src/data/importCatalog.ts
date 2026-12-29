@@ -18,6 +18,8 @@ export interface CatalogManifest extends Manifest {
   /** Guide that the list names, or empty. */
   guide: string;
   account: xtream.AccountInfo | null;
+  /** The server led to an address without encryption. */
+  insecure: boolean;
 }
 
 export interface GuideManifest extends Manifest, GuideIndex {
@@ -49,6 +51,7 @@ type OnProgress = (progress: Progress) => void;
 /** Counts what comes from the network, for the progress. */
 function meter(signal: AbortSignal | undefined, proxy: string | null, limit: number) {
   const spent = { received: 0, waiting: 0 };
+  const route = { insecure: false };
   const options: RequestOptions = {
     signal,
     proxy,
@@ -59,8 +62,11 @@ function meter(signal: AbortSignal | undefined, proxy: string | null, limit: num
     onWait: (ms) => {
       spent.waiting += ms;
     },
+    onInsecure: () => {
+      route.insecure = true;
+    },
   };
-  return { spent, options };
+  return { spent, route, options };
 }
 
 const total = (categories: Categories, kind: Kind) =>
@@ -221,7 +227,7 @@ export function importCatalog(
     'catalogs',
     async (writer) => {
       const builder = new CatalogBuilder();
-      const { spent, options } = meter(signal, job.proxy, MAX_LIST_BYTES);
+      const { spent, route, options } = meter(signal, job.proxy, MAX_LIST_BYTES);
       const { categories } = builder;
       const save = async () => {
         await writer.write(builder.take());
@@ -239,7 +245,7 @@ export function importCatalog(
       if (job.profile.type === 'xtream') refuseEmptied(await previous, categories);
       await writer.write(builder.finish());
       if (KINDS.every((kind) => categories[kind].length === 0)) throw new Failure('empty');
-      return { categories, ...found };
+      return { categories, ...found, ...route };
     },
     job.now,
   );

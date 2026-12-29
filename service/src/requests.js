@@ -51,7 +51,7 @@ function get(address, headers, redirects) {
         if (!REDIRECTS.includes(response.statusCode) || !location) {
           // From here on, a paused player must not look like a dead server.
           request.setTimeout(0);
-          resolve({ response, url: url.href });
+          resolve({ response, url: url.href, insecure: false });
           return;
         }
         response.resume();
@@ -66,7 +66,12 @@ function get(address, headers, redirects) {
           reject(failure('invalid-url'));
           return;
         }
-        get(next, headers, redirects - 1).then(resolve, reject);
+        // From here on, what goes in the address travels in the open.
+        const insecure = url.protocol === 'https:' && next.startsWith('http:');
+        get(next, headers, redirects - 1).then(
+          (result) => resolve(Object.assign(result, { insecure: insecure || result.insecure })),
+          reject,
+        );
       },
     );
     request.setTimeout(TIMEOUT, () => {

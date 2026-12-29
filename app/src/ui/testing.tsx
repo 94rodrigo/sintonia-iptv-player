@@ -3,16 +3,44 @@ import { StrictMode } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { vi } from 'vitest';
 import { createI18n } from '../i18n';
+import { Lists } from '../state/lists';
+import { ListsProvider } from '../state/ListsContext';
 import { App } from './App';
-import type { Route } from './navigation';
+import { DemoApp } from './demo/DemoApp';
+import { useInput } from './focus/useInput';
+import { NavigationProvider, type Route } from './navigation';
 
 /** StrictMode as in main.tsx: it mounts effects twice and exposes missing cleanups. */
-export async function open(start?: Route) {
+export async function open(lists: Lists, start?: Route) {
   const i18n = await createI18n('en');
   render(
     <StrictMode>
       <I18nextProvider i18n={i18n}>
-        <App {...(start && { start })} />
+        <App lists={lists} {...(start && { start })} />
+      </I18nextProvider>
+    </StrictMode>,
+  );
+}
+
+function Demo({ lists, start }: { lists: Lists; start: Route }) {
+  useInput();
+  return (
+    <ListsProvider lists={lists}>
+      <NavigationProvider start={{ screen: 'demo' }}>
+        <DemoApp start={start} />
+      </NavigationProvider>
+    </ListsProvider>
+  );
+}
+
+/** The mockup of the next versions, without a storage behind it. */
+export async function openDemo(start: Route) {
+  const i18n = await createI18n('en');
+  const lists = new Lists(() => new Promise(() => undefined));
+  render(
+    <StrictMode>
+      <I18nextProvider i18n={i18n}>
+        <Demo lists={lists} start={start} />
       </I18nextProvider>
     </StrictMode>,
   );

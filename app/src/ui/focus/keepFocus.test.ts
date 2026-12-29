@@ -96,3 +96,12 @@ it.each(['<textarea>', '<select>', '<label>', '<div tabindex="0">'])(
     expect(send(document.body.firstElementChild as Element, mouseDown())).toBe(false);
   },
 );
+
+it('goes from the main button to the main one of what came next', async () => {
+  // The other one is at the same distance and comes first.
+  document.body.innerHTML = '<div id="box"><button id="cancel" data-autofocus></button></div>';
+  byId('cancel').focus();
+  byId('box').innerHTML = '<button id="other"></button><button id="main" data-autofocus></button>';
+  await Promise.resolve();
+  expect(document.activeElement).toBe(byId('main'));
+});

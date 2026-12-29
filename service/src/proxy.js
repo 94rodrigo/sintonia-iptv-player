@@ -114,6 +114,10 @@ function createProxy(options) {
         return null;
       }
       const forwarded = { 'Access-Control-Allow-Origin': '*' };
+      if (result.insecure) {
+        forwarded['X-Insecure'] = '1';
+        forwarded['Access-Control-Expose-Headers'] = 'X-Insecure';
+      }
       const playlist = !untouched && isPlaylist(upstream, result.url);
       if (playlist && upstream.statusCode === 206) {
         // Part of a playlist cannot be rewritten: asks for all of it.

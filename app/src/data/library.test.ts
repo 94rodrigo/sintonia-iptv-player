@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockServer } from '../../../mock/server.mjs';
 import type { Failure } from '../domain/failure';
-import { BlockWriter, openDatabase, readAll } from './database';
+import { BlockWriter, openDatabase, readAll, transact } from './database';
 import { guideAddress, importCatalog, type CatalogManifest, type Progress } from './importCatalog';
 import { Library } from './library';
 import { channelGuide, movieDetails, seriesDetails, testConnection } from './provider';
@@ -87,8 +87,13 @@ describe('M3U', () => {
     await library.saveProfile(profile);
     await library.importCatalog(profile);
     const old = await library.catalog(profile.id);
+    // As if the same address had another list: a new one would delete this.
     const other = { ...profile, address: list(500) };
-    await library.saveProfile(other);
+    const database = await openDatabase(name);
+    await transact<undefined>(database, 'profiles', 'readwrite', (transaction) => {
+      transaction.objectStore('profiles').put(other);
+    });
+    database.close();
     await library.importCatalog(other);
     const reader = await library.catalog(profile.id);
     expect(reader?.manifest.generation).toBe(2);
@@ -425,8 +430,26 @@ describe('profiles', () => {
     expect((await library.profiles()).map((item) => item.name)).toEqual(['Outra', 'Lista']);
   });
 
+  it('deletes what came from another address, but not for a new name', async () => {
+    const profile = m3uProfile(list(500));
+    await library.saveProfile(profile);
+    await library.importCatalog(profile);
+    await library.saveProfile({ ...profile, name: 'Outra' });
+    expect(await library.catalog(profile.id)).not.toBeNull();
+    const other = { ...profile, address: list(50) };
+    await library.saveProfile(other);
+    expect(await library.catalog(profile.id)).toBeNull();
+    // Right after, and not mixed with the cleaning.
+    await library.importCatalog(other);
+    expect((await library.catalog(profile.id))?.count('movies')).toBe(30);
+    expect(await spaces()).toHaveLength(1);
+  });
+
   it('tests a list by its first line', async () => {
-    expect(await testConnection(m3uProfile(list(100_000)))).toBeNull();
+    expect(await testConnection(m3uProfile(list(100_000)))).toEqual({
+      account: null,
+      insecure: false,
+    });
     const page = m3uProfile(`${server.base}/cors`);
     await expect(testConnection(page)).rejects.toMatchObject({ code: 'format' });
   });

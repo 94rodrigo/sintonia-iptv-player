@@ -89,7 +89,37 @@ function accountsOf(address: string): string[] {
     }
   };
   const parameters = [...url.searchParams].filter(([name]) => isSecretName(name));
-  return [decode(url.username), decode(url.password), ...parameters.map(([, value]) => value)];
+  // `/user/password/list.m3u`
+  const [, user = '', password = ''] = /^\/([^/]+)\/([^/]+)\/[^/]+$/.exec(url.pathname) ?? [];
+  return [url.username, url.password, user, password]
+    .map(decode)
+    .concat(parameters.map(([, value]) => value));
+}
+
+/** Only a server, with nothing after it nor before it. `ana:pass` is not one. */
+const SERVER_ONLY = /^\s*(https?:\/\/)?(\[[\da-f:.]*\]|[^/?#@:\s]*)(:\d{0,5})?\/?\s*$/i;
+
+/**
+ * Whether the address may carry an account. Providers put it anywhere, under
+ * any name, so only the address of a server is free of doubt.
+ */
+export const mayHaveAccount = (address: string): boolean => !SERVER_ONLY.test(address);
+
+/**
+ * What may be kept of a form that the TV closed in the middle: everything but
+ * the password and the addresses that carry an account. Also says what was
+ * left out, to be typed again.
+ */
+export function withoutAccount(profile: Profile): { profile: Profile; dropped: Field[] } {
+  const dropped: Field[] = [];
+  const kept = { ...profile };
+  for (const field of ['password', 'address', 'guide'] as const) {
+    const value = profile[field];
+    if (value === '' || (field !== 'password' && !mayHaveAccount(value))) continue;
+    kept[field] = '';
+    dropped.push(field);
+  }
+  return { profile: kept, dropped };
 }
 
 /** Values of a profile that no log or screen may show. */
@@ -108,14 +138,15 @@ export const needsProxy = ({ userAgent, address, guide }: Profile): boolean =>
 
 /** A device of the home, and not a server on the internet. */
 export function isLocal(address: string): boolean {
-  const host = parseAddress(address)?.hostname.toLowerCase() ?? '';
+  // `nas.local.`, with the dot of a complete name, is the same device.
+  const host = parseAddress(address)?.hostname.toLowerCase().replace(/\.$/, '') ?? '';
   // The browser writes every form of an IPv4 address in this one.
   if (/^\d+(\.\d+){3}$/.test(host)) {
     return /^(127|10|0|192\.168|169\.254|172\.(1[6-9]|2\d|3[01]))\./.test(host);
   }
   return (
     /^\[(::1?|f[cd][\da-f]{2}:.*|fe80:.*|::ffff:.*)\]$/.test(host) ||
-    /(^|\.)(localhost|local|lan|home|internal)$/.test(host) ||
+    /(^|\.)(localhost|local|lan|home|internal|home\.arpa)$/.test(host) ||
     /^[^.[\]]+$/.test(host)
   );
 }

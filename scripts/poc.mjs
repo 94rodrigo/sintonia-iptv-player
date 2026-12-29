@@ -43,7 +43,7 @@ await makeMedia();
 await build({ root: path.join(root, 'poc'), logLevel: 'warn' });
 const dist = path.join(root, 'poc/dist');
 if (!(await checkDist(dist, { worker: true }))) process.exit(1);
-packageIpk({ dist, serviceId: 'com.sintonia.poc.service' });
+packageIpk({ dist, serviceId: 'com.sintonia.poc.service', diagnostic: true });
 
 if (!process.argv.includes('--build-only')) {
   const server = createMockServer({

@@ -32,15 +32,3 @@ export function Artwork({ seed }: { seed: number }) {
     </svg>
   );
 }
-
-/** Two letters where the provider sends no logo. */
-export function ChannelMark({ name, seed }: { name: string; seed: number }) {
-  const inks = INKS[seed % INKS.length] ?? INKS[0];
-  const words = name.split(' ').filter((word) => /^[\p{L}\d]/u.test(word));
-  const letters = words.length > 1 ? `${words[0]?.[0]}${words[words.length - 1]?.[0]}` : name[0];
-  return (
-    <span className="mark" style={{ background: inks[0] }} aria-hidden="true">
-      {letters}
-    </span>
-  );
-}

@@ -32,7 +32,6 @@ const ACTIONS = {
   format: ['changeFormat', 'back'],
   movieUnavailable: ['retry', 'back'],
   movieFormat: ['back'],
-  importFailed: ['retry', 'editList'],
   pinExpired: ['newPin', 'useRemote'],
   pairingClosed: ['newPin', 'useRemote'],
   noSubtitles: ['back'],

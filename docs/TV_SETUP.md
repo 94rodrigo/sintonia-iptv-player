@@ -4,7 +4,7 @@ Baseado no [guia da LG](https://webostv.developer.lge.com/develop/getting-starte
 
 **Rode todos os comandos dentro da pasta do projeto**, em cada terminal que abrir. As ferramentas da LG estão instaladas só nela. Fora dela, aparece `404 Not Found ... ares-setup-device`.
 
-Os passos 1 e 2 valem para todas as fases. Depois deles, vá ao roteiro da fase. O mais recente é o da [importação grande (Fase 3)](#importação-grande-fase-3).
+Os passos 1 e 2 valem para todas as fases. Depois deles, vá ao roteiro da fase. O mais recente é o da [base do app (Fase 4)](#base-do-app-fase-4).
 
 ## 1. Preparar a TV (uma vez)
 
@@ -33,6 +33,47 @@ npx ares-device --system-info --device tv
 ```
 
 Se o IP da TV mudar, corrija com `npx ares-setup-device -m tv -i "host=NOVO_IP"`.
+
+## Base do app (Fase 4)
+
+O app agora usa a **sua** lista, mas ainda não reproduz. Não usa o servidor de testes nem o firewall. Leva cerca de 15 minutos.
+
+```bash
+npm run package
+```
+
+```bash
+npx ares-install --device tv build/com.sintonia.tv_0.0.1_all.ipk
+```
+
+```bash
+npx ares-launch --device tv com.sintonia.tv
+```
+
+Digite os dados do seu provedor **só na TV**. Se for mandar fotos, evite a tela do formulário: ela mostra o endereço e o usuário.
+
+| Parte | O que fazer | O que observar |
+|---|---|---|
+| **1. Primeira lista** | Escolha o idioma, **Usar o controle remoto** e preencha os campos | O teclado cobre o campo? Enter e Voltar só fecham o teclado? |
+| | Antes de salvar, use **Testar conexão** | O resultado é claro? Mostra a validade da conta, se o provedor informar? |
+| | Salve e espere a importação | Quanto demorou? Os totais fazem sentido? |
+| | Em **Atualizar agora**, aperte Voltar e siga navegando | A atualização continua, com um aviso no topo? Só **Cancelar** deve interromper |
+| **2. Navegação** | Em **TV ao vivo**, troque de categoria e segure ↓ na lista | A lista acompanha? Os logos aparecem? Algum engasgo? |
+| | Aperte **Canal +** e **Canal −** na lista de canais | Pula uma página? |
+| | Abra **Filmes** e role por uns 5 minutos, depois **Séries** | As capas aparecem? A TV fica lenta ou fecha o app? |
+| | Aperte OK em um canal e depois Voltar | Avisa que ainda não reproduz e volta ao mesmo canal? |
+| **3. Sair e voltar** | Em **Filmes**, com um item no meio da lista, aperte **Home**, abra outro app, espere 15 s e volte | Volta ao mesmo item, mesmo se o app reabrir do início? |
+| | Comece a adicionar outra lista, digite nome e senha, saia e volte do mesmo jeito | O nome continua? Se o app reabriu do início, a senha deve estar vazia, com um aviso |
+| | Em **Suas listas → sua lista → Atualizar agora**, saia no meio e volte | A lista anterior continua inteira? |
+| **4. Voltar** | Volte de cada tela, com um toque | Cai onde você espera? No Início, a TV abre a Home? |
+| **5. Listas** | Edite o nome, adicione uma segunda lista, troque a que está em uso e exclua uma | Tudo muda na hora? Quantos segundos levou para excluir? |
+| | Se tiver uma lista M3U, edite e abra o campo do endereço, que começa oculto | O teclado da TV funciona nele? **Mostrar endereço** revela só o endereço? |
+| | Desligue o Wi-Fi da TV e use **Atualizar agora** | A mensagem explica o problema? A lista continua disponível? Ao religar, ela se atualiza sozinha em cerca de 1 minuto? |
+| **6. Magic Remote**, se tiver | Aponte, clique e role | O destaque segue o ponteiro, sem dois itens acesos? |
+| | Abra o menu com o ponteiro, solte o controle até o cursor sumir e aperte ↓ | O menu continua aberto? |
+| **7. Idioma** | Troque em **Configurações → Idioma** | Algum texto cortado ou estranho? |
+
+Anote o que incomodar, com o nome da tela. Se algo falhar, diga a mensagem exata.
 
 ## Importação grande (Fase 3)
 
@@ -70,6 +111,8 @@ O tempo total depende do Wi-Fi: a lista de 50 mil itens tem 11,4 MB, e a rede da
 Os resultados chegam sozinhos ao computador, em `build/poc/report.json`. Ao terminar, o servidor pode ser encerrado com Ctrl+C.
 
 ## Avaliar o mockup (Fase 2)
+
+Concluída em 27/12/2026. O mockup agora abre em **Configurações → Ver o que vem por aí**.
 
 Não usa o servidor de testes nem o firewall.
 

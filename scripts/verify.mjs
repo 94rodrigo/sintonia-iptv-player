@@ -1,13 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { freemem } from 'node:os';
-
-/** Memory that programs can still take, in MB. On Linux, freemem() leaves out the cache. */
-function availableMemory() {
-  const file = '/proc/meminfo';
-  const line = existsSync(file) && /MemAvailable:\s+(\d+)/.exec(readFileSync(file, 'utf8'));
-  return line ? Number(line[1]) / 1024 : freemem() / 1024 ** 2;
-}
+import { availableMemory } from './memory.mjs';
 
 // Everything at once has already used up the memory of a computer with 7 GB,
 // and the system then closed other programs.

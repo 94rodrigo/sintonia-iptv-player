@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next';
-import { Categories } from '../components/Categories';
-import { Button } from '../components/Button';
-import { Page } from '../components/Menu';
-import { Message } from '../components/Message';
-import { Option } from '../components/Option';
-import { Scale } from '../components/Scale';
-import { VirtualGrid } from '../components/VirtualGrid';
-import { Artwork } from '../demo/Artwork';
+import { Categories } from '../../components/Categories';
+import { Button } from '../../components/Button';
+import { Page } from '../../components/Menu';
+import { Message } from '../../components/Message';
+import { Option } from '../../components/Option';
+import { Scale } from '../../components/Scale';
+import { VirtualGrid } from '../../components/VirtualGrid';
+import { Artwork } from '../Artwork';
 import {
   ALL,
   episodeOf,
@@ -16,16 +16,18 @@ import {
   seasonsOf,
   seriesCategories,
   titlesOf,
-} from '../demo/content';
-import { useDemo } from '../demo/DemoState';
-import { clock, useFormat } from '../format';
-import { useNavigation, useScreenState, type TitleKind } from '../navigation';
+} from '../content';
+import { useCategoryItems } from '../categories';
+import { useDemo } from '../DemoState';
+import { clock, useFormat } from '../../format';
+import { useNavigation, useScreenState, type TitleKind } from '../../navigation';
 
 /** The grid of films or series. */
 export function TitlesScreen({ kind }: { kind: TitleKind }) {
   const { t } = useTranslation();
   const { go } = useNavigation();
   const { favorites } = useDemo();
+  const itemsOf = useCategoryItems();
   const [category, setCategory] = useScreenState('category', ALL);
   const shown = titlesOf(kind).filter(
     (title) =>
@@ -37,10 +39,10 @@ export function TitlesScreen({ kind }: { kind: TitleKind }) {
     <Page section={kind === 'movie' ? 'movies' : 'series'}>
       <div className="browse">
         <Categories
-          categories={kind === 'movie' ? movieCategories : seriesCategories}
+          categories={itemsOf(kind === 'movie' ? movieCategories : seriesCategories)}
           current={category}
           autoFocus={shown.length === 0}
-          onChange={setCategory}
+          onChange={(chosen) => setCategory(chosen ?? ALL)}
         />
         {shown.length > 0 ? (
           <div className="browse__posters">

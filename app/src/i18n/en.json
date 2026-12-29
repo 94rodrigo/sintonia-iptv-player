@@ -1,19 +1,23 @@
 {
   "app": {
     "name": "Sintonia",
-    "tagline": "Your lists, on your TV."
+    "tagline": "Your lists, on your TV.",
+    "broken": "Something went wrong",
+    "brokenDetail": "Your lists are safe. Try again."
   },
   "mock": {
-    "notice": "This is a mockup. The content is made up and nothing is saved.",
-    "group": "Mockup",
+    "group": "Under construction",
     "gallery": "Components and messages",
     "galleryDetail": "Loading, empty screens and every error",
-    "restart": "See the first-run setup again",
-    "restartDetail": "Opens the app as if for the first time",
     "used": "Show as if already in use",
     "usedDetail": "Fills Home with history and favorites",
     "simulate": "Simulate the computer sending",
-    "example": "In the mockup, this address and code are only examples."
+    "example": "In this demo, the address and code are only examples.",
+    "tag": "Demo, with made-up content",
+    "open": "See what's coming",
+    "openDetail": "Player, search, favorites and subtitles, with made-up content",
+    "pair": "Set up from a phone or computer",
+    "pairDetail": "How pairing will look"
   },
   "language": {
     "current": "English",
@@ -25,10 +29,9 @@
   "method": {
     "title": "Add your list",
     "intro": "Sintonia plays the lists you already have. It does not come with channels or movies.",
-    "computer": "Use a phone or computer",
-    "computerDetail": "Easiest. Type or paste your details on another device.",
     "tv": "Use the remote",
-    "tvDetail": "Type everything here, with the TV keyboard."
+    "tvDetail": "Type everything here, with the TV keyboard.",
+    "soon": "Setting up from a phone or computer comes in the next version."
   },
   "pair": {
     "title": "Set up from your phone or computer",
@@ -46,7 +49,7 @@
   },
   "importing": {
     "title": "Importing your list",
-    "wait": "You can start watching as soon as it ends.",
+    "wait": "It may take a minute or two for large lists.",
     "done": "Your list is ready",
     "channels_zero": "{{number}} channels",
     "movies_zero": "{{number}} movies",
@@ -59,7 +62,8 @@
     "series_other": "{{number}} series",
     "ignored_one": "{{number}} entry could not be read and was skipped.",
     "ignored_other": "{{number}} entries could not be read and were skipped.",
-    "start": "Start watching"
+    "start": "See my list",
+    "keep": "Keep using “{{name}}”"
   },
   "menu": {
     "label": "Main menu",
@@ -83,7 +87,9 @@
     "categories": "Categories",
     "minutes": "{{number}} min",
     "percent": "{{number}}% watched",
-    "loading": "Loading"
+    "loading": "Loading",
+    "uncategorized": "No category",
+    "moment": "{{date}}, {{time}}"
   },
   "home": {
     "watchChannel": "Watch now",
@@ -93,9 +99,9 @@
     "favorites": "Favorite channels",
     "minutesLeft_one": "{{number}} min left",
     "minutesLeft_other": "{{number}} min left",
-    "firstTitle": "Ready to watch",
-    "firstDetail": "The last channel you watch and what you have not finished will show up here.",
-    "openMovies": "See the movies"
+    "firstTitle": "Explore your list",
+    "openMovies": "See the movies",
+    "openSeries": "See the series"
   },
   "live": {
     "channels": "Channels",
@@ -189,7 +195,7 @@
     "useDetail": "Its channels take the place of the current ones",
     "update": "Update now",
     "updateDetail": "Fetches the list again",
-    "editDetail": "Address, password and options",
+    "editDetail": "Address, password, options and deletion",
     "xtream": "Xtream account",
     "m3u": "M3U list",
     "xtreamDetail": "Address, username and password",
@@ -209,8 +215,14 @@
     "listAddress": "List address",
     "username": "Username",
     "password": "Password",
-    "show": "Show password",
-    "hide": "Hide password",
+    "show": {
+      "password": "Show password",
+      "address": "Show address"
+    },
+    "hide": {
+      "password": "Hide password",
+      "address": "Hide address"
+    },
     "output": "Live TV format",
     "hls": "HLS (recommended)",
     "ts": "MPEG-TS",
@@ -243,10 +255,18 @@
     "accountInAddress": "This address is the full link of a list, not just the server.",
     "adjusted": {
       "http": "We added http:// to the address.",
-      "format": "We removed what was left over from the address."
+      "format": "We removed the extra part of the address."
     },
     "getphp": "This address has a username and password in it. Fill in an Xtream account with them?",
-    "useXtream": "Fill in as Xtream"
+    "useXtream": "Fill in as Xtream",
+    "validUntil": "Valid until {{date}}.",
+    "downgraded": "The server redirects to an address without encryption: your account details travel unprotected.",
+    "notSaved": "The TV could not save the change. Try again.",
+    "removing": "Deleting",
+    "restored": "The TV closed the app, and we kept what you typed. For safety, the password and full links were left out: type them again.",
+    "passwordMoves": "The saved password will be sent to {{host}}.",
+    "listHelp": "The full link, starting with http:// or https://",
+    "resumed": "The TV closed the app, and we kept what you typed."
   },
   "settings": {
     "lists": "Your lists",
@@ -307,10 +327,6 @@
       "title": "This TV cannot play this video",
       "detail": "The file uses a format that the TV does not support."
     },
-    "importFailed": {
-      "title": "The list was not imported",
-      "detail": "The connection dropped halfway. The previous list, if there was one, is still here."
-    },
     "pinExpired": {
       "title": "The PIN has expired",
       "detail": "Each PIN is valid for 5 minutes and works only once."
@@ -335,5 +351,84 @@
     "editList": "Edit list",
     "otherChannel": "Choose another channel",
     "changeFormat": "Change format"
+  },
+  "soon": {
+    "detail": "This version can't play videos yet. Playback is coming in a future version."
+  },
+  "lists": {
+    "none": "Add your first list",
+    "noneDetail": "Its channels, movies and series show up here.",
+    "updating": "Updating the list",
+    "downloading": "Downloading your list",
+    "follow": "See the progress",
+    "notDownloaded": "Not downloaded yet",
+    "notDownloadedDetail": "The details are saved. Download the list to see what is in it.",
+    "download": "Download now",
+    "broken": "This list cannot be read",
+    "brokenDetail": "The copy saved on this TV has a problem. Updating it downloads a new one.",
+    "noStorage": "The app could not open its data",
+    "noStorageDetail": "Try again. If it keeps happening, turn the TV off and on.",
+    "interrupted": "The last update did not finish",
+    "stillFrom": "You are seeing the version from {{date}}.",
+    "updatedAt": "Updated on {{date}}",
+    "see": "See your lists",
+    "emptyDetail": "Another list may have some.",
+    "empty": {
+      "channels": "This list has no channels",
+      "movies": "This list has no movies",
+      "series": "This list has no series"
+    },
+    "insecure": "Connection without encryption",
+    "emptyOnly": "You can add another list that has some."
+  },
+  "listErrors": {
+    "offline": {
+      "title": "No network connection",
+      "detail": "Check the TV’s Wi-Fi or cable and try again."
+    },
+    "timeout": {
+      "title": "The server took too long to answer",
+      "detail": "It may be busy. Try again in a moment."
+    },
+    "unavailable": {
+      "title": "The server did not send the list",
+      "detail": "Check the address and the port. If they are right, try again later."
+    },
+    "interrupted": {
+      "title": "The list arrived incomplete",
+      "detail": "The connection dropped halfway. Try again."
+    },
+    "credentials": {
+      "title": "Username or password not accepted",
+      "detail": "Check the details of this list. Capital letters matter in passwords."
+    },
+    "expired": {
+      "title": "Your account has expired",
+      "detail": "Talk to your provider to renew it."
+    },
+    "format": {
+      "title": "This address does not lead to a list",
+      "detail": "Something answered, but it is not a list. Check the address and the type."
+    },
+    "empty": {
+      "title": "The list is empty",
+      "detail": "The server answered, but sent nothing to watch."
+    },
+    "too-large": {
+      "title": "This list is too large for the TV",
+      "detail": "Ask your provider for a smaller one."
+    },
+    "storage": {
+      "title": "The TV could not save the list",
+      "detail": "There may be no room left. Delete a list you no longer use and try again."
+    },
+    "service": {
+      "title": "Part of the app is not responding",
+      "detail": "It is needed for lists with a User-Agent. Close the app, open it again and retry."
+    },
+    "unknown": {
+      "title": "The list could not be downloaded",
+      "detail": "Try again. If it keeps happening, turn the TV off and on."
+    }
   }
 }

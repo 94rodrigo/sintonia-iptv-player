@@ -236,10 +236,15 @@ function sendJson(response, body) {
   response.end(JSON.stringify(body));
 }
 
+/** Real providers also have names that do not fit in one line. */
+const LONG = ['LANÇAMENTOS E ESTREIAS', 'DUBLADOS EM ALTA DEFINIÇÃO'];
+const categoryName = (index, prefix) =>
+  index % 4 === 0 ? `${prefix.toUpperCase()} | ${LONG[(index / 4) % 2]}` : groupName(index, prefix);
+
 const categories = (count, first, prefix) =>
   Array.from({ length: count }, (_, index) => ({
     category_id: String(first + index),
-    category_name: groupName(first + index, prefix),
+    category_name: categoryName(first + index, prefix),
     parent_id: 0,
   }));
 

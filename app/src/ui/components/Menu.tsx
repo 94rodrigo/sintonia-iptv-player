@@ -3,14 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { KEY } from '../../platform/keys';
 import { focusElement, focusFirst } from '../focus/spatial';
 import { useFormat, useNow } from '../format';
+import { useListsState } from '../../state/ListsContext';
 import { useBack, useNavigation, type Section } from '../navigation';
 import { Icon } from './Icon';
 
-const SECTIONS: Section[] = ['home', 'live', 'movies', 'series', 'search', 'settings'];
-
 function Menu({ active }: { active: Section }) {
   const { t } = useTranslation();
-  const { openSection } = useNavigation();
+  const { openSection, sections } = useNavigation();
   const menu = useRef<HTMLElement>(null);
   const cameFrom = useRef<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -50,7 +49,7 @@ function Menu({ active }: { active: Section }) {
         leave();
       }}
     >
-      {SECTIONS.map((section) => (
+      {sections.map((section) => (
         <button
           key={section}
           type="button"
@@ -72,6 +71,18 @@ function Clock() {
   return <span className="page__clock">{useFormat().time(now)}</span>;
 }
 
+/** What is going on in the background, beside the clock. */
+function Activity() {
+  const { t } = useTranslation();
+  const { mock } = useNavigation();
+  const isUpdating = useListsState(
+    // The first download has the whole screen for itself.
+    ({ current, importing, catalog }) => catalog !== null && importing?.profile === current,
+  );
+  if (mock || !isUpdating) return null;
+  return <span className="page__activity">{t('lists.updating')}</span>;
+}
+
 /** A screen of the main menu. */
 export function Page({ section, children }: { section: Section; children: ReactNode }) {
   const { t } = useTranslation();
@@ -81,7 +92,10 @@ export function Page({ section, children }: { section: Section; children: ReactN
       <main className="page__main">
         <header className="page__header">
           <h1 className="page__title">{t(`menu.${section}`)}</h1>
-          <Clock />
+          <p className="page__status">
+            <Activity />
+            <Clock />
+          </p>
         </header>
         {children}
       </main>

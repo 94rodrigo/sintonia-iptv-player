@@ -70,6 +70,17 @@
   line-height: 64px;
 }
 
+.page__status {
+  display: flex;
+  align-items: center;
+}
+
+.page__activity {
+  margin-right: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+}
+
 .page__clock {
   font-family: var(--font-condensed);
   font-size: var(--font-size-heading);
@@ -233,7 +244,7 @@
   overflow: hidden;
   font-size: var(--font-size-display);
   font-weight: 600;
-  line-height: 1.15;
+  line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -269,9 +280,59 @@
   color: var(--color-text-muted);
 }
 
+.welcome__detail > span {
+  display: block;
+}
+
+.welcome__list {
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: var(--font-size-heading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.welcome__problem {
+  max-width: 1000px;
+  margin-top: var(--space-8);
+}
+
+/* On every screen of the mockup, over the picture too */
+.mock-tag {
+  position: fixed;
+  z-index: 20;
+  top: 10px;
+  right: var(--safe-x);
+  padding: 0 var(--space-2);
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  pointer-events: none;
+}
+
+/* Something that this version does not have yet */
+.soon {
+  height: 100%;
+  padding: 160px var(--safe-x) var(--safe-y);
+}
+
 /* Live TV, movies and series */
 .browse {
+  position: relative;
   display: flex;
+}
+
+/* Beside the title of the page */
+.browse__current {
+  position: absolute;
+  bottom: 100%;
+  left: 352px;
+  overflow: hidden;
+  max-width: 880px;
+  margin-bottom: 34px;
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .browse__categories {
@@ -296,6 +357,16 @@
   white-space: nowrap;
 }
 
+.category__name--long {
+  display: -webkit-box;
+  font-size: var(--font-size-caption);
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .preview {
   flex: 1;
   min-width: 0;
@@ -314,6 +385,10 @@
   line-height: 1.2;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+.preview__title + .actions {
+  margin-top: var(--space-4);
 }
 
 .preview__next {
@@ -575,6 +650,10 @@
   font-size: var(--font-size-caption);
 }
 
+.notice__title {
+  font-weight: 600;
+}
+
 .notice > .icon {
   margin-right: var(--space-2);
 }
@@ -650,8 +729,12 @@
   background: var(--color-needle);
 }
 
+.skeleton__row--channel {
+  height: 100%;
+}
+
 .skeleton__row {
-  height: 80px;
+  min-height: 80px;
   margin-bottom: var(--space-1);
   background: var(--color-surface);
   animation: skeleton 1.2s ease-in-out infinite alternate;

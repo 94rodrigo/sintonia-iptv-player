@@ -1,6 +1,6 @@
 import { needsProxy, parseAddress } from '../domain/address';
 import { Failure, toFailure } from '../domain/failure';
-import { isSameSource, type Profile } from '../domain/profile';
+import { isSameList, isSameSource, type Profile } from '../domain/profile';
 import { CatalogReader, GuideReader } from './catalogReader';
 import {
   openDatabase,
@@ -14,6 +14,7 @@ import {
 } from './database';
 import type { CatalogManifest, GuideManifest, Progress } from './importCatalog';
 import type { ImportReply, ImportRequest } from './protocol';
+import { testConnection, type Connection } from './provider';
 
 export interface LibraryOptions {
   name?: string;
@@ -74,18 +75,23 @@ export class Library {
   /**
    * The first profile becomes the default one. A change of server or account
    * cancels the import in progress, which would save the list of the old one.
+   * What came from another server or user is deleted.
    */
   async saveProfile(profile: Profile): Promise<void> {
     if (!parseAddress(profile.address)) throw new Failure('format');
-    const stores: StoreName[] = ['profiles', 'settings'];
     let moved = false;
-    await transact<undefined>(this.database, stores, 'readwrite', (transaction) => {
+    let useless = false;
+    await transact<undefined>(this.database, EVERYTHING, 'readwrite', (transaction) => {
       const settings = transaction.objectStore('settings');
       const profiles = transaction.objectStore('profiles');
       const old = profiles.get(profile.id) as IDBRequest<Profile | undefined>;
       old.onsuccess = () => {
         const { result } = old;
         moved = result !== undefined && !isSameSource(result, profile);
+        useless = result !== undefined && !isSameList(result, profile);
+        if (!useless) return;
+        transaction.objectStore('catalogs').delete(profile.id);
+        transaction.objectStore('guides').delete(profile.id);
       };
       profiles.put(profile);
       const current = settings.get(DEFAULT_PROFILE);
@@ -94,6 +100,12 @@ export class Library {
       };
     });
     if (moved) this.cancel(profile.id);
+    if (useless) this.clean();
+  }
+
+  /** Deletes the blocks that nothing uses, when no import is running. */
+  private clean(): void {
+    void this.inTurn(() => sweep(this.database)).catch(() => undefined);
   }
 
   /** Deletes the account and everything that came from it. */
@@ -117,7 +129,25 @@ export class Library {
       };
     });
     // If the app closes before this ends, the next opening finishes it.
-    await removeBlocks(this.database, id);
+    await removeBlocks(this.database, id).catch((error: unknown) => {
+      this.clean();
+      throw error;
+    });
+  }
+
+  /** What is known of every list that was already imported. */
+  manifests(): Promise<CatalogManifest[]> {
+    return readAll<CatalogManifest>(this.database, 'catalogs');
+  }
+
+  /** Tries the address and the account of a profile, which may not be saved. */
+  async test(profile: Profile, signal?: AbortSignal): Promise<Connection> {
+    const proxy = await this.proxyFor(profile);
+    try {
+      return await testConnection(profile, { proxy: proxy?.prefix ?? null, signal });
+    } finally {
+      proxy?.close();
+    }
   }
 
   /** The saved list, or null when it was never imported. */
@@ -138,6 +168,11 @@ export class Library {
 
   importGuide(profile: Profile, options: ImportOptions = {}): Promise<GuideManifest> {
     return this.enqueue('guide', profile, options) as Promise<GuideManifest>;
+  }
+
+  private async proxyFor(profile: Profile) {
+    if (!needsProxy(profile)) return null;
+    return this.options.openProxy(profile.userAgent.trim() || navigator.userAgent);
   }
 
   private cancel(profile: string): void {
@@ -188,9 +223,7 @@ export class Library {
     onProgress?: (progress: Progress) => void,
   ): Promise<CatalogManifest | GuideManifest> {
     if (signal.aborted) throw new Failure('cancelled');
-    const proxy = needsProxy(profile)
-      ? await this.options.openProxy(profile.userAgent.trim() || navigator.userAgent)
-      : null;
+    const proxy = await this.proxyFor(profile);
     try {
       const request: ImportRequest = {
         task,

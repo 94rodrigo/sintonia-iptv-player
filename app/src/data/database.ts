@@ -17,9 +17,17 @@ export interface Manifest {
   bytes: number;
 }
 
+/** Better an error with a way out than a screen that waits forever. */
+const OPEN_MS = 10_000;
+
 function open(name: string, create: ((database: IDBDatabase) => void) | null) {
   return new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(name, VERSION);
+    let late = false;
+    const timer = setTimeout(() => {
+      late = true;
+      reject(new Failure('timeout'));
+    }, OPEN_MS);
     request.onupgradeneeded = () => {
       if (create) create(request.result);
       // Only reading: a database that is gone must not come back empty.
@@ -27,11 +35,19 @@ function open(name: string, create: ((database: IDBDatabase) => void) | null) {
     };
     request.onsuccess = () => {
       const database = request.result;
+      clearTimeout(timer);
+      if (late) {
+        database.close();
+        return;
+      }
       // Lets another part of the app delete it.
       database.onversionchange = () => database.close();
       resolve(database);
     };
-    request.onerror = () => reject(toFailure(request.error));
+    request.onerror = () => {
+      clearTimeout(timer);
+      reject(toFailure(request.error));
+    };
   });
 }
 

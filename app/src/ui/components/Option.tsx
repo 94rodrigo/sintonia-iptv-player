@@ -66,6 +66,7 @@ interface ChoiceProps<T extends string> {
   options: readonly T[];
   value: T;
   labelOf: (option: T) => string;
+  focusId?: string;
   onChange: (option: T) => void;
 }
 
@@ -74,7 +75,7 @@ interface ChoiceProps<T extends string> {
  * The arrows go both ways and leave the row at the ends.
  */
 export function Choice<T extends string>(props: ChoiceProps<T>) {
-  const { title, options, value, labelOf, onChange } = props;
+  const { title, options, value, labelOf, focusId, onChange } = props;
   const index = options.indexOf(value);
   const select = (option: T | undefined) => {
     if (option !== undefined) onChange(option);
@@ -83,6 +84,7 @@ export function Choice<T extends string>(props: ChoiceProps<T>) {
   return (
     <Option
       title={title}
+      {...(focusId !== undefined && { focusId })}
       value={
         <span className="choice">
           <span className={index > 0 ? 'choice__arrow' : 'choice__arrow choice__arrow--end'}>

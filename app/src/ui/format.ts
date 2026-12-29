@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { onVisibility } from '../platform/lifecycle';
 
-function createFormat(language: string) {
+function createFormat(language: string, join: (parts: { date: string; time: string }) => string) {
   const time = new Intl.DateTimeFormat(language, { hour: 'numeric', minute: '2-digit' });
+  const day = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'long', year: 'numeric' });
+  const shortDay = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short' });
   const number = new Intl.NumberFormat(language);
   const decimal = new Intl.NumberFormat(language, {
     minimumFractionDigits: 1,
@@ -10,6 +13,9 @@ function createFormat(language: string) {
   });
   return {
     time: (value: number) => time.format(value),
+    day: (value: number) => day.format(value),
+    /** Of a date near today. */
+    moment: (value: number) => join({ date: shortDay.format(value), time: time.format(value) }),
     number: (value: number) => number.format(value),
     decimal: (value: number) => decimal.format(value),
   };
@@ -19,10 +25,12 @@ function createFormat(language: string) {
 const formats = new Map<string, ReturnType<typeof createFormat>>();
 
 export function useFormat() {
-  const { language } = useTranslation().i18n;
+  const { i18n } = useTranslation();
+  const { language } = i18n;
   let format = formats.get(language);
   if (!format) {
-    format = createFormat(language);
+    const t = i18n.getFixedT(language);
+    format = createFormat(language, (parts) => t('common.moment', parts));
     formats.set(language, format);
   }
   return format;
@@ -42,8 +50,14 @@ export function clock(minutes: number): string {
 export function useNow(everyMs = 20_000): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), everyMs);
-    return () => clearInterval(timer);
+    const update = () => setNow(Date.now());
+    const timer = setInterval(update, everyMs);
+    // The timers may stop while the app is hidden.
+    const stop = onVisibility(update);
+    return () => {
+      clearInterval(timer);
+      stop();
+    };
   }, [everyMs]);
   return now;
 }

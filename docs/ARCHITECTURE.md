@@ -17,12 +17,13 @@ Desenho confirmado na TV pela [prova de conceito](POC_RESULTS.md).
 
 | Pasta | Papel | Entra na fase |
 |---|---|---|
-| `app/src/ui/demo` | Conteúdo fictício do mockup. Sai quando houver dados reais | 2 a 7 |
+| `app/src/ui/demo` | Mockup das próximas fases, com conteúdo fictício. Cada tela sai quando a real chega | 2 a 7 |
 | `app/src/platform` | Teclas, Voltar, idioma, Luna. Única camada que conhece o webOS | 0 |
 | `app/src/i18n` | Traduções e configuração | 0 |
 | `app/src/domain` | Regras puras: perfis, endereços, leitores de M3U, Xtream e XMLTV. Sem React nem webOS, e o lint garante | 3 |
 | `app/src/data`, `app/src/workers` | Rede, armazenamento e importação no Worker. A entrada é `data/library.ts` | 3 |
-| `app/src/state`, `app/src/ui` | Estado, componentes e telas | 2 a 4 |
+| `app/src/state` | As listas como as telas as veem. `state/lists.ts` é o único que fala com a `Library` | 4 |
+| `app/src/ui` | Componentes e telas. `App.tsx` abre o app; `session.ts` guarda onde o usuário estava | 2 a 4 |
 | `app/src/player`, `app/src/subtitles` | Reprodução e legendas | 6 e 8 |
 | `service/`, `shared/` | Serviço da TV e contratos comuns | 1 e 5 |
 | `poc/` | App de diagnóstico na TV: Fase 1 e importações da Fase 3. Temporário | 1 |
@@ -52,6 +53,10 @@ Workspaces e bibliotecas entram quando houver código que os use.
 | D15 | Um banco por geração do catálogo, em dois nomes que se revezam | No Chromium 68, linhas apagadas continuaram ocupando até 20 MB. Apagar o banco inteiro devolve o espaço na hora |
 | D16 | Worker embutido no bundle, aberto como Blob | Foi assim que a gravação no IndexedDB funcionou na TV, na Fase 1 |
 | D17 | Guia só dos canais da lista, de 3 h atrás a 36 h à frente, com até 8 MB divididos entre os perfis (mínimo de 2 MB) | O arquivo costuma trazer uma semana e milhares de canais que a lista não tem. Passada a metade do limite, entram só os títulos |
+| D18 | Mockup das próximas fases separado do app real | As telas reais só mostram a lista do usuário. O que ainda não existe fica em Configurações, com aviso permanente de conteúdo fictício |
+| D19 | Perfis só no IndexedDB, sem cópia no `localStorage` | Uma segunda cópia da senha complicaria a exclusão. Se o Chromium apagar os bancos, o app volta à configuração inicial |
+| D20 | O app volta ao mesmo lugar se reabrir em até 1 hora | A TV encerra o app em segundo plano. Tela, foco e rascunho ficam no `localStorage`, sem senha nem endereço com conta |
+| D21 | Sem biblioteca de estado (o plano previa Zustand) | `useSyncExternalStore`, do próprio React, basta para uma única fonte de estado |
 
 ## Dados
 
@@ -65,11 +70,15 @@ Tela → CatalogReader → só os blocos do trecho visível
 - **M3U.** Filme e episódio são reconhecidos pelo endereço (`/movie/`, `/series/` ou extensão de vídeo), e o episódio, pelo `S01E02` no nome. A lista não informa isso de outra forma.
 - **Identificador em M3U.** É um hash do endereço sem usuário e senha, para favoritos sobreviverem a uma troca de senha. Sem `/live` ou semelhante no caminho, as pastas só são retiradas se forem a conta do endereço da lista.
 - **Guia.** Casa pelo `tvg-id`. Se não houver, pelo nome sem acento e sem HD, FHD etc.
-- **Uma importação por vez.** As demais esperam na fila.
+- **Uma importação por vez.** As demais esperam na fila. A que o usuário pede cancela a de outra lista.
+- **Atualização automática.** Começa 3 s depois de abrir, e também na volta ao app se já passou da hora. Se a rede falhar, tenta de novo em 1 minuto e depois a cada 10, ou assim que a TV avisar que a rede voltou.
+- **Importação que a TV interrompeu.** Não se repete sozinha por 1 dia: se foi ela que fechou o app, fecharia de novo a cada abertura.
+- **Lista trocada com a tela aberta.** A leitura falha com `outdated`, e a tela reabre a versão nova no mesmo lugar.
+- **Imagens.** Só `http` e `https`, sem informar a origem. Endereço da rede local só vale se a lista também for local. Enquanto não chegam, ficam as iniciais do nome. Desistem após 15 s, e as que falharam não são pedidas de novo. Pôsteres do TMDB vêm em tamanho menor, para poupar memória.
 - **Episódios de M3U.** Ficam em 64 grupos próprios, pelo hash da série, para abrir uma série sem ler as outras da categoria.
 - **Falta de espaço.** Os guias, que podem ser baixados de novo, são apagados, e a importação tenta mais uma vez.
 - **Painel com defeito.** Resposta vazia, texto de recusa com HTTP 200, ou seção que tinha itens e voltou vazia conta como falha e mantém a lista anterior. Se o provedor retirar mesmo uma seção inteira, é preciso excluir a lista e adicioná-la de novo.
-- **Perfil editado.** Mudar servidor ou conta cancela a importação em andamento, que gravaria a lista do endereço antigo.
+- **Perfil editado.** Mudar servidor ou conta cancela a importação em andamento, que gravaria a lista do endereço antigo. Mudar endereço ou usuário também apaga o que já tinha sido baixado.
 - **Textos guardados.** No V8, um trecho de texto prende na memória o pedaço inteiro do arquivo. O que fica guardado passa por `own()`.
 
 **Tetos contra arquivos hostis:** 400 mil itens, 20 mil categorias, 400 MB de lista e 1 GB de guia já descompactados, 300 caracteres por nome. Acima disso, a importação falha com `too-large` ou corta o texto.
@@ -103,13 +112,15 @@ Tela → CatalogReader → só os blocos do trecho visível
 
 | Risco | Como tratar |
 |---|---|
-| Teclas de canal e de pausa, e um toque em Voltar na raiz, ainda sem registro. As demais estão em [POC_RESULTS.md](POC_RESULTS.md) | Conferir na TV na Fase 4 |
-| Teclado virtual: quem recebe Voltar e Enter com ele aberto, e se cobre o campo | Roteiro da Fase 2 aprovado na TV, sem registro ponto a ponto. Reconferir na Fase 4, com os campos reais |
-| Cursor que some: a TV pode mandar `mouseleave` ou teclas próprias, fechando o menu ou mostrando os controles | Reconferir na Fase 4, com o Magic Remote |
+| Tecla de pausa ainda sem registro. As demais estão em [POC_RESULTS.md](POC_RESULTS.md) | Fase 6, com o player |
+| Cursor que some: a TV pode mandar `mouseleave` ou teclas próprias, fechando o menu ou mostrando os controles | Sem relato de problema na Fase 4, mas não se sabe se o Magic Remote foi usado. Rever na Fase 6, com o player |
 | Tempo até a primeira imagem, medido em rede lenta | Medir de novo na Fase 6 |
-| O Chromium pode apagar todos os bancos do app se achar o armazenamento corrompido, e com eles os perfis. Frequência na TV desconhecida | Decidir na Fase 4 se vale guardar uma cópia dos perfis, com senha, no `localStorage` |
-| Falta de memória no Worker pode fechar o app inteiro. Não verificado na TV | Na Fase 4, não repetir sozinha uma importação que não terminou na abertura anterior |
+| O Chromium pode apagar todos os bancos do app se achar o armazenamento corrompido, e com eles os perfis. Frequência na TV desconhecida | Aceito (D19). Rever se acontecer na sua TV |
+| Falta de memória no Worker pode fechar o app inteiro. Não verificado na TV | Uma importação interrompida não se repete sozinha por 1 dia |
+| Se `navigator.language` muda quando a TV avisa a troca de idioma (`webOSLocaleChange`). A LG não diz | O idioma escolhido no app vale mais. Sem escolha, o pior caso é o app mudar só na próxima abertura |
 | Atualizar o guia pausou a tela por até 151 ms, e a leitura dele levou 35 s | Medir de novo com as telas reais, na Fase 6. Não atualizar o guia durante a navegação, se atrapalhar |
+| Memória com muitas imagens grandes na grade de filmes | Sem relato de problema na Fase 4, mas sem medida. Medir na Fase 9, no uso prolongado |
+| HTTPS pelo serviço: o Node 8.12 não tem TLS 1.3 e traz certificados de 2018. Uma lista pode abrir direto e falhar só com User-Agent | Testar um servidor real que exija User-Agent |
 | Uso prolongado, troca rápida de canais e servidores reais | Fases 6 e 9 |
 
 ## Pendências por fase
@@ -118,14 +129,18 @@ Achadas nas revisões da Fase 2. O mockup não guarda dados nem toca vídeo, ent
 
 | Fase | Pendência |
 |---|---|
-| 4 | Ligar as telas de listas e de importação à `Library`, e incluir o serviço no pacote do app. Gerar o id do perfil ao acaso, nunca a partir do endereço. Avisar quando um endereço `https` levar a um `http`. Salvar tela, posição e rascunho (sem senha) a cada mudança. Tratar `visibilitychange`, `webOSRelaunch` e `webOSLocaleChange`. Esqueletos de carregamento |
 | 5 | Encerrar o pareamento quando o app sai da frente |
+| 6 | A posição na lista é um número: se a atualização insere um canal antes, o destaque passa a outro canal. Guardar pelo identificador |
 | 6 e 7 | Soltar e retomar o vídeo ao ocultar o app. Salvar o progresso de tempos em tempos. Busca em Worker, com espera entre letras. Limitar os favoritos do Início. Medir `will-change` na TV |
 
 ## Segurança
 
 - As credenciais ficam no armazenamento do app, que não é um cofre criptografado. Quem tiver acesso de desenvolvedor à TV pode lê-las.
-- Um registro apagado pode continuar nos arquivos do Chromium por algum tempo. Excluir um perfil apaga os bancos dele antes de confirmar.
+- Um registro apagado pode continuar nos arquivos do Chromium por algum tempo. Excluir um perfil apaga os bancos dele antes de confirmar. Se a TV demorar mais de 10 s para apagar algum, a limpeza continua em seguida ou na próxima abertura.
+- O rascunho do formulário nunca guarda a senha nem um endereço que vá além do servidor, porque a conta pode estar em qualquer parte dele. A senha salva só volta ao rascunho se servidor e usuário forem os mesmos.
+- **Imagens, limites que o app não controla:** o Chromium pode guardar em cache um logo cujo endereço tenha a conta; um endereço público pode redirecionar para a rede local; e quem publica a lista vê quais imagens foram pedidas.
+- Sem o proxy, o app só vê o endereço final: não avisa se o servidor passou por um endereço sem criptografia e voltou a um protegido.
+- O pacote do app registra só o método `proxy` do serviço. `diagnostics`, `fetch` e `pairing` ficam no app de diagnóstico.
 - **Não verificado:** se a TV grava em log os endereços das requisições que falham.
 - URLs de stream são segredos. Em Xtream, o catálogo guarda só o identificador, e a URL é montada na hora. Uma função única mascara todo log e erro.
 - O pareamento usa HTTP na rede local. Os dados serão cifrados para uma chave temporária da TV, com o PIN **dentro** do conteúdo cifrado e um identificador de sessão de uso único. Isso protege contra escuta passiva, mas não contra quem altere a página na rede.
@@ -135,7 +150,7 @@ Achadas nas revisões da Fase 2. O mockup não guarda dados nem toca vídeo, ent
   - Qualquer aparelho da rede pode errar o PIN de propósito e encerrar a sessão. Contar erros por aparelho resolve, mas muda a regra PAR-3.
   - Limitar envios indecifráveis e o tempo total de cada requisição.
   - Recusar quem chama o serviço sem ser o próprio app, se o webOS não fizer isso.
-  - O proxy deve recusar redirecionamento de um endereço público para a rede local ou para a própria TV. O guia indicado por uma lista da internet já não pode apontar para a rede local; falta aplicar a mesma regra às imagens, quando houver telas.
+  - O proxy deve recusar redirecionamento de um endereço público para a rede local ou para a própria TV. O guia indicado por uma lista da internet já não pode apontar para a rede local; as imagens seguem a mesma regra.
 - A alternativa de página hospedada exigiria um intermediário na nuvem. Se for necessária, terá desenho próprio e sua aprovação antes.
 
 ## Fases
@@ -146,7 +161,7 @@ Achadas nas revisões da Fase 2. O mockup não guarda dados nem toca vídeo, ent
 | 1 | Prova de conceito na TV | Concluída: [resultados](POC_RESULTS.md) |
 | 2 | Design system e mockups | Concluída: aprovada pelo usuário na TV em 27/12/2026 |
 | 3 | Dados: M3U, Xtream, XMLTV, armazenamento, mocks | Concluída: [medidas na TV](POC_RESULTS.md#importação-na-tv-fase-3) em 27/12/2026 |
-| 4 | Base do app: foco, i18n, onboarding, perfis | |
+| 4 | Base do app: foco, i18n, onboarding, perfis | Concluída: [aprovada pelo usuário na TV](POC_RESULTS.md#base-do-app-na-tv-fase-4) em 28/12/2026 |
 | 5 | Configuração pelo computador | |
 | 6 | TV ao vivo | |
 | 7 | Filmes, séries, início e busca | |

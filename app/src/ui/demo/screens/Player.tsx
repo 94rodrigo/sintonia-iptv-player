@@ -8,19 +8,18 @@ import {
   type RefObject,
 } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KEY } from '../../platform/keys';
-import { Button } from '../components/Button';
-import { useCategoryName } from '../components/Categories';
-import { Dial } from '../components/Dial';
-import { Icon } from '../components/Icon';
-import { ErrorMessage, type ErrorAction } from '../components/Message';
-import { Option } from '../components/Option';
-import { Panel } from '../components/Overlay';
-import { Scale } from '../components/Scale';
-import { SubtitleLook, SubtitleText } from '../components/Subtitles';
-import { TuningEye } from '../components/TuningEye';
-import { VirtualGrid } from '../components/VirtualGrid';
-import { Artwork } from '../demo/Artwork';
+import { KEY } from '../../../platform/keys';
+import { Button } from '../../components/Button';
+import { Dial } from '../../components/Dial';
+import { Icon } from '../../components/Icon';
+import { ErrorMessage, type ErrorAction } from '../../components/Message';
+import { Option } from '../../components/Option';
+import { Panel } from '../../components/Overlay';
+import { Scale } from '../../components/Scale';
+import { SubtitleLook, SubtitleText } from '../../components/Subtitles';
+import { TuningEye } from '../../components/TuningEye';
+import { VirtualGrid } from '../../components/VirtualGrid';
+import { Artwork } from '../Artwork';
 import {
   ALL,
   channelsIn,
@@ -30,11 +29,12 @@ import {
   SUBTITLE_RESULTS,
   titlesOf,
   type Channel,
-} from '../demo/content';
-import { useDemo } from '../demo/DemoState';
-import { focusFirst, focusQuietly } from '../focus/spatial';
-import { clock, useFormat, useNow } from '../format';
-import { useNavigation, type TitleKind } from '../navigation';
+} from '../content';
+import { useCategoryItems } from '../categories';
+import { useDemo } from '../DemoState';
+import { focusFirst, focusQuietly } from '../../focus/spatial';
+import { clock, useFormat, useNow } from '../../format';
+import { useNavigation, type TitleKind } from '../../navigation';
 
 const CONTROLS_MS = 6000;
 const TUNING_MS = 900;
@@ -149,11 +149,11 @@ export function WatchLiveScreen({
   category?: string;
 }) {
   const { t } = useTranslation();
-  const { back, go } = useNavigation();
+  const { back } = useNavigation();
   const { favorites, toggleFavorite, setLastChannel } = useDemo();
   const format = useFormat();
   const now = useNow();
-  const nameOf = useCategoryName();
+  const itemsOf = useCategoryItems();
   // Kept from the start, so that a removed favorite does not shift the dial.
   const [channels] = useState(() => channelsIn(category, favorites));
   const [index, setIndex] = useState(() =>
@@ -200,8 +200,7 @@ export function WatchLiveScreen({
   const onError = (action: ErrorAction) => {
     if (action === 'retry') setAttempt(attempt + 1);
     else if (action === 'otherChannel') setPanel('channels');
-    else if (action === 'back') back();
-    else go({ screen: 'profiles' });
+    else back();
   };
   const program = programsOf(channel, now, 1)[0];
   const key = `channel:${channel.id}`;
@@ -254,7 +253,7 @@ export function WatchLiveScreen({
       {panel === 'audio' && <AudioPanel onClose={() => setPanel(null)} />}
       {panel === 'channels' && (
         <ChannelPanel
-          title={category === ALL ? t('player.channelList') : nameOf(category)}
+          title={category === ALL ? t('player.channelList') : (itemsOf([category])[0]?.name ?? '')}
           channels={channels}
           current={index}
           onClose={() => setPanel(null)}
