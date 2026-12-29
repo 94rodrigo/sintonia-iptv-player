@@ -6,6 +6,7 @@ import { Library } from './data/library';
 import { readSetting } from './data/settings';
 import { createI18n } from './i18n';
 import { detectLanguage, LANGUAGES } from './platform/language';
+import { pairingWith } from './platform/pairing';
 import { openProxy } from './platform/proxy';
 import { Lists } from './state/lists';
 import './styles/fonts.css';
@@ -20,6 +21,8 @@ import { createImporter } from './workers/createImporter';
 /** The same name that `scripts/package-ipk.mjs` gives to the service. */
 const SERVICE = 'com.sintonia.tv.service';
 
+const openPairing = pairingWith(SERVICE);
+
 async function start(container: HTMLElement) {
   const chosen = readSetting('language');
   const language = LANGUAGES.find((known) => known === chosen);
@@ -33,7 +36,7 @@ async function start(container: HTMLElement) {
   createRoot(container).render(
     <StrictMode>
       <I18nextProvider i18n={i18n}>
-        <App lists={lists} />
+        <App lists={lists} openPairing={openPairing} />
       </I18nextProvider>
     </StrictMode>,
   );

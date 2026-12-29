@@ -4,13 +4,11 @@ import { Page } from '../../components/Menu';
 import { Choice, Option } from '../../components/Option';
 import { Panel } from '../../components/Overlay';
 import { SubtitleLook, SubtitleText } from '../../components/Subtitles';
-import { useNavigation } from '../../navigation';
 import { Artwork } from '../Artwork';
 import { useDemo } from '../DemoState';
 
 export function SettingsScreen() {
   const { t } = useTranslation();
-  const { go } = useNavigation();
   const { subtitleLanguage, setSubtitleLanguage, used, setUsed } = useDemo();
   const [open, setOpen] = useState(false);
   return (
@@ -23,14 +21,6 @@ export function SettingsScreen() {
           autoFocus
           focusId="subtitles"
           onClick={() => setOpen(true)}
-        />
-        <Option
-          icon="phone"
-          title={t('mock.pair')}
-          detail={t('mock.pairDetail')}
-          opens
-          focusId="pair"
-          onClick={() => go({ screen: 'pair' })}
         />
         <Option
           title={t('mock.used')}

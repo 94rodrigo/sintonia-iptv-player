@@ -537,8 +537,8 @@ it('opens again at a sensible place after each step of the first setup', async (
   fireEvent.click(screen.getByRole('radio', { name: en.language.en }));
   await screen.findByText(en.method.title);
   await again();
-  expect(focused()).toBe(button(new RegExp(en.method.tv)));
-  choose(focused());
+  expect(focused()).toBe(button(new RegExp(en.method.pair)));
+  choose(button(new RegExp(en.method.tv)));
   fireEvent.click(screen.getByRole('radio', { name: new RegExp(en.profiles.m3u) }));
   type(en.profile.name, 'Praia');
   type(en.profile.listAddress, LIST);

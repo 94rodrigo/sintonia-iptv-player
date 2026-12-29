@@ -28,6 +28,8 @@ export interface Importing {
   profile: string;
   /** Null until the first items arrive. */
   progress: Progress | null;
+  /** Bytes of the file, when it is one that is being sent. */
+  size?: number;
 }
 
 export interface ListsState {
@@ -46,6 +48,14 @@ export interface ListsState {
   interrupted: readonly string[];
 }
 
+/** A file on its way from the phone or computer. */
+export interface Upload {
+  /** Can be read only once. */
+  address: string;
+  size?: number;
+  close: () => void;
+}
+
 interface Running {
   profile: string;
   controller: AbortController;
@@ -57,6 +67,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const PAUSE_MS = 10 * 60 * 1000;
 /** After the first failure of the network, which may only be waking up. */
 const RETRY_MS = 60 * 1000;
+/** With a file, these only mean that whoever was sending it stopped. */
+const OF_THE_SENDER: readonly FailureCode[] = ['offline', 'timeout', 'unavailable'];
 const OF_THE_NETWORK: readonly FailureCode[] = ['offline', 'timeout', 'unavailable', 'interrupted'];
 
 export function countOf({ categories }: CatalogManifest, kind: Kind): number {
@@ -101,6 +113,7 @@ export class Lists {
   private library: Library | null = null;
   private starting: Promise<void> | null = null;
   private running: Running | null = null;
+  private offered: { id: string; upload: Upload } | null = null;
   private unfinished = readUnfinished();
   private readonly tries = new Map<string, { at: number; failures: number }>();
 
@@ -246,16 +259,34 @@ export class Lists {
     return this.opened.test(profile, signal);
   }
 
+  /** The file of a list, for the update that comes next. */
+  offerFile(id: string, upload: Upload): void {
+    this.offered?.upload.close();
+    this.offered = { id, upload };
+  }
+
+  private takeFile(id: string): Upload | null {
+    if (this.offered?.id !== id) return null;
+    const { upload } = this.offered;
+    this.offered = null;
+    return upload;
+  }
+
   /** Downloads a list. Whoever asks while it is running waits for the same one. */
   update(id: string): Promise<CatalogManifest> {
     const { running } = this;
-    if (running?.profile === id && !running.controller.signal.aborted) return running.result;
+    // Unless there is a newer file: it takes the place of the one being read.
+    const isGoing = running?.profile === id && !running.controller.signal.aborted;
+    if (isGoing && this.offered?.id !== id) return running.result;
     const profile = this.state.profiles.find((other) => other.id === id);
     if (!profile) return Promise.reject(new Failure('unknown'));
+    const upload = this.takeFile(id);
+    // Somebody has to send it again.
+    if (profile.type === 'file' && !upload) return Promise.reject(new Failure('interrupted'));
     // The list that the user asked for does not wait for another one.
     this.running?.controller.abort();
     const controller = new AbortController();
-    const result = this.run(profile, controller);
+    const result = this.run(profile, controller, upload);
     this.running = { profile: id, controller, result };
     return result;
   }
@@ -280,7 +311,11 @@ export class Lists {
     this.set({ interrupted: this.state.interrupted.filter((other) => other !== id) });
   }
 
-  private async run(profile: Profile, controller: AbortController): Promise<CatalogManifest> {
+  private async run(
+    profile: Profile,
+    controller: AbortController,
+    upload: Upload | null,
+  ): Promise<CatalogManifest> {
     const { id } = profile;
     const { signal } = controller;
     const now = Date.now();
@@ -288,13 +323,15 @@ export class Lists {
     this.tries.set(id, { at: now, failures: failed });
     this.unfinished.set(id, now);
     this.noteUnfinished();
-    this.set({ importing: { profile: id, progress: null } });
+    const file = upload?.size === undefined ? {} : { size: upload.size };
+    this.set({ importing: { profile: id, progress: null, ...file } });
     let outcome: Partial<ListsState> = {};
     try {
       const manifest = await this.opened.importCatalog(profile, {
         signal,
+        source: upload?.address ?? null,
         onProgress: (progress) => {
-          if (!signal.aborted) this.set({ importing: { profile: id, progress } });
+          if (!signal.aborted) this.set({ importing: { profile: id, progress, ...file } });
         },
       });
       outcome = {
@@ -305,13 +342,16 @@ export class Lists {
       if (this.state.current === id) await this.reopen();
       return manifest;
     } catch (error) {
-      const failure = toFailure(error);
+      const known = toFailure(error);
+      const isSender = upload !== null && OF_THE_SENDER.includes(known.code);
+      const failure = isSender ? new Failure('interrupted') : known;
       if (failure.code !== 'cancelled') {
         this.tries.set(id, { at: now, failures: failed + 1 });
         outcome = { failures: { ...this.state.failures, [id]: failure.code } };
       }
       throw failure;
     } finally {
+      upload?.close();
       // Another one may have taken its place, even of the same list.
       if (this.running?.controller === controller) {
         this.running = null;
@@ -331,6 +371,7 @@ export class Lists {
     const { status, current, profiles, summaries } = this.state;
     const profile = profiles.find(({ id }) => id === current);
     if (status !== 'ready' || !profile || this.running) return;
+    if (profile.type === 'file') return;
     const unfinished = this.unfinished.get(profile.id);
     if (unfinished !== undefined && Math.abs(now - unfinished) < DAY_MS) return;
     if (Math.abs(now - (this.tries.get(profile.id)?.at ?? -Infinity)) < PAUSE_MS) return;
@@ -348,6 +389,7 @@ export class Lists {
   retry({ online = false, now = Date.now() } = {}): void {
     const { status, current, failures } = this.state;
     if (status !== 'ready' || current === null || this.running) return;
+    if (this.state.profiles.some(({ id, type }) => id === current && type === 'file')) return;
     const failure = failures[current];
     const last = this.tries.get(current);
     if (!failure || !last || !OF_THE_NETWORK.includes(failure)) return;

@@ -72,7 +72,8 @@ export const hasWorker = (code) =>
 export async function checkDist(dist, { worker = false } = {}) {
   const files = await readdir(dist, { recursive: true });
   let failed = !files.includes('index.html');
-  if (failed) console.error('index.html ausente. Rode npm run build.');
+  if (failed)
+    console.error(`${path.relative(root, dist)}: index.html ausente. Rode npm run build.`);
   for (const file of files) {
     const check = CHECKS[path.extname(file)];
     if (!check) continue;
@@ -90,6 +91,7 @@ export async function checkDist(dist, { worker = false } = {}) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const dist = path.resolve(root, process.argv[2] ?? 'app/dist');
-  if (!(await checkDist(dist, { worker: true }))) process.exitCode = 1;
+  const isApp = await checkDist(path.join(root, 'app/dist'), { worker: true });
+  const isPage = await checkDist(path.join(root, 'build/page'));
+  if (!isApp || !isPage) process.exitCode = 1;
 }

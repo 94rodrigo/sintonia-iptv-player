@@ -131,19 +131,6 @@ export default tseslint.config(
     languageOptions: { sourceType: 'script', globals: { self: 'readonly' } },
   },
   {
-    files: ['service/src/page/**/*.js'],
-    languageOptions: {
-      sourceType: 'script',
-      globals: {
-        atob: 'readonly',
-        btoa: 'readonly',
-        document: 'readonly',
-        fetch: 'readonly',
-        TextEncoder: 'readonly',
-      },
-    },
-  },
-  {
     files: ['{scripts,mock}/**/*.mjs', '*.js', '*.ts'],
     languageOptions: {
       globals: {

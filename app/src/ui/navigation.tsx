@@ -18,9 +18,11 @@ export type TitleKind = 'movie' | 'series';
 
 export type Route =
   | { screen: Section }
-  | { screen: 'language' | 'method' | 'pair' | 'profiles' | 'gallery' | 'demo' }
+  | { screen: 'language' | 'method' | 'profiles' | 'gallery' | 'demo' }
   /** In place of what this version does not have yet. */
   | { screen: 'soon'; name: string }
+  /** With `list`, to send its file again. */
+  | { screen: 'pair'; list?: string }
   | { screen: 'importing'; list: string }
   | { screen: 'profile'; id: string | null }
   | { screen: 'title'; kind: TitleKind; id: number }

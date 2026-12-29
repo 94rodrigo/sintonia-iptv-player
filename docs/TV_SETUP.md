@@ -4,7 +4,7 @@ Baseado no [guia da LG](https://webostv.developer.lge.com/develop/getting-starte
 
 **Rode todos os comandos dentro da pasta do projeto**, em cada terminal que abrir. As ferramentas da LG estão instaladas só nela. Fora dela, aparece `404 Not Found ... ares-setup-device`.
 
-Os passos 1 e 2 valem para todas as fases. Depois deles, vá ao roteiro da fase. O mais recente é o da [base do app (Fase 4)](#base-do-app-fase-4).
+Os passos 1 e 2 valem para todas as fases. Depois deles, vá ao roteiro da fase. O mais recente é o da [configuração pelo celular ou computador (Fase 5)](#configuração-pelo-celular-ou-computador-fase-5).
 
 ## 1. Preparar a TV (uma vez)
 
@@ -33,6 +33,42 @@ npx ares-device --system-info --device tv
 ```
 
 Se o IP da TV mudar, corrija com `npx ares-setup-device -m tv -i "host=NOVO_IP"`.
+
+## Configuração pelo celular ou computador (Fase 5)
+
+O celular precisa estar no **mesmo Wi-Fi** da TV, sem dados móveis nem VPN. Não usa o servidor de testes nem o firewall do computador. Leva cerca de 15 minutos.
+
+```bash
+npm run package
+```
+
+```bash
+npx ares-install --device tv build/com.sintonia.tv_0.0.1_all.ipk
+```
+
+```bash
+npx ares-launch --device tv com.sintonia.tv
+```
+
+Digite os dados do seu provedor **só no celular ou na TV**. Se for mandar fotos, evite a tela "Está tudo certo?": ela mostra o servidor e o usuário.
+
+| Parte | O que fazer | O que observar |
+|---|---|---|
+| **1. Primeira lista em 2 minutos** | Marque o tempo. Em **Suas listas**, **Adicionar uma lista**, escolha **Usar o celular ou computador**. Aponte a câmera para o código, preencha e envie | Do começo até **Salvar e importar**, passou de 2 minutos? A página abriu direto no formulário, sem pedir o PIN? |
+| | Confira o que aparece na TV e salve | A senha está oculta? A importação começou? A página disse que a TV recebeu? |
+| **2. Pelo computador** | Adicione outra lista, abrindo no navegador o endereço que a TV mostra | O PIN é pedido e funciona? |
+| | Antes do PIN certo, digite um errado | A página avisa e deixa tentar de novo? |
+| | Na TV, escolha **Descartar**. Corrija na página e envie de novo | O que você digitou continua na página? |
+| **3. Arquivo M3U** | Escolha **Arquivo M3U** e envie um arquivo do aparelho. De preferência, um grande | Os totais fazem sentido? Quanto demorou, e de que tamanho era o arquivo? |
+| | Em **Suas listas**, abra essa lista e escolha **Enviar o arquivo de novo** | A lista é atualizada, sem criar outra? |
+| | Envie o arquivo mais uma vez, mas **apague a tela do celular antes de confirmar na TV**. Confirme, espere uns 40 segundos e acenda | A TV avisa que nada chegou? Ao acender, o envio continua sozinho? |
+| | Se você usa uma lista com User-Agent, abra-a em **Suas listas** e escolha **Atualizar agora** | Ela ainda é atualizada? |
+| **4. Espera longa** | Conecte o celular e fique uns 5 minutos sem enviar nada nem tocar no controle | A TV mostrou a proteção de tela? Depois dela, o envio ainda funciona? |
+| | Com o celular conectado, aperte **OK** na TV | Ela pergunta antes de desconectar? |
+| **5. Sair da tela** | Com o código na tela, aperte **Voltar** e recarregue a página no celular | A página não abre mais, ou diz que a TV não responde |
+| | Abra o código de novo, aperte **Home**, abra outro app e volte ao Sintonia | Aparece um PIN novo? |
+
+Me diga o que não funcionou, o tempo da parte 1 e o que aconteceu na parte 4. Se a página não abrir no celular, diga também se o Wi-Fi dele é o de visitantes: alguns roteadores isolam essa rede.
 
 ## Base do app (Fase 4)
 
@@ -201,7 +237,7 @@ Aumente o volume e faça na ordem. "FALHOU" não é erro seu: descobrir o que fa
 |---|---|---|
 | **1. Testes automáticos** | Aperte OK e espere. Alguns itens podem levar 3 minutos | O topo deve dizer "Resultados salvos no computador" |
 | **2. Vídeos** | São 15 vídeos com faixas coloridas e bipes. Escolha a resposta com as setas, **com o vídeo tocando** | Imagem, som e legendas. Os que não tocam passam sozinhos |
-| **3. Conexão pelo celular** | Com o celular no mesmo Wi-Fi e sem dados móveis, abra o endereço mostrado e digite o código | A TV mostra a mensagem enviada, com acentos. Se não der, após 45 s aparecem as opções de motivo |
+| **3. Conexão pelo celular** | Com o celular no mesmo Wi-Fi e sem dados móveis, abra o endereço mostrado, digite o código e envie uma lista inventada | A TV mostra o nome da lista enviada, com acentos. Se não der, após 45 s aparecem as opções de motivo |
 | **4. Sair e voltar** | Com o vídeo tocando, aperte **Home** e abra outro app, como a TV ao vivo. Espere 10 s, aperte **Home** e escolha **Sintonia Diagnóstico** | Se o vídeo volta. Se o app reabrir do início, a TV o encerrou: isso também fica registrado |
 | **5. Teclas do controle** | Dê um toque em **Voltar**, sem segurar: segurar fecha o app. Depois aperte setas, números, canal, cores e play. Pule as que não existirem | Os códigos aparecem na tela |
 

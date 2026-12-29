@@ -82,6 +82,31 @@ describe('M3U', () => {
     }
   });
 
+  it('imports a file from where it is this time, without the proxy', async () => {
+    const profile = m3uProfile('', { type: 'file', userAgent: 'Test/1' });
+    await library.saveProfile(profile);
+    openProxy.mockClear();
+    const manifest = await library.importCatalog(profile, { source: list(5000) });
+    expect(openProxy).not.toHaveBeenCalled();
+    expect(manifest.categories.channels.length).toBeGreaterThan(0);
+    // The address is only good once, so it is kept nowhere.
+    expect(JSON.stringify([await library.profiles(), manifest])).not.toContain('list.m3u');
+  });
+
+  it('frees the space, but cannot read a file twice', async () => {
+    const profile = m3uProfile('', { type: 'file' });
+    await library.saveProfile(profile);
+    const write = vi
+      .spyOn(BlockWriter.prototype, 'write')
+      .mockRejectedValueOnce(new DOMException('', 'QuotaExceededError'));
+    const source = list(100);
+    await expect(library.importCatalog(profile, { source })).rejects.toMatchObject({
+      code: 'storage',
+    });
+    expect(write).toHaveBeenCalledOnce();
+    write.mockRestore();
+  });
+
   it('replaces the list and leaves nothing of the old one', async () => {
     const profile = m3uProfile(list(5000));
     await library.saveProfile(profile);
@@ -151,7 +176,7 @@ describe('M3U', () => {
 
     const database = await openDatabase(name);
     const inside = new AbortController();
-    const job = { profile: { ...profile, id: 'other' }, proxy: null, now: 0 };
+    const job = { profile: { ...profile, id: 'other' }, proxy: null, source: null, now: 0 };
     await expect(
       importCatalog(database, job, () => inside.abort(), inside.signal),
     ).rejects.toMatchObject({ code: 'cancelled' });
@@ -410,7 +435,7 @@ describe('profiles', () => {
     expect(await running).toBe('cancelled');
     // The import inside the worker also refuses to save.
     const database = await openDatabase(`${name}-worker`);
-    const job = { profile, proxy: null, now: 0 };
+    const job = { profile, proxy: null, source: null, now: 0 };
     await expect(importCatalog(database, job)).rejects.toMatchObject({ code: 'cancelled' });
     database.close();
     expect(await library.catalog(profile.id)).toBeNull();

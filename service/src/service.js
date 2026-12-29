@@ -18,28 +18,54 @@ function lanAddresses() {
     .map((item) => item.address);
 }
 
-/** The only data that this test accepts from the page. */
-function readText(data) {
-  if (!data || typeof data.text !== 'string' || data.text.length > 200) return null;
-  return { text: data.text };
+const LANGUAGES = ['en', 'pt-BR'];
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.woff2': 'font/woff2',
+};
+/** The page, in the language of the app. `onlyFile` hides the other kinds of list. */
+function readPage(folder, { language, onlyFile }) {
+  const files = {};
+  fs.readdirSync(folder).forEach((name) => {
+    const type = TYPES[path.extname(name)];
+    if (type) files['/' + name] = { type, body: fs.readFileSync(path.join(folder, name)) };
+  });
+  const lang = LANGUAGES.includes(language) ? language : LANGUAGES[0];
+  const html = files['/index.html'];
+  delete files['/index.html'];
+  files['/'] = {
+    type: html.type,
+    body: html.body.toString('utf8').replace(/<html lang="[^"]*"/, () => {
+      return '<html lang="' + lang + '"' + (onlyFile === true ? ' data-only-file' : '');
+    }),
+  };
+  return files;
 }
 
-function readFiles(folder) {
-  const read = (name) => fs.readFileSync(path.join(folder, name));
-  return {
-    '/': { type: 'text/html; charset=utf-8', body: read('page.html') },
-    '/page.css': { type: 'text/css; charset=utf-8', body: read('page.css') },
-    '/page.js': { type: 'text/javascript; charset=utf-8', body: read('page.js') },
-    '/nacl.js': {
-      type: 'text/javascript; charset=utf-8',
-      body: fs.readFileSync(require.resolve('tweetnacl/nacl-fast.min.js')),
-    },
-  };
+/**
+ * Whether the call comes from this very app. LG says that `sender` is the
+ * name of the app or service, but not in which form, nor that it always comes:
+ * only a call that clearly has another owner is refused.
+ */
+function isOwn(message, owner) {
+  const sender = typeof message.sender === 'string' ? message.sender.split(' ')[0] : '';
+  return (
+    sender === '' ||
+    sender === owner ||
+    /^com\.(webos|palm|lge)\./.test(sender) ||
+    (sender.startsWith(owner) && /^[.-]/.test(sender.slice(owner.length)))
+  );
 }
 
 /**
  * Registers the methods. The service only runs while one of them is in use.
- * The app only needs the proxy: the others are for the diagnostic app.
+ * With `diagnostic`, also the ones that only the diagnostic app needs.
+ *
+ * @param {object} options
+ * @param {string} options.owner Name of the app that may call.
+ * @param {string} [options.page] Folder of the page that the computer opens.
  */
 function register(service, options) {
   let running = 0;
@@ -85,6 +111,10 @@ function register(service, options) {
     };
     const method = service.register(name);
     method.on('request', (message) => {
+      if (!isOwn(message, options.owner)) {
+        message.respond({ returnValue: false, errorText: 'denied' });
+        return;
+      }
       if (!message.isSubscription) {
         message.respond({ returnValue: false, errorText: 'subscribe-required' });
         return;
@@ -100,7 +130,10 @@ function register(service, options) {
       Array.from(open.keys())
         .slice(0, Math.max(0, open.size - limit + 1))
         .forEach(stop);
-      open.set(key, start(message.payload || {}, reply, fail));
+      open.set(
+        key,
+        start(message.payload || {}, reply, fail, () => stop(key)),
+      );
     });
     method.on('cancel', (message) => stop(message.uniqueToken));
   }
@@ -114,6 +147,46 @@ function register(service, options) {
       .catch(fail);
     return () => proxy.close();
   });
+
+  if (options.page) {
+    let current = null;
+    whileSubscribed('pairing', 1, (payload, reply, fail, end) => {
+      const onEvent = (event) => {
+        reply(event);
+        // Even if the app never cancels, the service may rest.
+        if (event.type === 'closed') end();
+      };
+      const pairing = createPairing({ files: readPage(options.page, payload), onEvent });
+      current = pairing;
+      pairing
+        .listen(PAIRING_PORTS)
+        .then((port) => reply({ type: 'ready', port, addresses: lanAddresses() }))
+        .catch(fail);
+      return () => {
+        if (current === pairing) current = null;
+        pairing.close('cancelled');
+      };
+    });
+
+    // What the user decides at the TV about what the device sent.
+    const actions = {
+      accept: (pairing) => pairing.accept().then((address) => ({ address })),
+      reject: (pairing) => Promise.resolve(pairing.reject()),
+      renew: (pairing) => Promise.resolve(pairing.renew()),
+    };
+    service.register('answer', (message) => {
+      const { action } = message.payload || {};
+      const isKnown = Object.prototype.hasOwnProperty.call(actions, action);
+      if (!isKnown || !current || !isOwn(message, options.owner)) {
+        message.respond({ returnValue: false, errorText: 'denied' });
+        return;
+      }
+      actions[action](current).then(
+        (result) => message.respond(Object.assign({ returnValue: true }, result)),
+        (error) => message.respond({ returnValue: false, errorText: error.message }),
+      );
+    });
+  }
   if (!options.diagnostic) return;
 
   // Not "info": the TV library already has a method with that name.
@@ -122,6 +195,7 @@ function register(service, options) {
       returnValue: true,
       node: process.version,
       arch: process.arch,
+      sender: String(message.sender),
       addresses: lanAddresses(),
       memory: process.memoryUsage().rss,
     });
@@ -133,16 +207,6 @@ function register(service, options) {
       (result) => message.respond(Object.assign({ returnValue: true }, result)),
       (error) => message.respond({ returnValue: false, errorText: error.code || 'network' }),
     );
-  });
-
-  const files = readFiles(path.join(__dirname, 'page'));
-  whileSubscribed('pairing', 1, (payload, reply, fail) => {
-    const pairing = createPairing({ files, onEvent: reply, validate: readText });
-    pairing
-      .listen(PAIRING_PORTS)
-      .then((port) => reply({ type: 'ready', port, addresses: lanAddresses() }))
-      .catch(fail);
-    return () => pairing.close('cancelled');
   });
 }
 

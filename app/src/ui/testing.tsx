@@ -3,6 +3,7 @@ import { StrictMode } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { vi } from 'vitest';
 import { createI18n } from '../i18n';
+import type { OpenPairing } from '../platform/pairing';
 import { Lists } from '../state/lists';
 import { ListsProvider } from '../state/ListsContext';
 import { App } from './App';
@@ -11,12 +12,18 @@ import { useInput } from './focus/useInput';
 import { NavigationProvider, type Route } from './navigation';
 
 /** StrictMode as in main.tsx: it mounts effects twice and exposes missing cleanups. */
-export async function open(lists: Lists, start?: Route) {
+export async function open(
+  lists: Lists,
+  start?: Route,
+  openPairing: OpenPairing = () => {
+    throw new Error('nothing to pair with here');
+  },
+) {
   const i18n = await createI18n('en');
   render(
     <StrictMode>
       <I18nextProvider i18n={i18n}>
-        <App lists={lists} {...(start && { start })} />
+        <App lists={lists} openPairing={openPairing} {...(start && { start })} />
       </I18nextProvider>
     </StrictMode>,
   );

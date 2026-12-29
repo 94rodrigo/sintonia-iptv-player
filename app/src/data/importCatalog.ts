@@ -43,6 +43,8 @@ export interface Progress {
 export interface Job {
   profile: Profile;
   proxy: string | null;
+  /** Where a list without an address is, for this time only. */
+  source: string | null;
   now: number;
 }
 
@@ -102,14 +104,21 @@ async function replace<M extends Manifest>(
   }
 }
 
+/** Whoever sends a file may have locked the phone for a moment. */
+const FILE_PATIENCE_MS = 3 * 60 * 1000;
+
 async function readM3u(
-  { profile }: Job,
+  { profile, source }: Job,
   options: RequestOptions,
   builder: CatalogBuilder,
   save: () => Promise<void>,
 ) {
   const reader = new M3uReader(m3uSorter(builder, secretsOf(profile)));
-  for await (const text of readText(profile.address.trim(), options)) {
+  const pieces =
+    source === null
+      ? readText(profile.address.trim(), options)
+      : readText(source, { ...options, patience: FILE_PATIENCE_MS });
+  for await (const text of pieces) {
     reader.push(text);
     await save();
   }
@@ -240,7 +249,7 @@ export function importCatalog(
           ...spent,
         });
       };
-      const readList = job.profile.type === 'm3u' ? readM3u : readXtream;
+      const readList = job.profile.type === 'xtream' ? readXtream : readM3u;
       const found = await readList(job, options, builder, save);
       if (job.profile.type === 'xtream') refuseEmptied(await previous, categories);
       await writer.write(builder.finish());

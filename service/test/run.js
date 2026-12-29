@@ -5,194 +5,15 @@ const assert = require('assert');
 const EventEmitter = require('events');
 const http = require('http');
 const net = require('net');
-const nacl = require('tweetnacl');
 const { createPairing } = require('../src/pairing');
 const { createProxy, rewritePlaylist } = require('../src/proxy');
-const { fetchText } = require('../src/requests');
+const { closeness, fetchText, INTERNET, open } = require('../src/requests');
 const { register } = require('../src/service');
+const { call, FILES, listen, PAGE, sendRaw, sleep } = require('./helpers');
 
-const FILES = { '/': { type: 'text/html', body: 'page' } };
 const tests = [];
 const test = (name, run) => tests.push({ name, run });
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function call(port, options, body) {
-  return new Promise((resolve, reject) => {
-    const request = http.request(
-      Object.assign({ host: '127.0.0.1', port, path: '/', agent: false }, options),
-      (response) => {
-        const chunks = [];
-        response.on('data', (chunk) => chunks.push(chunk));
-        response.on('end', () => {
-          const text = Buffer.concat(chunks).toString('utf8');
-          let json = null;
-          try {
-            json = JSON.parse(text);
-          } catch (error) {
-            // Not every answer is JSON.
-          }
-          resolve({ status: response.statusCode, headers: response.headers, text, json });
-        });
-      },
-    );
-    request.on('error', reject);
-    request.end(body);
-  });
-}
-
-function listen(server) {
-  return new Promise((resolve) =>
-    server.listen(0, '127.0.0.1', () => resolve(server.address().port)),
-  );
-}
-
-/** A pairing session plus the page's side of it. */
-function openPairing(limits) {
-  const events = [];
-  const pairing = createPairing({ files: FILES, onEvent: (event) => events.push(event), limits });
-  return pairing.listen([]).then((port) => {
-    const last = (type) => events.filter((event) => event.type === type).pop();
-    const encode = (bytes) => Buffer.from(bytes).toString('base64');
-    const post = (body, headers) =>
-      call(
-        port,
-        {
-          method: 'POST',
-          path: '/submit',
-          headers: Object.assign(
-            { 'Content-Type': 'application/json', Origin: 'http://127.0.0.1:' + port },
-            headers,
-          ),
-        },
-        body,
-      );
-    const seal = (content) =>
-      call(port, { path: '/session' }).then(({ json }) => {
-        const keys = nacl.box.keyPair();
-        const nonce = nacl.randomBytes(24);
-        const text = new Uint8Array(Buffer.from(JSON.stringify(content)));
-        const key = new Uint8Array(Buffer.from(json.publicKey, 'base64'));
-        return JSON.stringify({
-          id: json.id,
-          publicKey: encode(keys.publicKey),
-          nonce: encode(nonce),
-          box: encode(nacl.box(text, nonce, key, keys.secretKey)),
-        });
-      });
-    const wrong = () => (last('pin').pin === '000000' ? '111111' : '000000');
-    return { pairing, port, events, last, post, seal, wrong };
-  });
-}
-
-test('delivers the data once and closes', () =>
-  openPairing().then((session) =>
-    session
-      .seal({ pin: session.last('pin').pin, data: { text: 'ação' } })
-      .then((body) => session.post(body))
-      .then((answer) => {
-        assert.strictEqual(answer.status, 200);
-        assert.deepStrictEqual(session.last('received').data, { text: 'ação' });
-        assert.strictEqual(session.last('closed').reason, 'received');
-        return call(session.port, {}).then(
-          () => assert.fail('server still open'),
-          (error) => assert.strictEqual(error.code, 'ECONNREFUSED'),
-        );
-      }),
-  ));
-
-test('the PIN never travels in the clear', () =>
-  openPairing().then((session) => {
-    const pin = session.last('pin').pin;
-    return session.seal({ pin, data: {} }).then((body) => {
-      assert.strictEqual(body.includes(pin), false);
-      session.pairing.close('test');
-    });
-  }));
-
-test('makes the next attempt wait after a wrong PIN', () =>
-  openPairing({ firstWait: 60 }).then((session) => {
-    const attempt = (pin) => session.seal({ pin, data: {} }).then((body) => session.post(body));
-    return attempt(session.wrong())
-      .then((answer) => {
-        assert.strictEqual(answer.status, 403);
-        assert.strictEqual(answer.json.error, 'pin');
-        return attempt(session.last('pin').pin);
-      })
-      .then((answer) => {
-        assert.strictEqual(answer.status, 429);
-        return sleep(80);
-      })
-      .then(() => attempt(session.last('pin').pin))
-      .then((answer) => assert.strictEqual(answer.status, 200));
-  }));
-
-test('changes the PIN after some errors and closes after many', () =>
-  openPairing({ firstWait: 0, errorsPerPin: 2, errorsPerSession: 4 }).then((session) => {
-    const attempt = () =>
-      session.seal({ pin: session.wrong(), data: {} }).then((body) => session.post(body));
-    return attempt()
-      .then(attempt)
-      .then(() => {
-        assert.strictEqual(session.events.filter(({ type }) => type === 'pin').length, 2);
-        return attempt();
-      })
-      .then(attempt)
-      .then((answer) => {
-        assert.strictEqual(answer.json.error, 'closed');
-        assert.strictEqual(session.last('closed').reason, 'attempts');
-        assert.strictEqual(session.last('received'), undefined);
-      });
-  }));
-
-test('changes the PIN when it expires and ends the session on time', () =>
-  openPairing({ pinLifetime: 40, sessionLifetime: 100 }).then((session) =>
-    sleep(160).then(() => {
-      assert.ok(session.events.filter(({ type }) => type === 'pin').length >= 2);
-      assert.strictEqual(session.last('closed').reason, 'time');
-    }),
-  ));
-
-test('refuses other hosts, origins, types, sizes and bad data', () =>
-  openPairing({ bodyBytes: 500 }).then((session) => {
-    const status = (promise, expected) =>
-      promise.then((answer) => assert.strictEqual(answer.status, expected, answer.text));
-    const { port, post } = session;
-    return status(call(port, { headers: { Host: 'evil.example:' + port } }), 403)
-      .then(() => status(post('{}', { Origin: 'http://evil.example' }), 403))
-      .then(() => status(call(port, { method: 'POST', path: '/submit' }), 403))
-      .then(() => status(post('{}', { 'Content-Type': 'text/plain' }), 415))
-      .then(() => status(post('x'.repeat(501)), 413))
-      .then(() => status(post('{'), 400))
-      .then(() => status(post('null'), 410))
-      .then(() => status(post('{"id":"other"}'), 410))
-      .then(() => call(port, { path: '/session' }))
-      .then(({ json }) => status(post(JSON.stringify({ id: json.id, box: 'x' })), 400))
-      .then(() => status(call(port, { path: '/__proto__' }), 404))
-      .then(() => status(call(port, { method: 'PUT' }), 405))
-      .then(() => session.seal(null))
-      .then((body) => status(post(body), 400))
-      .then(() => call(port, {}))
-      .then((answer) => {
-        assert.strictEqual(answer.text, 'page');
-        assert.ok(answer.headers['content-security-policy'].includes("default-src 'none'"));
-        assert.strictEqual(answer.headers['access-control-allow-origin'], undefined);
-        assert.strictEqual(answer.headers['referrer-policy'], 'same-origin');
-        session.pairing.close('test');
-      });
-  }));
-
-test('uses another port when the first is taken', () => {
-  const other = http.createServer();
-  return new Promise((resolve) => other.listen(0, '0.0.0.0', resolve)).then(() => {
-    const taken = other.address().port;
-    const pairing = createPairing({ files: FILES, onEvent: () => {} });
-    return pairing.listen([taken]).then((port) => {
-      assert.notStrictEqual(port, taken);
-      pairing.close('test');
-      other.close();
-    });
-  });
-});
+require('./pairing')(test);
 
 /** Provider that demands a User-Agent and redirects. */
 function openProvider() {
@@ -234,8 +55,12 @@ test('the proxy sends the User-Agent, follows redirects and rewrites playlists',
         .then((answer) => {
           const lines = answer.text.split('\n');
           assert.ok(lines[1].includes('URI="' + prefix));
-          assert.strictEqual(lines[2], prefix + encodeURIComponent(provider.base + '/live/1.ts'));
-          return get(lines[2]);
+          const segment = encodeURIComponent(provider.base + '/live/1.ts');
+          assert.strictEqual(lines[2], prefix + '2/' + segment);
+          // In a playlist of the internet, the same address leads nowhere.
+          return get(prefix + '0/' + segment)
+            .then((refused) => assert.strictEqual(refused.status, 502))
+            .then(() => get(lines[2]));
         })
         .then((answer) => {
           assert.strictEqual(answer.text, 'segment');
@@ -287,7 +112,7 @@ test('a text request reports its failures', () =>
       });
   }));
 
-test('the app gets only the proxy, without what the diagnostic uses', () => {
+test('the app does not get what only the diagnostic uses', () => {
   const names = [];
   const service = {
     register(name) {
@@ -296,8 +121,8 @@ test('the app gets only the proxy, without what the diagnostic uses', () => {
     },
     activityManager: {},
   };
-  register(service, { diagnostic: false });
-  assert.deepStrictEqual(names, ['proxy']);
+  register(service, { owner: 'com.sintonia.tv', page: PAGE, diagnostic: false });
+  assert.deepStrictEqual(names, ['proxy', 'pairing', 'answer']);
 });
 
 test('the proxy tells when a protected address leads to an open one', () => {
@@ -359,7 +184,7 @@ test('the service stays alive only while the app is subscribed', () => {
       },
     },
   };
-  register(service, { diagnostic: true });
+  register(service, { owner: 'com.sintonia.tv', page: PAGE, diagnostic: true });
   const send = (name, payload, isSubscription, uniqueToken) =>
     new Promise((resolve) => {
       const replies = [];
@@ -404,21 +229,6 @@ test('the service stays alive only while the app is subscribed', () => {
     });
 });
 
-/** Sends raw bytes, which http.request would refuse, and hangs up after a while. */
-function sendRaw(port, text, ms) {
-  return new Promise((resolve) => {
-    let answer = '';
-    const socket = net.connect(port, '127.0.0.1', () => socket.write(text, 'latin1'));
-    const timer = setTimeout(() => socket.destroy(), ms);
-    socket.on('data', (chunk) => (answer += chunk.toString('latin1')));
-    socket.on('error', () => {});
-    socket.on('close', () => {
-      clearTimeout(timer);
-      resolve(answer);
-    });
-  });
-}
-
 /** A provider written by hand, so that it can misbehave. Counts open sockets. */
 function openRawProvider(answer) {
   const provider = { open: 0, requests: [] };
@@ -448,61 +258,6 @@ function openProxy(userAgent) {
     return { proxy, prefix, port, route, get };
   });
 }
-
-test('accepts only one of several simultaneous right PINs', () =>
-  openPairing().then((session) => {
-    const content = { pin: session.last('pin').pin, data: { text: 'x' } };
-    return Promise.all([1, 2, 3, 4].map(() => session.seal(content)))
-      .then((bodies) => Promise.all(bodies.map(session.post)))
-      .then((answers) => {
-        const statuses = answers.map(({ status }) => status).sort();
-        assert.deepStrictEqual(statuses, [200, 410, 410, 410]);
-        assert.strictEqual(session.events.filter(({ type }) => type === 'received').length, 1);
-        assert.strictEqual(session.events.filter(({ type }) => type === 'closed').length, 1);
-      });
-  }));
-
-test('counts wrong PINs from several tabs together', () =>
-  openPairing({ firstWait: 60 }).then((session) => {
-    const content = { pin: session.wrong(), data: {} };
-    return Promise.all([1, 2, 3].map(() => session.seal(content)))
-      .then((bodies) => Promise.all(bodies.map(session.post)))
-      .then((answers) => {
-        assert.deepStrictEqual(answers.map(({ status }) => status).sort(), [403, 429, 429]);
-        session.pairing.close('test');
-      });
-  }));
-
-test('the pairing survives truncated bodies and malformed requests', () =>
-  openPairing().then((session) => {
-    const { port } = session;
-    const host = 'Host: 127.0.0.1:' + port + '\r\n';
-    const truncated =
-      'POST /submit HTTP/1.1\r\n' +
-      host +
-      'Origin: http://127.0.0.1:' +
-      port +
-      '\r\nContent-Type: application/json\r\nContent-Length: 500\r\n\r\n{"id"';
-    const requests = [
-      truncated,
-      truncated,
-      'GET',
-      '\x00\x01\x02',
-      'GET / HTTP/1.1\r\n\r\n',
-      'GET /\xe9\xff HTTP/1.1\r\n' + host + '\r\n',
-      'CONNECT a:1 HTTP/1.1\r\nHost: a\r\n\r\n',
-      'GET / HTTP/1.1\r\n' + host + 'Connection: Upgrade\r\nUpgrade: websocket\r\n\r\n',
-      'GET / HTTP/1.1\r\nX: ' + 'a'.repeat(100000) + '\r\n\r\n',
-      ('GET / HTTP/1.1\r\n' + host + '\r\n').repeat(20),
-    ];
-    return Promise.all(requests.map((text) => sendRaw(port, text, 60)))
-      .then(() => session.seal({ pin: session.last('pin').pin, data: { text: 'ok' } }))
-      .then((body) => session.post(body))
-      .then((answer) => {
-        assert.strictEqual(answer.status, 200);
-        assert.strictEqual(session.events.filter(({ type }) => type === 'pin').length, 1);
-      });
-  }));
 
 test('rewrites absolute, relative and CRLF addresses in a playlist', () => {
   const lines = [
@@ -595,7 +350,7 @@ test('the proxy leaves the provider when the player gives up or the proxy closes
     openProxy('Test/1').then(({ proxy, port, route }) => {
       const request =
         'GET ' + route(provider.base + '/live.ts') + ' HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n';
-      return Promise.all([1, 2, 3].map(() => sendRaw(port, request, 80)))
+      return Promise.all([1, 2, 3].map(() => sendRaw(port, [request], 80)))
         .then((answers) => {
           answers.forEach((answer) => assert.ok(answer.startsWith('HTTP/1.1 200')));
           return sleep(100);
@@ -603,7 +358,7 @@ test('the proxy leaves the provider when the player gives up or the proxy closes
         .then(() => {
           assert.strictEqual(provider.requests.length, 3);
           assert.strictEqual(provider.open, 0);
-          const playing = sendRaw(port, request, 2000);
+          const playing = sendRaw(port, [request], 2000);
           return sleep(80).then(() => {
             assert.strictEqual(provider.open, 1);
             proxy.close();
@@ -651,7 +406,7 @@ test('opening and closing many times leaves no server or activity behind', () =>
         complete: (activity) => activities.delete(activity),
       },
     },
-    { diagnostic: true },
+    { owner: 'com.sintonia.tv', page: PAGE },
   );
   const ports = [];
   const cycle = (index) =>
@@ -686,52 +441,6 @@ test('opening and closing many times leaves no server or activity behind', () =>
           ),
         ),
       );
-    });
-});
-
-/** Sends raw bytes, which a normal client would refuse to send. */
-function sendParts(port, parts) {
-  return new Promise((resolve) => {
-    const socket = net.connect(port, '127.0.0.1');
-    let text = '';
-    socket.on('data', (chunk) => (text += chunk));
-    socket.on('error', () => {});
-    socket.on('close', () => resolve(text));
-    parts.reduce(
-      (previous, part) => previous.then(() => socket.write(part)).then(() => sleep(50)),
-      Promise.resolve(),
-    );
-    setTimeout(() => socket.destroy(), 400);
-  });
-}
-
-test('survives a request glued to a body that is too large', () =>
-  openPairing().then((session) => {
-    const host = '127.0.0.1:' + session.port;
-    const head =
-      'POST /submit HTTP/1.1\r\nHost: ' +
-      host +
-      '\r\nOrigin: http://' +
-      host +
-      '\r\nContent-Type: application/json\r\nContent-Length: 70000\r\n\r\n';
-    return sendParts(session.port, [head, 'x'.repeat(70000) + 'GET / HTTP/1.1\r\n\r\n'])
-      .then(() => call(session.port, {}))
-      .then((answer) => {
-        assert.strictEqual(answer.status, 200);
-        session.pairing.close('test');
-      });
-  }));
-
-test('delivers only validated data and reports visits', () => {
-  const events = [];
-  const validate = (data) => (data && data.ok ? { ok: true } : null);
-  const pairing = createPairing({ files: FILES, onEvent: (event) => events.push(event), validate });
-  return pairing
-    .listen([])
-    .then((port) => call(port, {}))
-    .then(() => {
-      assert.ok(events.some(({ type }) => type === 'visit'));
-      pairing.close('test');
     });
 });
 
@@ -782,13 +491,7 @@ test('the proxy survives a token that is not ASCII', () =>
   withProxy(
     (request, response) => response.end('ok'),
     ({ port, route }) =>
-      sendParts(port, [
-        Buffer.concat([
-          Buffer.from('GET /'),
-          Buffer.alloc(32, 0xe9),
-          Buffer.from('/x HTTP/1.1\r\nHost: a\r\n\r\n'),
-        ]),
-      ])
+      sendRaw(port, ['GET /' + '\xe9'.repeat(32) + '/x HTTP/1.1\r\nHost: a\r\n\r\n'], 400)
         .then((text) => {
           assert.ok(text.includes('403'));
           return call(port, { path: route('/') });
@@ -925,7 +628,7 @@ test('a list can be updated while a video plays, each with its own proxy', () =>
       },
       activityManager: { create: (name, done) => done(name), complete() {} },
     },
-    { diagnostic: true },
+    { owner: 'com.sintonia.tv', page: PAGE },
   );
   const messages = [];
   const open = (uniqueToken) =>
@@ -975,7 +678,7 @@ test('opening and closing fast leaves no activity behind', () => {
         complete: () => (active -= 1),
       },
     },
-    { diagnostic: true },
+    { owner: 'com.sintonia.tv', page: PAGE },
   );
   const cycle = (uniqueToken) => {
     // Without a payload, as a careless caller would do.
@@ -987,6 +690,156 @@ test('opening and closing fast leaves no activity behind', () => {
   cycle('b');
   return sleep(80).then(() => assert.strictEqual(active, 0));
 });
+
+test('does not go on reading a redirect that never ends', () =>
+  openRawProvider((socket) => {
+    socket.write('HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/\r\n\r\n');
+    const send = () => {
+      if (socket.destroyed) return;
+      socket.write(Buffer.alloc(1880));
+      setTimeout(send, 5);
+    };
+    send();
+  }).then((provider) =>
+    fetchText(provider.base + '/x', {}, 1000)
+      .then(
+        () => assert.fail('should fail'),
+        // Of the next address, and not of the connection that was ended.
+        (error) => assert.strictEqual(error.code, 'ECONNREFUSED'),
+      )
+      .then(() => sleep(50))
+      .then(() => {
+        assert.strictEqual(provider.open, 0);
+        provider.server.close();
+      }),
+  ));
+
+test('a pairing that ends by itself lets the service rest', () => {
+  const methods = {};
+  let active = 0;
+  register(
+    {
+      register(name, handler) {
+        methods[name] = new EventEmitter();
+        if (handler) methods[name].on('request', handler);
+        return methods[name];
+      },
+      activityManager: {
+        create(name, done) {
+          active += 1;
+          done(name);
+        },
+        complete: () => (active -= 1),
+      },
+    },
+    { owner: 'com.sintonia.tv', page: PAGE },
+  );
+  let ended = null;
+  return new Promise((resolve) => {
+    const respond = (body) => {
+      if (body.type === 'ready') resolve(body.port);
+      if (body.type === 'closed') ended = body.reason;
+    };
+    methods.pairing.emit('request', {
+      payload: {},
+      isSubscription: true,
+      uniqueToken: 'a',
+      respond,
+    });
+  })
+    .then((port) => {
+      assert.strictEqual(active, 1);
+      const headers = {
+        'Content-Type': 'application/json',
+        Origin: 'http://127.0.0.1:' + port,
+      };
+      const devices = Array.from({ length: 50 }, (_, index) => '127.0.1.' + (index + 1));
+      return devices.reduce(
+        (previous, localAddress) =>
+          previous.then(() =>
+            call(port, { method: 'POST', path: '/messages', headers, localAddress }, 'null'),
+          ),
+        Promise.resolve(),
+      );
+    })
+    .then(() => {
+      assert.strictEqual(ended, 'attempts');
+      assert.strictEqual(active, 0);
+    });
+});
+
+test('refuses only a call that clearly comes from another app', () => {
+  const methods = {};
+  const service = {
+    register(name, handler) {
+      methods[name] = new EventEmitter();
+      if (handler) methods[name].on('request', handler);
+      return methods[name];
+    },
+    activityManager: { create() {}, complete() {} },
+  };
+  register(service, { owner: 'com.sintonia.tv', page: PAGE });
+  const isRefused = (name, sender) => {
+    let refused = false;
+    const respond = ({ errorText }) => {
+      refused = refused || errorText === 'denied';
+    };
+    // Without a subscription, so that nothing opens.
+    methods[name].emit('request', { sender, payload: { action: 'accept' }, respond });
+    return refused;
+  };
+  ['com.other.app', 'com.other.app 12', 'com.sintonia.tvfake', 'com.sintonia'].forEach((sender) => {
+    assert.strictEqual(isRefused('pairing', sender), true, sender);
+    assert.strictEqual(isRefused('proxy', sender), true, sender);
+  });
+  [undefined, null, '', 'com.sintonia.tv', 'com.sintonia.tv 1001', 'com.sintonia.tv-7'].forEach(
+    (sender) => assert.strictEqual(isRefused('pairing', sender), false, String(sender)),
+  );
+  // Nothing is being paired.
+  assert.strictEqual(isRefused('answer', 'com.sintonia.tv'), true);
+});
+
+test('knows how close an address is', () => {
+  const expected = [
+    ['127.0.0.1', 2],
+    ['::1', 2],
+    ['::ffff:127.0.0.1', 2],
+    ['::ffff:7f00:1', 2],
+    ['::ffff:c0a8:a', 1],
+    ['::ffff:808:808', 0],
+    ['0.0.0.0', 2],
+    ['192.168.0.10', 1],
+    ['::ffff:10.0.0.1', 1],
+    ['172.31.0.1', 1],
+    ['fd00::1', 1],
+    ['fe80::1', 1],
+    ['172.32.0.1', 0],
+    ['8.8.8.8', 0],
+    ['2001:db8::1', 0],
+  ];
+  expected.forEach(([ip, level]) => assert.strictEqual(closeness(ip), level, ip));
+});
+
+test('a server of the internet cannot lead to the TV or to the home', () =>
+  openProvider().then(({ server, base }) => {
+    const { port } = server.address();
+    const refused = (address) =>
+      open(address, {}, INTERNET).then(
+        () => assert.fail('reached ' + address),
+        (error) => assert.strictEqual(error.code, 'local-network', address),
+      );
+    // By its number, by a name, and in the ways to write the same address.
+    return refused(base + '/moved')
+      .then(() => refused('http://localhost:' + port + '/moved'))
+      .then(() => refused('http://2130706433:' + port + '/moved'))
+      .then(() => refused('http://[::1]:' + port + '/moved'))
+      .then(() => open(base + '/moved', { 'User-Agent': 'Test/1' }))
+      .then(({ response }) => {
+        assert.strictEqual(response.statusCode, 200);
+        response.destroy();
+        server.close();
+      });
+  }));
 
 let failed = 0;
 tests

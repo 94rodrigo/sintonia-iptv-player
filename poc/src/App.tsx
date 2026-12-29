@@ -329,7 +329,7 @@ export function App() {
       else if (event['type'] === 'visit') data.visits += 1;
       else if (event['type'] === 'closed') data.ended = String(event['reason']);
       else if (event['type'] === 'received') {
-        received = String((event['data'] as { text?: unknown } | null)?.text).slice(0, 100);
+        received = String((event['list'] as { name?: unknown } | null)?.name).slice(0, 40);
       } else if (event['type'] === 'ready') {
         data.addresses = event['addresses'] as string[];
         data.port = Number(event['port']);
@@ -340,7 +340,11 @@ export function App() {
       show();
     };
     setMessage('Ligando o serviço na TV...');
-    const stop = subscribeLuna(`${SERVICE}/pairing`, { subscribe: true }, onEvent);
+    const stop = subscribeLuna(
+      `${SERVICE}/pairing`,
+      { subscribe: true, language: 'pt-BR' },
+      onEvent,
+    );
     const isOver = () => received !== null || failure !== null || data.ended !== '';
     const over = async () => {
       while (!isOver()) await orCancel(sleep(200), signal);

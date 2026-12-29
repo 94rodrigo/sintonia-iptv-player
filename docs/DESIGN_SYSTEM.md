@@ -113,6 +113,15 @@ As setas param na moldura do campo, não no `<input>`, porque a TV abre o teclad
 - **Endereço que pode ter senha:** ao editar, começa oculto, com "Mostrar endereço".
 - **Nome longo de categoria:** duas linhas menores na lista, e o nome completo ao lado do título.
 - **Erro:** o que houve, o que fazer e botões, com o melhor caminho primeiro.
+- **Pareamento:** QR, endereço e PIN em dois grupos de três. Conectado, tudo isso sai da tela, porque o PIN já não vale. Trocar de aparelho pergunta antes, com o foco em "Continuar esperando". O que chega abre um diálogo de conferência, com a senha oculta e só o servidor de um endereço que possa ter conta.
+
+## Página do celular ou computador
+
+- `app/src/page`: uma coluna de até 560 px, feita para o celular. Mesmas cores, fontes e olho mágico; tamanhos próprios, para ler de perto.
+- Uma etapa por vez: PIN, lista, "confirme na TV", envio do arquivo, fim. O foco vai para o título ou o campo de cada etapa.
+- Os campos mudam com o tipo escolhido. Cada um é conferido ao sair dele. O erro fica junto ao campo ou ao botão, e Enviar leva ao primeiro.
+- **Exceção às cores:** aqui, a cor do foco também marca o botão principal, a opção escolhida e o progresso, e a cor de "agora" marca os erros. No celular não há foco por setas com que confundir.
+- O que foi digitado continua no formulário se a TV descartar a lista ou trocar o PIN.
 
 ## Movimento
 

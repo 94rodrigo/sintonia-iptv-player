@@ -137,15 +137,16 @@
 
 .pair__content {
   display: grid;
-  grid-template-columns: 480px 1fr;
+  grid-template-columns: 560px 1fr;
   gap: var(--space-8);
   align-items: center;
-  margin: var(--space-5) 0;
+  height: 640px;
+  margin: var(--space-4) 0;
 }
 
 .qr {
-  width: 480px;
-  height: 480px;
+  width: 560px;
+  height: 560px;
   background: #fff;
 }
 
@@ -179,6 +180,21 @@
 .pair__detail {
   color: var(--color-text-muted);
   font-size: var(--font-size-caption);
+}
+
+.pair__connected {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  height: 640px;
+  margin: var(--space-4) 0;
+}
+
+.pair__connected > .icon {
+  width: 80px;
+  height: 80px;
+  margin-bottom: var(--space-3);
 }
 
 .pair__footer {

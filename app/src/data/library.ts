@@ -26,6 +26,8 @@ export interface LibraryOptions {
 export interface ImportOptions {
   onProgress?: (progress: Progress) => void;
   signal?: AbortSignal;
+  /** Address of the file, which can be read only once. */
+  source?: string | null;
 }
 
 const DEFAULT_PROFILE = 'default-profile';
@@ -78,7 +80,7 @@ export class Library {
    * What came from another server or user is deleted.
    */
   async saveProfile(profile: Profile): Promise<void> {
-    if (!parseAddress(profile.address)) throw new Failure('format');
+    if (profile.type !== 'file' && !parseAddress(profile.address)) throw new Failure('format');
     let moved = false;
     let useless = false;
     await transact<undefined>(this.database, EVERYTHING, 'readwrite', (transaction) => {
@@ -183,7 +185,7 @@ export class Library {
   private enqueue(
     task: ImportRequest['task'],
     profile: Profile,
-    { onProgress, signal }: ImportOptions,
+    { onProgress, signal, source = null }: ImportOptions,
   ): Promise<CatalogManifest | GuideManifest> {
     const controller = new AbortController();
     const cancel = () => controller.abort();
@@ -194,7 +196,7 @@ export class Library {
     let started = false;
     const given = this.inTurn(() => {
       started = true;
-      return this.run(task, profile, controller.signal, onProgress).finally(() => {
+      return this.run(task, profile, source, controller.signal, onProgress).finally(() => {
         signal?.removeEventListener('abort', cancel);
         running.delete(controller);
       });
@@ -219,22 +221,26 @@ export class Library {
   private async run(
     task: ImportRequest['task'],
     profile: Profile,
+    source: string | null,
     signal: AbortSignal,
     onProgress?: (progress: Progress) => void,
   ): Promise<CatalogManifest | GuideManifest> {
     if (signal.aborted) throw new Failure('cancelled');
-    const proxy = await this.proxyFor(profile);
+    // A file is already in this TV.
+    const proxy = source === null ? await this.proxyFor(profile) : null;
     try {
       const request: ImportRequest = {
         task,
         database: this.database.name,
-        job: { profile, proxy: proxy?.prefix ?? null, now: Date.now() },
+        job: { profile, proxy: proxy?.prefix ?? null, source, now: Date.now() },
       };
       return await this.work(request, signal, onProgress).catch(async (error: unknown) => {
         if (task !== 'catalog' || toFailure(error).code !== 'storage') throw error;
         await sweep(this.database);
         // The guides give their place to the lists, and come back later.
-        if ((await removeGuides(this.database)) === 0) throw error;
+        const removed = await removeGuides(this.database);
+        // The file would have to be sent again.
+        if (removed === 0 || source !== null) throw error;
         return this.work(request, signal, onProgress);
       });
     } catch (error) {

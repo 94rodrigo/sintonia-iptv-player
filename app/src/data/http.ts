@@ -20,6 +20,8 @@ export interface RequestOptions {
    * open.
    */
   onInsecure?: () => void;
+  /** Milliseconds of silence that are not a failure yet. */
+  patience?: number;
 }
 
 /** `fetch` refuses an address with an account in front of the server. */
@@ -50,7 +52,7 @@ const unreachable = () => new Failure(navigator.onLine === false ? 'offline' : '
 /** Bytes as they arrive. Leaving the loop early also closes the connection. */
 export async function* readBytes(
   address: string,
-  { signal, proxy = null, onBytes, onWait, onInsecure }: RequestOptions = {},
+  { signal, proxy = null, onBytes, onWait, onInsecure, patience = SILENCE_MS }: RequestOptions = {},
 ): AsyncGenerator<Uint8Array> {
   if (!parseAddress(address)) throw new Failure('format');
   const controller = new AbortController();
@@ -92,7 +94,7 @@ export async function* readBytes(
     if (!response.body) return;
     const reader = response.body.getReader();
     for (;;) {
-      wait(SILENCE_MS);
+      wait(patience);
       asked = asked || performance.now();
       const { done, value } = await reader.read().catch(orElse(() => new Failure('interrupted')));
       onWait?.(performance.now() - asked);

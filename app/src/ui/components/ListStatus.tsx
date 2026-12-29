@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { FailureCode } from '../../domain/failure';
+import type { Profile } from '../../domain/profile';
 import type { Catalog, Summary } from '../../state/lists';
 import { useLists, useListsState } from '../../state/ListsContext';
 import { useFormat } from '../format';
-import { useNavigation } from '../navigation';
+import { useNavigation, type Route } from '../navigation';
 import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
 import { TuningEye } from './TuningEye';
@@ -50,6 +51,13 @@ export function Plate({ icon, title, detail, alert = false, children }: PlatePro
   );
 }
 
+/**
+ * How to get a list again. A file came from another device, and only from there
+ * can it come once more.
+ */
+export const routeToGet = ({ id, type }: Pick<Profile, 'id' | 'type'>): Route =>
+  type === 'file' ? { screen: 'pair', list: id } : { screen: 'importing', list: id };
+
 type Action = 'retry' | 'edit' | 'lists';
 
 /** What can be done about each failure. The first action is the best one. */
@@ -75,6 +83,8 @@ const LABELS: Record<Action, string> = {
 
 interface ErrorProps {
   code: FailureCode;
+  /** The list has no address to correct, nor to ask again. */
+  isFile?: boolean;
   /** What the user still has, in spite of the failure. */
   note?: string | undefined;
   /** Only a sample, among others: it does not take the focus. */
@@ -83,17 +93,21 @@ interface ErrorProps {
 }
 
 /** What went wrong with a list. */
-export function ListError({ code, note, sample = false, onAction }: ErrorProps) {
+export function ListError({ code, isFile = false, note, sample = false, onAction }: ErrorProps) {
   const { t } = useTranslation();
   const known = listErrorOf(code);
+  const actions = ACTIONS[known].filter((action) => !isFile || action !== 'edit');
+  const detail = isFile
+    ? t([`fileErrors.${known}`, `listErrors.${known}.detail`])
+    : t(`listErrors.${known}.detail`);
   return (
     <Plate
       icon="warning"
       alert
       title={t(`listErrors.${known}.title`)}
-      detail={[t(`listErrors.${known}.detail`), note].filter(Boolean).join(' ')}
+      detail={[detail, note].filter(Boolean).join(' ')}
     >
-      {ACTIONS[known].map((action, index) => (
+      {actions.map((action, index) => (
         <Button
           key={action}
           primary={index === 0}
@@ -101,7 +115,7 @@ export function ListError({ code, note, sample = false, onAction }: ErrorProps) 
           focusId={`error:${action}`}
           onClick={() => onAction(action)}
         >
-          {t(LABELS[action])}
+          {t(isFile && action === 'retry' ? 'lists.resend' : LABELS[action])}
         </Button>
       ))}
     </Plate>
@@ -142,6 +156,9 @@ function Downloading({ profile }: { profile: string }) {
   );
 }
 
+const useCurrent = () =>
+  useListsState((state) => state.profiles.find(({ id }) => id === state.current));
+
 /** Shows what depends on the list in use, or why there is nothing to show. */
 export function WithCatalog({ children }: { children: (catalog: Catalog) => ReactNode }) {
   const { t } = useTranslation();
@@ -150,7 +167,8 @@ export function WithCatalog({ children }: { children: (catalog: Catalog) => Reac
   const current = useListsState((state) => state.current);
   const isImporting = useListsState((state) => state.importing?.profile === state.current);
   const failure = useListsState((state) => state.failures[state.current ?? '']);
-  if (current === null) {
+  const profile = useCurrent();
+  if (current === null || !profile) {
     return (
       <Plate icon="list" title={t('lists.none')} detail={t('lists.noneDetail')}>
         <Button primary autoFocus focusId="add" onClick={() => go({ screen: 'method' })}>
@@ -161,24 +179,29 @@ export function WithCatalog({ children }: { children: (catalog: Catalog) => Reac
   }
   if (catalog) return children(catalog);
   if (isImporting) return <Downloading profile={current} />;
+  const isFile = profile.type === 'file';
   if (failure) {
     const routes = {
-      retry: { screen: 'importing', list: current },
+      retry: routeToGet(profile),
       edit: { screen: 'profile', id: current },
       lists: { screen: 'profiles' },
     } as const;
-    return <ListError code={failure} onAction={(action) => go(routes[action])} />;
+    return <ListError code={failure} isFile={isFile} onAction={(action) => go(routes[action])} />;
   }
   return (
-    <Plate icon="list" title={t('lists.notDownloaded')} detail={t('lists.notDownloadedDetail')}>
+    <Plate
+      icon="list"
+      title={t(isFile ? 'lists.notSent' : 'lists.notDownloaded')}
+      detail={t(isFile ? 'lists.notSentDetail' : 'lists.notDownloadedDetail')}
+    >
       <Button
         primary
         autoFocus
         icon="refresh"
         focusId="update"
-        onClick={() => go({ screen: 'importing', list: current })}
+        onClick={() => go(routeToGet(profile))}
       >
-        {t('lists.download')}
+        {t(isFile ? 'lists.resend' : 'lists.download')}
       </Button>
     </Plate>
   );
@@ -188,17 +211,23 @@ export function WithCatalog({ children }: { children: (catalog: Catalog) => Reac
 export function BrokenCatalog() {
   const { t } = useTranslation();
   const { go } = useNavigation();
-  const current = useListsState((state) => state.current);
+  const profile = useCurrent();
+  const isFile = profile?.type === 'file';
   return (
-    <Plate icon="warning" alert title={t('lists.broken')} detail={t('lists.brokenDetail')}>
+    <Plate
+      icon="warning"
+      alert
+      title={t('lists.broken')}
+      detail={t(isFile ? 'lists.notSentDetail' : 'lists.brokenDetail')}
+    >
       <Button
         primary
         autoFocus
         icon="refresh"
         focusId="update"
-        onClick={() => current !== null && go({ screen: 'importing', list: current })}
+        onClick={() => profile && go(routeToGet(profile))}
       >
-        {t('profiles.update')}
+        {t(isFile ? 'lists.resend' : 'profiles.update')}
       </Button>
     </Plate>
   );

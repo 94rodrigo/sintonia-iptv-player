@@ -13,9 +13,9 @@ Regras de negócio do Sintonia. Cada regra tem um código, para que testes e rev
 
 - **PER-1** Vários perfis: criar, editar, testar conexão, excluir e definir o padrão.
 - **PER-2** Excluir pede confirmação e apaga também credenciais, catálogo, histórico e favoritos do perfil.
-- **PER-3** Campos comuns: nome (obrigatório), tipo (Xtream ou M3U), User-Agent (avançado, opcional), URL de EPG/XMLTV (opcional), intervalo de atualização.
+- **PER-3** Campos comuns: nome (obrigatório), tipo (Xtream, M3U ou arquivo M3U), User-Agent (avançado, opcional), URL de EPG/XMLTV (opcional), intervalo de atualização.
 - **PER-4** Campos Xtream: Server URL com protocolo e porta, Username, Password (mostrar/ocultar), saída ao vivo HLS ou MPEG-TS.
-- **PER-5** Campos M3U: URL da lista. Importação do arquivo pelo computador, se a prova de conceito confirmar.
+- **PER-5** Campos M3U: URL da lista. Um arquivo M3U também pode ser enviado pelo computador ou celular. Como não tem endereço, ele não se atualiza sozinho: é preciso enviar de novo.
 - **PER-6** Validação em tempo real, com mensagem junto ao campo.
 - **PER-7** URL colada é normalizada, e o usuário é avisado do que mudou.
 - **PER-8** URL `get.php` é detectada, e o app oferece preencher um perfil Xtream.
@@ -89,11 +89,11 @@ Fonte: [termos para integradores](https://opensubtitles.stoplight.io/docs/opensu
 
 - **PAR-1** Funciona no navegador do computador e, de preferência, do celular.
 - **PAR-2** O pareamento só fica ativo com a tela aberta na TV. Sair da tela encerra o servidor.
-- **PAR-3** PIN de 6 dígitos, aleatório, de uso único e válido por 5 minutos. Após 5 erros, é trocado. A espera entre tentativas cresce e vale para todos os aparelhos somados. Após 15 erros, o pareamento encerra e só recomeça na TV.
+- **PAR-3** PIN de 6 dígitos, aleatório, de uso único e válido por 5 minutos. Os erros contam **por aparelho**: a espera entre tentativas cresce, e após 5 erros aquele aparelho fica bloqueado até o pareamento ser reaberto na TV. Os outros continuam. Após 50 erros somados, o pareamento encerra. Decisão do usuário em 28/12/2026: antes, um só aparelho podia derrubar o pareamento de todos.
 - **PAR-4** A TV mostra o que recebeu, com a senha oculta, e só salva após confirmação.
 - **PAR-8** A página só envia. Ela nunca mostra perfis ou senhas já salvos na TV.
 - **PAR-9** Uma sessão por vez. O serviço tem prazo próprio para encerrar, mesmo que o app trave.
-- **PAR-10** O servidor valida `Host` e `Origin`, aceita só JSON, não habilita CORS e envia CSP.
+- **PAR-10** O servidor valida `Host` e `Origin`, aceita só JSON, não habilita CORS e envia CSP. Exceção: os pedaços cifrados de um arquivo vão como `application/octet-stream`, que outro site também não consegue enviar sem CORS.
 - **PAR-5** Entradas validadas e com tamanho limitado, nos dois lados.
 - **PAR-6** Um leigo configura a primeira lista em menos de 2 minutos.
 - **PAR-7** A página segue os idiomas do app.

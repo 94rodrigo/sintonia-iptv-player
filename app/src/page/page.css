@@ -1,0 +1,346 @@
+/* The page of the phone or computer. The colours and the letters are the ones of the TV. */
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  max-width: 560px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: 500 18px/1.45 var(--font-family);
+  overflow-wrap: break-word;
+}
+
+p {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+h1 {
+  margin: 0 0 8px;
+  font: 600 34px/1.15 var(--font-condensed);
+  outline: none;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 40px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-raised);
+}
+
+.top__name {
+  margin-right: 16px;
+  color: var(--color-text);
+  font: 600 24px/1 var(--font-condensed);
+}
+
+/* Read aloud, but not shown. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Fields */
+input,
+select,
+button,
+summary {
+  font: inherit;
+  color: inherit;
+}
+
+input:not([type='radio']),
+select {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+input[aria-invalid='true'] {
+  border-color: var(--color-needle);
+}
+
+.field {
+  margin-top: 24px;
+}
+
+.field > label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.field > p {
+  margin-top: 6px;
+  font-size: 16px;
+}
+
+.field > .problem {
+  color: var(--color-needle);
+}
+
+fieldset {
+  margin: 24px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.kind {
+  display: flex;
+  align-items: center;
+  min-height: 60px;
+  margin-top: 8px;
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  cursor: pointer;
+}
+
+.kind input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0 14px 0 0;
+  border: 2px solid var(--color-text-muted);
+  border-radius: 50%;
+  appearance: none;
+}
+
+input:checked {
+  border: 7px solid var(--color-accent);
+}
+
+/* In rules of their own: a browser drops the whole rule if it knows only one. */
+input::file-selector-button {
+  margin-right: 14px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-raised);
+  color: var(--color-text);
+  font: inherit;
+}
+
+input::-webkit-file-upload-button {
+  margin-right: 14px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-raised);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.kind b,
+.kind i {
+  display: block;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.kind i {
+  color: var(--color-text-muted);
+  font-size: 16px;
+  font-weight: 500;
+}
+
+/* The number is read from afar and typed here: large and spaced as on the TV. */
+input.pin {
+  margin-top: 24px;
+  font: 600 40px/1.2 var(--font-condensed);
+  letter-spacing: 0.2em;
+  text-align: center;
+}
+
+/* Buttons */
+button {
+  min-height: 52px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-raised);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.secret {
+  display: flex;
+}
+
+.secret button {
+  flex: none;
+  margin: 0 0 0 8px;
+}
+
+button.main {
+  display: block;
+  width: 100%;
+  margin: 32px 0 16px;
+  background: var(--color-accent);
+  color: var(--color-ink);
+}
+
+details {
+  margin-top: 32px;
+}
+
+summary {
+  padding: 12px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.note,
+.field > .note {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-left: 4px solid var(--color-accent);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 16px;
+}
+
+.note p {
+  color: inherit;
+}
+
+.note button {
+  margin-top: 12px;
+}
+
+.note--alert {
+  border-color: var(--color-needle);
+}
+
+progress {
+  display: block;
+  width: 100%;
+  height: 12px;
+  margin: 24px 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--color-raised);
+  color: var(--color-accent);
+  overflow: hidden;
+  appearance: none;
+}
+
+progress::-webkit-progress-bar {
+  background: var(--color-raised);
+}
+
+progress::-webkit-progress-value {
+  background: var(--color-accent);
+}
+
+progress::-moz-progress-bar {
+  background: var(--color-accent);
+}
+
+/* Focus */
+input:focus,
+select:focus,
+button:focus,
+summary:focus,
+.kind:focus-within {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.kind input:focus {
+  outline: none;
+}
+
+/* The tuning eye of the app, with the same colours. */
+.eye {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  margin: 48px 0 24px;
+  border-radius: 50%;
+  background: #0a3a35;
+  overflow: hidden;
+}
+
+.eye::after {
+  content: '';
+  position: absolute;
+  top: 35%;
+  left: 35%;
+  width: 30%;
+  height: 30%;
+  border-radius: 50%;
+  background: var(--color-bg);
+}
+
+.eye span {
+  position: absolute;
+  top: 4%;
+  width: 46%;
+  height: 92%;
+  background: #63d6a8;
+}
+
+.eye span:first-child {
+  left: 4%;
+  border-radius: 100px 0 0 100px;
+  transform-origin: 100% 50%;
+  animation: tune-left 1.6s ease-in-out infinite alternate;
+}
+
+.eye span:last-child {
+  right: 4%;
+  border-radius: 0 100px 100px 0;
+  transform-origin: 0 50%;
+  animation: tune-right 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes tune-left {
+  from {
+    transform: rotate(-38deg);
+  }
+
+  to {
+    transform: rotate(-3deg);
+  }
+}
+
+@keyframes tune-right {
+  from {
+    transform: rotate(38deg);
+  }
+
+  to {
+    transform: rotate(3deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eye span:first-child,
+  .eye span:last-child {
+    animation: none;
+  }
+}

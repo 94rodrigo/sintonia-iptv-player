@@ -66,18 +66,39 @@ export function MethodScreen() {
       </div>
       <div className="setup__choice">
         <Option
+          icon="phone"
+          opens
+          title={t('method.pair')}
+          detail={t('method.pairDetail')}
+          focusId="pair"
+          autoFocus
+          onClick={() => go({ screen: 'pair' })}
+        />
+        <Option
           icon="remote"
           opens
           title={t('method.tv')}
           detail={t('method.tvDetail')}
           focusId="tv"
-          autoFocus
           onClick={() => go({ screen: 'profile', id: null })}
         />
-        <p className="setup__note">{t('method.soon')}</p>
       </div>
     </main>
   );
+}
+
+/** Long enough for a phone that only had a bad moment. */
+const QUIET_MS = 15_000;
+
+/** Whether what was coming seems to have stopped. */
+function useQuiet(progress: unknown, isWatching: boolean): boolean {
+  const [last, setLast] = useState<{ progress: unknown } | null>(null);
+  useEffect(() => {
+    if (!isWatching) return undefined;
+    const timer = setTimeout(() => setLast({ progress }), QUIET_MS);
+    return () => clearTimeout(timer);
+  }, [progress, isWatching]);
+  return isWatching && last !== null && last.progress === progress;
 }
 
 const KINDS = ['channels', 'movies', 'series'] as const;
@@ -85,7 +106,7 @@ const KINDS = ['channels', 'movies', 'series'] as const;
 /** Downloads a list with the user watching. */
 export function ImportingScreen({ list }: { list: string }) {
   const { t } = useTranslation();
-  const { openLists, restart } = useNavigation();
+  const { openLists, replace, restart } = useNavigation();
   const lists = useLists();
   const { profiles, current, importing, summaries } = useListsState();
   const isShown = useIsShown();
@@ -93,6 +114,7 @@ export function ImportingScreen({ list }: { list: string }) {
   const [attempt, setAttempt] = useState(0);
   const [done, setDone] = useState<CatalogManifest | null>(null);
   const [failure, setFailure] = useState<FailureCode | null>(null);
+  const isFile = profiles.some(({ id, type }) => id === list && type === 'file');
   const inUse = profiles.find(({ id }) => id === current);
 
   useEffect(() => {
@@ -107,6 +129,10 @@ export function ImportingScreen({ list }: { list: string }) {
   }, [lists, list, attempt]);
 
   const saved = summaries[list];
+  const progress = importing?.profile === list ? importing.progress : null;
+  // What is left after the last byte is work of the TV, however long it takes.
+  const hasArrived = progress !== null && progress.received >= (importing?.size ?? Infinity);
+  const isQuiet = useQuiet(progress, isFile && !hasArrived && !done && !failure);
 
   const seeLists = () => openLists(list);
   const cancel = () => {
@@ -128,10 +154,12 @@ export function ImportingScreen({ list }: { list: string }) {
       <main className="importing">
         <ListError
           code={failure}
+          isFile={isFile}
           note={saved && t('lists.stillFrom', { date: format.moment(saved.updatedAt) })}
           onAction={(action) => {
             if (action === 'lists') seeLists();
             else if (action === 'edit') openLists(list, { screen: 'profile', id: list }, suspect);
+            else if (isFile) replace({ screen: 'pair', list });
             else {
               setFailure(null);
               setAttempt(attempt + 1);
@@ -142,7 +170,6 @@ export function ImportingScreen({ list }: { list: string }) {
     );
   }
 
-  const progress = importing?.profile === list ? importing.progress : null;
   const countsOf = (kind: (typeof KINDS)[number]) =>
     done ? countOf(done, kind) : (progress?.[kind] ?? 0);
   return (
@@ -178,10 +205,26 @@ export function ImportingScreen({ list }: { list: string }) {
       ) : (
         <>
           <TuningEye large label={t('importing.wait')} />
+          {isFile && (
+            <p className="setup__note" role="status">
+              {t(isQuiet ? 'importing.quiet' : 'importing.keepOpen')}
+            </p>
+          )}
           <div className="actions">
             <Button key="cancel" autoFocus onClick={cancel}>
               {t('common.cancel')}
             </Button>
+            {isQuiet && (
+              <Button
+                key="resend"
+                onClick={() => {
+                  lists.cancel(list);
+                  replace({ screen: 'pair', list });
+                }}
+              >
+                {t('lists.resend')}
+              </Button>
+            )}
           </div>
         </>
       )}

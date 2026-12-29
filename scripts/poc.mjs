@@ -41,6 +41,8 @@ process.env.POC_TOKEN = token;
 console.log('Gerando os vídeos de teste (só na primeira vez)...');
 await makeMedia();
 await build({ root: path.join(root, 'poc'), logLevel: 'warn' });
+// The page that the service opens on the phone is the one of the app.
+await build({ configFile: path.join(root, 'app/vite.page.config.ts'), logLevel: 'warn' });
 const dist = path.join(root, 'poc/dist');
 if (!(await checkDist(dist, { worker: true }))) process.exit(1);
 packageIpk({ dist, serviceId: 'com.sintonia.poc.service', diagnostic: true });

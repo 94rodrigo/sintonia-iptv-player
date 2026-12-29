@@ -11,13 +11,9 @@
     "galleryDetail": "Loading, empty screens and every error",
     "used": "Show as if already in use",
     "usedDetail": "Fills Home with history and favorites",
-    "simulate": "Simulate the computer sending",
-    "example": "In this demo, the address and code are only examples.",
     "tag": "Demo, with made-up content",
     "open": "See what's coming",
-    "openDetail": "Player, search, favorites and subtitles, with made-up content",
-    "pair": "Set up from a phone or computer",
-    "pairDetail": "How pairing will look"
+    "openDetail": "Player, search, favorites and subtitles, with made-up content"
   },
   "language": {
     "current": "English",
@@ -29,23 +25,44 @@
   "method": {
     "title": "Add your list",
     "intro": "Sintonia plays the lists you already have. It does not come with channels or movies.",
+    "pair": "Use your phone or computer",
+    "pairDetail": "The easiest way: point the camera at a code and fill in the list there.",
     "tv": "Use the remote",
-    "tvDetail": "Type everything here, with the TV keyboard.",
-    "soon": "Setting up from a phone or computer comes in the next version."
+    "tvDetail": "Type everything here, with the TV keyboard."
   },
   "pair": {
     "title": "Set up from your phone or computer",
     "step1": "Connect your device to the same network as this TV.",
-    "step2": "Point the camera at the code, or open this address:",
-    "step3": "Type this PIN on the page:",
-    "expires": "The PIN is valid for 5 minutes.",
+    "step2": "Point the camera at the code. If you prefer, open this address in the browser:",
+    "step3": "If the page asks for the PIN, type this one:",
+    "expires": "It changes every 5 minutes and connects one device.",
     "waiting": "Waiting for your device",
     "useRemote": "Use the remote instead",
     "qr": "QR code with the address of the setup page",
     "received": "Is this correct?",
     "receivedDetail": "Nothing is saved until you confirm.",
     "confirm": "Save and import",
-    "reject": "Discard"
+    "reject": "Discard",
+    "opening": "Preparing the setup page",
+    "waitingList": "Waiting for the list",
+    "connected": "Device connected",
+    "connectedDetail": "Fill in the list on your phone or computer. What you send shows up here for you to check.",
+    "connectedFile": "Choose the list file on your device and send it.",
+    "fileTitle": "Send the file for “{{name}}”",
+    "again": "This list is already on this TV as “{{name}}”, and will be updated.",
+    "guide": "Program guide",
+    "offline": "Check the TV’s Wi-Fi or cable. Setup uses your home network.",
+    "discarded": "Correct it on the other device and send it again.",
+    "or": "or",
+    "another": "Connect another device",
+    "anotherTitle": "Disconnect the current device?",
+    "anotherDetail": "Someone may still be filling in the list there. The TV will show a new code.",
+    "keepWaiting": "Keep waiting",
+    "busyTitle": "A file is still arriving",
+    "busyDetail": "“{{name}}” stops halfway if you continue now.",
+    "busyWait": "Follow the import",
+    "busyGo": "Continue anyway",
+    "userAgent": "User-Agent"
   },
   "importing": {
     "title": "Importing your list",
@@ -63,7 +80,9 @@
     "ignored_one": "{{number}} entry could not be read and was skipped.",
     "ignored_other": "{{number}} entries could not be read and were skipped.",
     "start": "See my list",
-    "keep": "Keep using “{{name}}”"
+    "keep": "Keep using “{{name}}”",
+    "keepOpen": "On the other device, keep the page open and the screen on until the end.",
+    "quiet": "Nothing has arrived for a few seconds. The other device may have stopped sending."
   },
   "menu": {
     "label": "Main menu",
@@ -201,7 +220,10 @@
     "xtreamDetail": "Address, username and password",
     "m3uDetail": "A single link",
     "emptyDetail": "Add one to see channels, movies and series.",
-    "empty": "You have no lists"
+    "empty": "You have no lists",
+    "file": "M3U file",
+    "fileDetail": "Sent from a phone or computer",
+    "editFileDetail": "Name, options and deletion"
   },
   "profile": {
     "new": "New list",
@@ -327,13 +349,17 @@
       "title": "This TV cannot play this video",
       "detail": "The file uses a format that the TV does not support."
     },
-    "pinExpired": {
-      "title": "The PIN has expired",
-      "detail": "Each PIN is valid for 5 minutes and works only once."
-    },
     "pairingClosed": {
       "title": "Setup stopped for safety",
       "detail": "The wrong PIN was typed too many times. Start again when you are ready."
+    },
+    "pairingIdle": {
+      "title": "The setup page was closed",
+      "detail": "It stays open for 15 minutes without use. Start again when you are ready."
+    },
+    "pairingFailed": {
+      "title": "The setup page did not open",
+      "detail": "Try again. If it keeps happening, use the remote, or turn the TV off and on."
     },
     "noSubtitles": {
       "title": "No subtitles found",
@@ -347,7 +373,7 @@
       "title": "Subtitle search is not available",
       "detail": "Everything else works. Subtitles that come with the video can still be used."
     },
-    "newPin": "Get a new PIN",
+    "newPin": "New PIN",
     "editList": "Edit list",
     "otherChannel": "Choose another channel",
     "changeFormat": "Change format"
@@ -379,7 +405,11 @@
       "series": "This list has no series"
     },
     "insecure": "Connection without encryption",
-    "emptyOnly": "You can add another list that has some."
+    "emptyOnly": "You can add another list that has some.",
+    "resend": "Send the file again",
+    "resendDetail": "From your phone or computer",
+    "notSent": "The file did not arrive",
+    "notSentDetail": "Send it from your phone or computer to see what is in it."
   },
   "listErrors": {
     "offline": {
@@ -430,5 +460,62 @@
       "title": "The list could not be downloaded",
       "detail": "Try again. If it keeps happening, turn the TV off and on."
     }
+  },
+  "page": {
+    "tagline": "Set up your TV",
+    "connecting": "Connecting to the TV",
+    "pin": "Type the PIN shown on the TV",
+    "pinHelp": "It has 6 digits and is on the setup screen of the TV.",
+    "pinLabel": "PIN",
+    "connect": "Connect",
+    "list": "Your list",
+    "fileAgain": "Send the file again",
+    "nameHelp": "So that you can tell this list from the others on the TV.",
+    "link": "M3U link",
+    "fileDetail": "A file saved on this device",
+    "file": "List file",
+    "fileHelp": "Usually ends with .m3u or .m3u8. Up to 400 MB.",
+    "noFile": "Choose a file.",
+    "bigFile": "This file is larger than 400 MB.",
+    "badFile": "This file is not an M3U list.",
+    "show": "Show",
+    "hide": "Hide",
+    "send": "Send to the TV",
+    "privacy": "The list goes straight to your TV, encrypted, over your own network.",
+    "waiting": "Now confirm on the TV",
+    "waitingDetail": "Check the details there and choose “Save and import”. To change something, choose “Discard”.",
+    "discarded": "The list was discarded on the TV. Change what you need and send it again.",
+    "sending": "Sending the file",
+    "sendingDetail": "Keep this page open and the screen on until the end.",
+    "done": "The TV got your list",
+    "doneDetail": "Follow the import on the TV. You can close this page.",
+    "stopped": "The file was not fully sent",
+    "stoppedDetail": "On the TV, choose “Send the file again” and point the camera at the new code. The button may take a few seconds to appear.",
+    "problems": {
+      "pin": "This is not the PIN that is on the TV now. Check it and try again.",
+      "shortPin": "The PIN has 6 digits.",
+      "blocked": "Too many wrong PINs from this device. On the TV, leave the setup screen and open it again.",
+      "unpaired": "The TV is showing a new PIN. Type it to go on. What you filled in is still here.",
+      "closed": "The setup screen of the TV was closed or opened again. Type the PIN that is there now. What you filled in is still here.",
+      "unknown": "Something went wrong. Try again."
+    },
+    "defaultName": "My list",
+    "sendingNow": "Sending…",
+    "retry": "Try again",
+    "stillAsking": "The TV is still asking about what you sent before. To send something else, choose “Discard” there first.",
+    "notArrived": "The TV did not get the list. Send it again.",
+    "lost": {
+      "unreachable": "The TV is not answering",
+      "unreachableDetail": "Check that the setup screen is open on the TV and that this device is on the same network.",
+      "taken": "Another device is connected",
+      "takenDetail": "To use this one, choose “Connect another device” on the TV.",
+      "confirming": "Look at the TV",
+      "confirmingDetail": "This page lost contact with the TV. If the import has started there, everything is fine and you can close this page."
+    }
+  },
+  "fileErrors": {
+    "interrupted": "The other device stopped sending the file. Keep its page open and its screen on until the end.",
+    "empty": "The file has nothing to watch.",
+    "format": "The file is damaged, or is not an M3U list."
   }
 }

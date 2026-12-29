@@ -20,7 +20,7 @@ export function Message({ icon, title, detail }: MessageProps) {
 }
 
 export type ErrorAction =
-  'retry' | 'otherChannel' | 'editList' | 'changeFormat' | 'newPin' | 'useRemote' | 'back';
+  'retry' | 'otherChannel' | 'editList' | 'changeFormat' | 'useRemote' | 'back';
 
 const ACTIONS = {
   offline: ['retry'],
@@ -32,8 +32,9 @@ const ACTIONS = {
   format: ['changeFormat', 'back'],
   movieUnavailable: ['retry', 'back'],
   movieFormat: ['back'],
-  pinExpired: ['newPin', 'useRemote'],
-  pairingClosed: ['newPin', 'useRemote'],
+  pairingClosed: ['retry', 'useRemote'],
+  pairingIdle: ['retry', 'useRemote'],
+  pairingFailed: ['retry', 'useRemote'],
   noSubtitles: ['back'],
   subtitleQuota: ['back'],
   noSubtitleProvider: ['back'],
@@ -47,7 +48,6 @@ const LABELS: Record<ErrorAction, string> = {
   otherChannel: 'errors.otherChannel',
   editList: 'errors.editList',
   changeFormat: 'errors.changeFormat',
-  newPin: 'errors.newPin',
   useRemote: 'pair.useRemote',
   back: 'common.back',
 };

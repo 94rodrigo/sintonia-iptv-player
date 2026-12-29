@@ -612,13 +612,22 @@
 
 .facts {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 12px var(--space-5);
   margin-bottom: var(--space-4);
+  overflow-wrap: break-word;
 }
 
 .facts dt {
   color: var(--color-text-muted);
+}
+
+/* What came from outside may be long, and must not push the buttons away. */
+.facts dd {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .panel {

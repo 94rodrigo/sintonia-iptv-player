@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="dark" />
+    <title>Sintonia</title>
+  </head>
+  <body>
+    <!-- The texts come from app/src/i18n, by the key in `data-text`. -->
+    <header class="top">
+      <p class="top__name" data-text="app.name"></p>
+      <p data-text="page.tagline"></p>
+    </header>
+    <main>
+      <section data-view="connecting">
+        <div class="eye" aria-hidden="true"><span></span><span></span></div>
+        <h1 tabindex="-1" data-text="page.connecting"></h1>
+      </section>
+
+      <form data-view="pin" novalidate hidden>
+        <h1 tabindex="-1" data-text="page.pin"></h1>
+        <p id="pin-help" data-text="page.pinHelp"></p>
+        <p class="note note--alert" id="pin-problem" role="alert" hidden></p>
+        <label class="hidden" for="pin" data-text="page.pinLabel"></label>
+        <input
+          class="pin"
+          id="pin"
+          inputmode="numeric"
+          autocomplete="off"
+          maxlength="7"
+          aria-describedby="pin-help pin-problem"
+        />
+        <button class="main" type="submit" data-text="page.connect"></button>
+      </form>
+
+      <form data-view="list" novalidate hidden>
+        <h1 tabindex="-1" id="list-title" data-text="page.list"></h1>
+        <p class="note note--alert" id="list-problem" role="alert" hidden></p>
+        <fieldset data-for="new">
+          <legend data-text="profile.type"></legend>
+          <label class="kind">
+            <input type="radio" name="type" value="xtream" checked />
+            <span
+              ><b data-text="profiles.xtream"></b><i data-text="profiles.xtreamDetail"></i
+            ></span>
+          </label>
+          <label class="kind">
+            <input type="radio" name="type" value="m3u" />
+            <span><b data-text="page.link"></b><i data-text="profiles.m3uDetail"></i></span>
+          </label>
+          <label class="kind">
+            <input type="radio" name="type" value="file" />
+            <span><b data-text="profiles.file"></b><i data-text="page.fileDetail"></i></span>
+          </label>
+        </fieldset>
+        <div class="field" data-for="new">
+          <label for="name" data-text="profile.name"></label>
+          <input
+            id="name"
+            name="name"
+            maxlength="40"
+            autocomplete="off"
+            aria-describedby="name-help name-problem"
+          />
+          <p id="name-help" data-text="page.nameHelp"></p>
+          <p class="problem" id="name-problem" hidden></p>
+        </div>
+        <div class="field" data-for="xtream m3u">
+          <label for="address" data-text="profile.server"></label>
+          <input
+            id="address"
+            name="address"
+            type="url"
+            maxlength="2048"
+            autocomplete="off"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            aria-describedby="address-help address-problem"
+          />
+          <p id="address-help" data-text="profile.serverHelp"></p>
+          <p class="note" id="address-note" role="status" hidden></p>
+          <p class="problem" id="address-problem" hidden></p>
+          <div class="note" id="account" role="status" hidden>
+            <p data-text="profile.getphp"></p>
+            <button type="button" id="use-account" data-text="profile.useXtream"></button>
+          </div>
+          <p class="note" id="insecure" role="status" data-text="profile.insecure" hidden></p>
+        </div>
+        <div class="field" data-for="xtream">
+          <label for="username" data-text="profile.username"></label>
+          <input
+            id="username"
+            name="username"
+            maxlength="256"
+            autocomplete="off"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            aria-describedby="username-problem"
+          />
+          <p class="problem" id="username-problem" hidden></p>
+        </div>
+        <div class="field" data-for="xtream">
+          <label for="password" data-text="profile.password"></label>
+          <div class="secret">
+            <input
+              id="password"
+              name="password"
+              type="password"
+              maxlength="256"
+              autocomplete="new-password"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              aria-describedby="password-problem"
+            />
+            <button type="button" id="reveal" data-text="page.show"></button>
+          </div>
+          <p class="problem" id="password-problem" hidden></p>
+        </div>
+        <div class="field" data-for="file again">
+          <label for="file" data-text="page.file"></label>
+          <input id="file" type="file" aria-describedby="file-help file-problem" />
+          <p id="file-help" data-text="page.fileHelp"></p>
+          <p class="problem" id="file-problem" hidden></p>
+        </div>
+        <details id="advanced" data-for="new">
+          <summary data-text="profile.advanced"></summary>
+          <div class="field" data-for="xtream">
+            <label for="output" data-text="profile.output"></label>
+            <select id="output" name="output">
+              <option value="hls" data-text="profile.hls"></option>
+              <option value="ts" data-text="profile.ts"></option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="guide" data-text="profile.guide"></label>
+            <input
+              id="guide"
+              name="guide"
+              type="url"
+              maxlength="2048"
+              autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              aria-describedby="guide-problem"
+            />
+            <p class="problem" id="guide-problem" hidden></p>
+          </div>
+          <div class="field">
+            <label for="userAgent" data-text="profile.userAgent"></label>
+            <input
+              id="userAgent"
+              name="userAgent"
+              maxlength="512"
+              autocomplete="off"
+              autocapitalize="none"
+              autocorrect="off"
+              spellcheck="false"
+              aria-describedby="userAgent-help"
+            />
+            <p id="userAgent-help" data-text="profile.userAgentHelp"></p>
+          </div>
+        </details>
+        <p class="note note--alert" id="send-problem" role="alert" hidden></p>
+        <button class="main" type="submit" id="send" data-text="page.send"></button>
+        <p data-text="page.privacy"></p>
+      </form>
+
+      <section data-view="waiting" hidden>
+        <div class="eye" aria-hidden="true"><span></span><span></span></div>
+        <h1 tabindex="-1" data-text="page.waiting"></h1>
+        <p class="note note--alert" id="waiting-problem" role="alert" hidden></p>
+        <p data-text="page.waitingDetail"></p>
+      </section>
+
+      <section data-view="sending" hidden>
+        <h1 tabindex="-1" id="sending-title" data-text="page.sending"></h1>
+        <progress id="progress" max="1" value="0" aria-labelledby="sending-title"></progress>
+        <p data-text="page.sendingDetail"></p>
+      </section>
+
+      <section data-view="done" hidden>
+        <h1 tabindex="-1" data-text="page.done"></h1>
+        <p data-text="page.doneDetail"></p>
+      </section>
+
+      <section data-view="stopped" hidden>
+        <h1 tabindex="-1" data-text="page.stopped"></h1>
+        <p data-text="page.stoppedDetail"></p>
+      </section>
+
+      <section data-view="lost" hidden>
+        <h1 tabindex="-1" id="lost-title"></h1>
+        <p id="lost-detail"></p>
+        <button class="main" type="button" id="retry" data-text="page.retry"></button>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

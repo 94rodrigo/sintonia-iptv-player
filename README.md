@@ -2,7 +2,7 @@
 
 Player de IPTV para TVs LG com webOS 5.6.2 ou posterior. Reproduz listas Xtream e M3U **do próprio usuário**. Não inclui, distribui nem sugere conteúdo, listas ou provedores.
 
-**Estado: Fase 4 (base do app) concluída e aprovada na TV.** Já dá para adicionar listas Xtream e M3U pelo controle remoto e navegar por canais, filmes e séries. **Ainda não reproduz.** O player, a busca e as legendas aparecem só como mockup, em Configurações. Veja as fases em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Estado: Fase 5 (configuração pelo computador) concluída.** O envio de arquivo M3U ainda não foi testado na TV. Já dá para adicionar listas Xtream e M3U pelo celular, pelo computador ou pelo controle remoto, e navegar por canais, filmes e séries. **Ainda não reproduz.** O player, a busca e as legendas aparecem só como mockup, em Configurações. Veja as fases em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Começar (Ubuntu)
 

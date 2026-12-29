@@ -65,8 +65,9 @@ function createProxy(options) {
   let port;
   let closed = false;
 
-  const toProxy = (address) =>
-    'http://127.0.0.1:' + port + '/' + token + '/' + encodeURIComponent(address);
+  /** For what a playlist asks for: no closer to the TV than its own server. */
+  const toProxy = (limit) => (address) =>
+    'http://127.0.0.1:' + port + '/' + token + '/' + limit + '/' + encodeURIComponent(address);
 
   function fail(response, status) {
     if (!response.headersSent) response.writeHead(status);
@@ -78,7 +79,9 @@ function createProxy(options) {
     // "/token/data/address" gives the answer as it is. A list of channels
     // looks like an HLS playlist, but must be neither rewritten nor limited.
     const untouched = parts.length === 4 && parts[2] === 'data';
-    if (untouched) parts.splice(2, 1);
+    const limited = parts.length === 4 && /^[012]$/.test(parts[2]);
+    const limit = limited ? Number(parts[2]) : undefined;
+    if (untouched || limited) parts.splice(2, 1);
     // The format comes first: timingSafeEqual throws on different lengths.
     const known =
       parts.length === 3 &&
@@ -103,7 +106,7 @@ function createProxy(options) {
       if (upstream) upstream.destroy();
     });
     const open = (headers) =>
-      requests.open(address, Object.assign({ 'User-Agent': options.userAgent }, headers));
+      requests.open(address, Object.assign({ 'User-Agent': options.userAgent }, headers), limit);
     const { range } = request.headers;
 
     const answer = (result) => {
@@ -146,7 +149,7 @@ function createProxy(options) {
         return null;
       }
       return readPlaylist(upstream).then((text) => {
-        const body = rewritePlaylist(text, result.url, toProxy);
+        const body = rewritePlaylist(text, result.url, toProxy(result.reached));
         response.writeHead(200, forwarded);
         response.end(body);
       });

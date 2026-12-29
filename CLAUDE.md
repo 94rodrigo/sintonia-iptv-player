@@ -2,7 +2,7 @@
 
 App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui, distribui nem sugere conteúdo, listas ou provedores.
 
-**Fase 4 (base do app) concluída e aprovada pelo usuário na TV. A Fase 5 (configuração pelo computador) só começa com o ok dele.** Fases e estado em `docs/ARCHITECTURE.md`.
+**Fase 5 (configuração pelo computador) concluída; o envio de arquivo M3U ainda não foi testado na TV. A Fase 6 (TV ao vivo) só começa com o ok dele.** Fases e estado em `docs/ARCHITECTURE.md`.
 
 ## Comandos
 
@@ -12,7 +12,7 @@ App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui,
 | Tudo (obrigatório antes de commit) | `npm run verify` |
 | Testes / lint / CSS / tipos | `npm test`, `npm run lint`, `npm run lint:css`, `npm run typecheck` |
 | Baixar Chromium 68 e Node 8.12 (uma vez) | `npm run tools` |
-| Teste de fumaça no Chromium 68 | `npm run build && npm run smoke` |
+| Teste de fumaça no Chromium 68 (só uma parte: `-- pair`) | `npm run build && npm run smoke` |
 | Gerar o .ipk em `build/` | `npm run package` |
 | Diagnóstico na TV e servidor de testes | `npm run poc` |
 | Ensaiar o diagnóstico no computador (só importações: `-- --data` no fim) | `npm run poc -- --build-only && npm run poc:rehearse` |
@@ -35,6 +35,7 @@ App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui,
 ## Código
 
 - TypeScript estrito, sem `any`. `domain/` não importa React nem webOS; plataforma só em `platform/`. Só `state/lists.ts` fala com a `Library`.
+- `app/src/page` abre em celulares e computadores, não na TV: sem React, com `domain/` e i18n do app. O protocolo tem dois lados: `page/tv.ts` e `service/src/pairing.js`.
 - Foco, Voltar e rolagem: use as marcas de `docs/DESIGN_SYSTEM.md`; não trate setas em cada tela. Conteúdo fictício só em `app/src/ui/demo/`, sempre com o aviso de mockup.
 - Todo texto visível vem de `app/src/i18n/{en,pt-BR}.json`. Inglês é o fallback.
 - Código completo: sem TODO nem trechos omitidos. Código em inglês; docs e commits em português.

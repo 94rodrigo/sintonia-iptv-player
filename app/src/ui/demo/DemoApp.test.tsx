@@ -317,20 +317,6 @@ it('keeps to the category while changing channels', async () => {
   expect(within(panel).getByRole('option', { selected: true }).textContent).toMatch(/^10/);
 });
 
-it('shows how pairing will look, without the password', async () => {
-  await openDemo({ screen: 'settings' });
-  fireEvent.click(button(new RegExp(en.mock.pair)));
-  screen.getByRole('img', { name: en.pair.qr });
-  fireEvent.click(button(en.mock.simulate));
-  const question = screen.getByRole('dialog', { name: en.pair.received });
-  expect(question.textContent).not.toContain('exemplo');
-  fireEvent.click(button(en.pair.reject));
-  expect(question.isConnected).toBe(false);
-  fireEvent.click(button(en.mock.simulate));
-  fireEvent.click(button(en.pair.confirm));
-  screen.getByRole('heading', { name: en.menu.settings });
-});
-
 it('shows Home as it is before the first use', async () => {
   await openDemo({ screen: 'settings' });
   fireEvent.click(screen.getByRole('checkbox'));

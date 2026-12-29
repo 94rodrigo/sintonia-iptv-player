@@ -5,13 +5,16 @@ import { pathToFileURL } from 'node:url';
 import { createMockServer } from '../mock/server.mjs';
 import { chromium68, openBrowser, poll, sleep } from './browser.mjs';
 import { availableMemory } from './memory.mjs';
+import { stageService } from './package-ipk.mjs';
+import { openPairPage } from './pair-page.mjs';
+import { bridgeService, node8 } from './service-bridge.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const page = path.join(root, 'app/dist/index.html');
 const { version } = JSON.parse(readFileSync(path.join(root, 'app/package.json'), 'utf8'));
 const shots = path.join(root, 'build/smoke');
 // The first run also builds the font cache, which takes about 25 s.
-const TIMEOUT_MS = 90_000;
+const TIMEOUT_MS = 120_000;
 
 const KEYS = { L: 37, U: 38, R: 39, D: 40, O: 13, B: 461 };
 
@@ -26,7 +29,7 @@ const KEYS = { L: 37, U: 38, R: 39, D: 40, O: 13, B: 461 };
 const appSteps = (texts, language, provider, origin) => [
   // A held OK must not also press the button of the next screen.
   ['method', language === 'en' ? 'H' : 'DH', texts.method.title],
-  ['form', 'O', texts.profile.nameHelp],
+  ['form', 'DO', texts.profile.nameHelp],
   ['form-name', 'OTO', texts.profile.nameHelp, 'Sala'],
   ['form-server', 'DDOTO', texts.profile.insecure, provider],
   ['form-account', 'DOTODOTO', texts.profile.output, 'demo', 'dem'],
@@ -53,7 +56,7 @@ const appSteps = (texts, language, provider, origin) => [
   ['list-form', 'DO', texts.profile.nameHelp],
   ['list-form-end', 'DDDDDDDDDDDD', texts.profile.userAgentHelp],
   ['list-remove', 'RDDO', texts.profile.removeDetail],
-  ['list-new', 'BBDOO', texts.profile.new],
+  ['list-new', 'BBDODO', texts.profile.new],
   ['list-missing', 'RO', texts.profile.required],
   ['second-form', 'LOTODRO', texts.profile.listAddress, 'Casa'],
   ['second-list', 'DOTORO', texts.importing.done, `${origin}/list.m3u?count=2000`],
@@ -76,11 +79,38 @@ const appSteps = (texts, language, provider, origin) => [
 /** The first download, seen from Home while the server takes its time. */
 const slowSteps = (texts, language, origin) => [
   ['slow-method', language === 'en' ? 'O' : 'DO', texts.method.title],
-  ['slow-form', 'OOTODRO', texts.profile.listHelp, 'Sala'],
+  ['slow-form', 'DOOTODRO', texts.profile.listHelp, 'Sala'],
   ['slow-importing', 'DOTORO', texts.importing.title, `${origin}/slow.m3u`],
   ['slow-home', 'B', texts.lists.downloading],
   ['slow-follow', 'O', texts.importing.title],
   ['slow-cancelled', 'O', texts.lists.notDownloaded],
+];
+
+/**
+ * The setup by phone. An empty step waits for what the phone does, which comes
+ * right after the step with that name, in `phoneSteps`.
+ */
+const pairSteps = (texts, language) => [
+  ['pair-method', language === 'en' ? 'O' : 'DO', texts.method.pairDetail],
+  ['pair', 'O', texts.pair.step3],
+  ['pair-connected', '', texts.pair.connectedDetail],
+  ['pair-received', '', texts.pair.received],
+  ['pair-discarded', 'RO', texts.pair.waitingList],
+  ['pair-corrected', '', texts.pair.received],
+  ['pair-imported', 'O', texts.importing.done],
+  ['pair-settings', 'BLDDDDO', texts.settings.lists],
+  ['pair-add', 'O', texts.profiles.add],
+  ['pair-second', 'DOO', texts.pair.step3],
+  ['pair-second-file', '', texts.pair.received],
+  ['pair-file-imported', 'O', texts.importing.done],
+  ['pair-lists', 'B', texts.profiles.file],
+  ['pair-panel', 'O', texts.lists.resendDetail],
+  ['pair-again', 'DO', texts.pair.expires],
+  ['pair-again-connected', '', texts.pair.connectedFile],
+  ['pair-another', 'O', texts.pair.anotherTitle],
+  ['pair-new-pin', 'RO', texts.pair.expires],
+  ['pair-left', 'B', texts.profiles.file],
+  ['pair-form', 'ODDO', texts.profile.userAgentHelp],
 ];
 
 /** The button that must have the focus when a screen changes by itself. */
@@ -89,6 +119,8 @@ const focusAfter = (texts) => ({
   importing: texts.importing.start,
   'second-list': texts.importing.start,
   'slow-home': texts.lists.follow,
+  'pair-imported': texts.importing.start,
+  'pair-file-imported': texts.importing.start,
 });
 
 /** What a step types into the search. */
@@ -122,15 +154,15 @@ const demoSteps = (texts) => [
   ['demo-search-rows', 'BDD', texts.search.series],
   ['demo-settings', 'LDO', texts.settings.subtitles],
   ['demo-appearance', 'O', texts.subtitles.size],
-  ['demo-pair', 'BDO', texts.pair.step3],
-  ['demo-received', 'O', texts.pair.received],
-  ['demo-first', 'BBDOB', texts.home.firstTitle],
+  ['demo-first', 'BDOB', texts.home.firstTitle],
   ['app-again', 'B', texts.settings.lists],
 ];
 
 for (const [file, hint] of [
   [chromium68, 'npm run tools'],
   [page, 'npm run build'],
+  [path.join(root, 'build/page/index.html'), 'npm run build'],
+  [node8, 'npm run tools'],
 ]) {
   if (!existsSync(file)) {
     console.error(`Falta ${path.relative(root, file)}. Rode ${hint}.`);
@@ -184,7 +216,8 @@ function readScreen() {
   };
 }
 
-async function walk(client, part, language, origin) {
+async function walk(browser, part, language, origin) {
+  const client = browser.page;
   const texts = JSON.parse(readFileSync(path.join(root, `app/src/i18n/${language}.json`), 'utf8'));
   const problems = [];
   const expect = (condition, message) => {
@@ -271,10 +304,92 @@ async function walk(client, part, language, origin) {
     },
   };
 
+  /** Opens the page as the camera does, from the code that is on the screen. */
+  const scan = async () => {
+    const [address, pin] = await client.evaluate(
+      `['.pair__address', '.pair__pin'].map((name) => document.querySelector(name).innerText)`,
+    );
+    return openPairPage(browser, `http://${address}/#${pin.replace(' ', '')}`);
+  };
+  const account = { address: `${origin}/panel/900-600-120`, username: 'demo' };
+  let phone;
+  const photo = async (name) => {
+    expect(!(await phone.isWide()), `${name}: a página é mais larga que o celular`);
+    const { data } = await phone.phone.send('Page.captureScreenshot', {
+      format: 'jpeg',
+      quality: 85,
+    });
+    writeFileSync(path.join(shots, `${language}-${name}.jpg`), Buffer.from(data, 'base64'));
+  };
+  const hangUp = async (name, view) => {
+    await phone.waitFor(view);
+    await photo(`phone-${name}`);
+    for (const error of phone.phone.errors) {
+      // The browser asks for an icon that the page does not have.
+      if (!error.startsWith('Failed to load resource')) expect(false, `erro no celular: ${error}`);
+    }
+    phone.phone.close();
+  };
+  const phoneSteps = {
+    pair: async () => {
+      phone = await scan();
+      await phone.waitFor('list');
+      await photo('phone-list');
+    },
+    'pair-connected': async () => {
+      // The first try has a field missing.
+      await phone.submit({ name: 'Sala', ...account });
+      await phone.waitFor('list', texts.profile.required);
+      await photo('phone-missing');
+      await phone.submit({ password: 'errada' });
+      await phone.waitFor('waiting');
+      await photo('phone-waiting');
+    },
+    'pair-discarded': async () => {
+      await phone.waitFor('list', texts.page.discarded);
+      await phone.submit({ password: 'demo' });
+    },
+    'pair-imported': () => hangUp('done', 'done'),
+    'pair-second': async () => {
+      phone = await scan();
+      await phone.waitFor('list');
+      await phone.chooseType('file');
+      await phone.chooseFile(listFile);
+      await photo('phone-file');
+      await phone.submit({ name: 'Arquivo' });
+    },
+    'pair-file-imported': () => hangUp('file-done', 'done'),
+    'pair-again': async () => {
+      phone = await scan();
+      await phone.waitFor('list', texts.page.fileAgain);
+      await photo('phone-again');
+    },
+    'pair-new-pin': async () => {
+      await phone.chooseFile(listFile);
+      await phone.submit();
+      await phone.waitFor('pin', texts.page.problems.unpaired);
+      await photo('phone-pin');
+    },
+    'pair-left': async () => {
+      // The service says goodbye for half a second. After that nobody answers,
+      // and there is no PIN to ask for.
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await phone.submit({ pin: '123456' });
+      await phone.waitFor('lost', texts.page.lost.unreachable);
+      await photo('phone-lost');
+      phone.phone.close();
+    },
+  };
+
   // Stands in for the TV system, to prove that the Back key reaches it.
   await client.send('Page.addScriptToEvaluateOnNewDocument', {
     source: 'window.backCalls = 0; window.webOSSystem = { platformBack() { backCalls += 1; } };',
   });
+  if (part === 'pair') {
+    // The page only answers in the address that it was called by.
+    const onReply = (body) => (body.addresses ? { ...body, addresses: ['127.0.0.1'] } : body);
+    services.push(await bridgeService(client, serviceFolder, onReply));
+  }
   await client.send('Page.navigate', { url: pathToFileURL(page).href });
   // The test browser is in English, so the app must open in English too.
   const { agent, fonts, language: first } = await check('language', texts.language['pt-BR']);
@@ -324,6 +439,7 @@ async function walk(client, part, language, origin) {
     app: () => appSteps(texts, language, provider, origin),
     demo: () => demoSteps(texts),
     slow: () => slowSteps(texts, language, origin),
+    pair: () => pairSteps(texts, language),
   }[part]();
   const mainButtons = focusAfter(texts);
   // Where the TV ends the app, and what must be on the screen after that.
@@ -348,6 +464,7 @@ async function walk(client, part, language, origin) {
       expect(label === main, `${name}: foco em ${label}, não em ${main}`);
     }
     await pointer[name]?.();
+    await phoneSteps[name]?.();
     if (endings[name]) await reopened(name, endings[name]);
   }
   // The pictures of the test list do not exist.
@@ -357,6 +474,20 @@ async function walk(client, part, language, origin) {
 }
 
 mkdirSync(shots, { recursive: true });
+// Two pieces, so that one of them has to wait for the other.
+const listFile = path.join(shots, 'lista.m3u');
+const entries = Array.from(
+  { length: 6000 },
+  (_, index) =>
+    `#EXTINF:-1 group-title="Notícias",Canal ${index}\nhttp://127.0.0.1/live/${index}.ts\n`,
+);
+writeFileSync(listFile, `#EXTM3U\n${entries.join('')}`);
+const serviceFolder = stageService(
+  'com.sintonia.tv.service',
+  false,
+  path.join(root, 'build/smoke-service'),
+);
+const services = [];
 const mock = createMockServer({ mediaDir: '' });
 const server = createServer((request, response) => {
   if (!request.url.startsWith('/slow')) {
@@ -377,7 +508,10 @@ const timeout = new Promise((_, reject) => {
 });
 try {
   // The parts do not depend on each other, and four browsers take around 1.5 GB.
-  const queue = ['app', 'demo', 'slow'].flatMap((part) => [
+  // `npm run smoke -- pair` runs only that one.
+  const chosen = process.argv.slice(2);
+  const parts = ['app', 'demo', 'pair', 'slow'];
+  const queue = (chosen.length > 0 ? chosen : parts).flatMap((part) => [
     [part, 'en'],
     [part, 'pt-BR'],
   ]);
@@ -389,7 +523,7 @@ try {
       '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
     ]);
     browsers.push(browser);
-    return walk(browser.page, part, language, origin);
+    return walk(browser, part, language, origin);
   };
   const walks = Array.from({ length: availableMemory() < 3000 ? 2 : 4 }, async () => {
     const problems = [];
@@ -401,13 +535,16 @@ try {
   if (problems.length > 0) process.exitCode = 1;
   else
     console.log(
-      'Chromium 68: todas as telas, com uma lista importada, em en e pt-BR, só com o controle.',
+      chosen.length > 0
+        ? `Chromium 68: ${chosen.join(', ')} em en e pt-BR.`
+        : 'Chromium 68: todas as telas, em en e pt-BR, só com o controle, e a configuração pelo celular.',
     );
 } catch (error) {
   console.error(error.message, error.cause?.message ?? '');
   process.exitCode = 1;
 } finally {
   clearTimeout(timer);
+  services.forEach((end) => end());
   await Promise.all(browsers.map((browser) => browser.close()));
   server.closeAllConnections();
   server.close();

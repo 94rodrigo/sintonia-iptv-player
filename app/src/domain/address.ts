@@ -62,7 +62,9 @@ export const isInsecure = (address: string): boolean => /^\s*http:\/\//i.test(ad
 export function problemsOf(profile: Profile): Partial<Record<Field, string>> {
   const problems: Partial<Record<Field, string>> = {};
   if (profile.name.trim() === '') problems.name = 'profile.required';
-  if (profile.address.trim() === '') problems.address = 'profile.required';
+  if (profile.type === 'file') {
+    // It has no address.
+  } else if (profile.address.trim() === '') problems.address = 'profile.required';
   else if (!parseAddress(profile.address)) problems.address = 'profile.badAddress';
   else if (profile.type === 'xtream' && accountIn(profile.address)) {
     problems.address = 'profile.accountInAddress';

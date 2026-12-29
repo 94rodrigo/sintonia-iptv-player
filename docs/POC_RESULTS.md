@@ -100,3 +100,27 @@ A aprovação é geral. Não há registro por item nem medidas, então continuam
 - tempo para importar e para excluir uma lista real;
 - memória ao percorrer capas por vários minutos;
 - uso do Magic Remote, que era opcional no roteiro.
+
+# Configuração pelo celular ou computador na TV (Fase 5)
+
+Em 28 e 29/12/2026, o usuário seguiu o [roteiro da Fase 5](TV_SETUP.md#configuração-pelo-celular-ou-computador-fase-5) na 50UN7310PSC, com um Galaxy S26+ e um computador.
+
+| O quê | Resultado relatado |
+|---|---|
+| Conectar pelo computador | Funcionou |
+| Conectar pelo celular | Só com todos os aparelhos no Wi-Fi de 2,4 GHz. No de 5 GHz, conectou uma vez e depois falhou |
+| Primeira lista em até 2 minutos, pelo celular (PAR-6) | Cumprida |
+| Importar uma conta Xtream real, com 58.184 canais, 138.967 filmes e 30.918 séries | De 2 a 4 minutos, sem falha. É uma estimativa do usuário |
+| Cinco minutos sem tocar no controle | A proteção de tela não apareceu |
+| Sair da tela e voltar | Apareceu um PIN novo |
+
+**A falha no 5 GHz foi da rede.** O Chrome do celular mostrou `ERR_ADDRESS_UNREACHABLE`, enquanto a página respondia ao computador 20 de 20 vezes. Tempo de resposta visto do computador, em 160 tentativas por rede, sem perda:
+
+| Rede | TV, mediana | TV, pior | Roteador, mediana | Roteador, pior |
+|---|---|---|---|---|
+| 5 GHz | 191 ms | 1,9 s | 83 ms | 1,1 s |
+| 2,4 GHz | 9 ms | 1,1 s | 13 ms | 1,2 s |
+
+Os picos também aparecem até o roteador, então não vêm da TV. A causa não foi identificada. Levar em conta na Fase 6, ao avaliar travamentos.
+
+**Ainda sem registro:** envio de arquivo M3U pela página e velocidade da decifragem, proteção de tela em esperas maiores que 5 minutos, lista com User-Agent e formato do `sender`.

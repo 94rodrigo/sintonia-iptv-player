@@ -7,7 +7,7 @@ export default defineConfig({
         test: {
           name: 'app',
           environment: 'jsdom',
-          include: ['app/src/{i18n,platform,state,ui}/**/*.test.{ts,tsx}'],
+          include: ['app/src/{i18n,page,platform,state,ui}/**/*.test.{ts,tsx}'],
           restoreMocks: true,
         },
       },
@@ -26,6 +26,7 @@ export default defineConfig({
       include: ['app/src/**/*.{ts,tsx}'],
       exclude: [
         'app/src/main.tsx',
+        'app/src/page/main.ts',
         'app/src/workers/{importer,createImporter}.ts',
         '**/*.d.ts',
         '**/*.test.*',

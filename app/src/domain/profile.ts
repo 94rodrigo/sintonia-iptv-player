@@ -1,4 +1,5 @@
-export type ProfileType = 'xtream' | 'm3u';
+/** A `file` came from the computer once, and has no address to ask again. */
+export type ProfileType = 'xtream' | 'm3u' | 'file';
 export type LiveOutput = 'hls' | 'ts';
 export const REFRESH = ['daily', 'opening', 'manual'] as const;
 export type Refresh = (typeof REFRESH)[number];

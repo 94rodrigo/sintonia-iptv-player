@@ -3,7 +3,6 @@ import { NavigationProvider, ScreenHost, useBack, useNavigation, type Route } fr
 import { DemoProvider } from './DemoState';
 import { HomeScreen } from './screens/Home';
 import { LiveScreen } from './screens/Live';
-import { PairScreen } from './screens/Pair';
 import { WatchLiveScreen, WatchScreen } from './screens/Player';
 import { SearchScreen } from './screens/Search';
 import { SettingsScreen } from './screens/Settings';
@@ -21,8 +20,6 @@ function renderScreen(route: Route) {
       return <SearchScreen />;
     case 'settings':
       return <SettingsScreen />;
-    case 'pair':
-      return <PairScreen />;
     case 'title':
       return <TitleScreen kind={route.kind} id={route.id} />;
     case 'watch-live':

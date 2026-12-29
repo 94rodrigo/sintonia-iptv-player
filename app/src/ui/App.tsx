@@ -4,6 +4,7 @@ import { readSetting, writeSetting } from '../data/settings';
 import { leaveApp, onBack } from '../platform/back';
 import { detectLanguage } from '../platform/language';
 import { onLocaleChange, onVisibility } from '../platform/lifecycle';
+import type { OpenPairing } from '../platform/pairing';
 import type { Lists } from '../state/lists';
 import { ListsProvider, useLists, useListsState } from '../state/ListsContext';
 import { Button } from './components/Button';
@@ -16,9 +17,11 @@ import { NavigationProvider, ScreenHost, type Route, type Section } from './navi
 import { LiveScreen, SoonScreen, TitlesScreen } from './screens/Browse';
 import { GalleryScreen } from './screens/Gallery';
 import { HomeScreen } from './screens/Home';
+import { PairScreen } from './screens/Pair';
 import { ProfileScreen, ProfilesScreen } from './screens/Profiles';
 import { SettingsScreen } from './screens/Settings';
 import { ImportingScreen, LanguageScreen, MethodScreen } from './screens/Setup';
+import { PairingProvider } from './PairingContext';
 import { createSession, restoreSession, type SavedEntry } from './session';
 
 function renderScreen(route: Route) {
@@ -27,6 +30,8 @@ function renderScreen(route: Route) {
       return <LanguageScreen />;
     case 'method':
       return <MethodScreen />;
+    case 'pair':
+      return <PairScreen {...(route.list !== undefined && { list: route.list })} />;
     case 'importing':
       return <ImportingScreen list={route.list} />;
     case 'live':
@@ -152,7 +157,13 @@ function Stage({ start }: { start?: Route | undefined }) {
   );
 }
 
-export function App({ lists, start }: { lists: Lists; start?: Route }) {
+interface Props {
+  lists: Lists;
+  openPairing: OpenPairing;
+  start?: Route;
+}
+
+export function App({ lists, openPairing, start }: Props) {
   const { i18n } = useTranslation();
   useInput();
   useEffect(() => void lists.start(), [lists]);
@@ -166,7 +177,9 @@ export function App({ lists, start }: { lists: Lists; start?: Route }) {
   );
   return (
     <ListsProvider lists={lists}>
-      <Stage start={start} />
+      <PairingProvider value={openPairing}>
+        <Stage start={start} />
+      </PairingProvider>
     </ListsProvider>
   );
 }

@@ -225,3 +225,38 @@ it('can open again after a failure, and only then', async () => {
   expect(lists.getState().status).toBe('ready');
   expect(openLibrary).toHaveBeenCalledTimes(2);
 });
+
+const arquivo = m3uProfile('', { id: 'arquivo', type: 'file' });
+
+it('imports a file once, and never by itself', async () => {
+  const { lists, pending } = setup([arquivo], null);
+  await lists.start();
+  lists.refresh();
+  expect(pending).toHaveLength(0);
+  await expect(lists.update('arquivo')).rejects.toMatchObject({ code: 'interrupted' });
+  const upload = { address: 'http://127.0.0.1:1/x', close: vi.fn() };
+  lists.offerFile('arquivo', upload);
+  const first = lists.update('arquivo');
+  // The screen may ask twice for the same one.
+  expect(lists.update('arquivo')).toBe(first);
+  pending[0]?.fail(new Failure('timeout'));
+  await expect(first).rejects.toMatchObject({ code: 'interrupted' });
+  expect(upload.close).toHaveBeenCalledOnce();
+  expect(lists.getState().failures).toEqual({ arquivo: 'interrupted' });
+  // There is nowhere to ask for it again.
+  lists.retry({ online: true, now: Date.now() + HOUR });
+  expect(pending).toHaveLength(1);
+});
+
+it('closes the file that nobody is going to read', async () => {
+  const { lists, pending } = setup([arquivo, sala]);
+  await lists.start();
+  const uploads = [1, 2].map((n) => ({ address: `http://127.0.0.1:${n}/x`, close: vi.fn() }));
+  uploads.forEach((upload) => lists.offerFile('arquivo', upload));
+  expect(uploads[0]?.close).toHaveBeenCalledOnce();
+  const update = lists.update('arquivo');
+  lists.cancel('arquivo');
+  await expect(update).rejects.toMatchObject({ code: 'cancelled' });
+  expect(uploads[1]?.close).toHaveBeenCalledOnce();
+  expect(pending).toHaveLength(1);
+});

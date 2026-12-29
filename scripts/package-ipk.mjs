@@ -6,12 +6,15 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(import.meta.dirname, '..');
 const output = path.join(root, 'build');
 
-/** Copies the TV service with its only dependency and its final name. */
-function stageService(id, diagnostic) {
-  const folder = path.join(output, 'service');
+/**
+ * Copies the TV service with its only dependency, its final name and the page
+ * that the phone or computer opens, which `npm run build` makes.
+ */
+export function stageService(id, diagnostic = false, folder = path.join(output, 'service')) {
   const library = path.join(folder, 'node_modules/tweetnacl');
   rmSync(folder, { recursive: true, force: true });
   cpSync(path.join(root, 'service/src'), folder, { recursive: true });
+  cpSync(path.join(output, 'page'), path.join(folder, 'page'), { recursive: true });
   mkdirSync(library, { recursive: true });
   for (const file of ['package.json', 'nacl-fast.js', 'nacl-fast.min.js', 'LICENSE']) {
     cpSync(path.join(root, 'node_modules/tweetnacl', file), path.join(library, file));

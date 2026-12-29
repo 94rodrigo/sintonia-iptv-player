@@ -1,60 +1,31 @@
-import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { createMockServer } from '../mock/server.mjs';
 import { chromium68, openBrowser, poll, sleep } from './browser.mjs';
 import { mediaDir } from './make-media.mjs';
+import { openPairPage } from './pair-page.mjs';
 import { lanAddress, PORT, readToken } from './poc-settings.mjs';
+import { bridgeService } from './service-bridge.mjs';
 
 // Rehearses the TV script on the computer, with the packaged files. It proves
 // that the tool works, not how the TV behaves. Needs: npm run poc -- --build-only
 const root = path.resolve(import.meta.dirname, '..');
 const page = `${pathToFileURL(path.join(root, 'poc/dist/index.html')).href}?watch=1000`;
 const output = path.join(root, 'build/rehearsal');
-const node8 = path.join(root, '.cache/node8/package/bin/node');
 const CHROME = process.env.CHROME ?? '/usr/bin/google-chrome';
 
-/** Page side of the Luna bus. */
-const BRIDGE = `
-  window.lunaCalls = {};
-  window.lunaReply = (id, body) => {
-    const bridge = lunaCalls[id];
-    if (bridge && bridge.onservicecallback) bridge.onservicecallback(JSON.stringify(body));
-  };
-  window.PalmServiceBridge = class {
-    call(uri, parameters) {
-      this.id = Date.now() + Math.floor(Math.random() * 1e6);
-      lunaCalls[this.id] = this;
-      console.debug('luna', JSON.stringify({ id: this.id, uri, payload: JSON.parse(parameters) }));
-    }
-    cancel() { console.debug('luna', JSON.stringify({ id: this.id, cancel: true })); }
-  };
-`;
-
 async function rehearse(name, binary, steps) {
-  const service = spawn(node8, [path.join(root, 'build/service/main.js')], {
-    env: { ...process.env, NODE_PATH: path.join(root, 'service/test/fake') },
-    stdio: ['pipe', 'pipe', 'inherit'],
-  });
   // The TV is reported not to apply CORS to packaged apps; this imitates it.
   const browser = await openBrowser(binary, [
     '--disable-web-security',
     '--autoplay-policy=no-user-gesture-required',
     '--mute-audio',
   ]);
+  let endService = () => {};
   try {
     const { page: tab } = browser;
-    // Chromium 68 has no Runtime.addBinding, so the calls leave by the console.
-    tab.on('Runtime.consoleAPICalled', ({ args }) => {
-      if (args[0]?.value === 'luna') service.stdin.write(`${args[1].value}\n`);
-    });
-    createInterface({ input: service.stdout }).on('line', (line) => {
-      const { id, body } = JSON.parse(line);
-      void tab.evaluate(`lunaReply(${id}, ${JSON.stringify(body)})`);
-    });
-    await tab.send('Page.addScriptToEvaluateOnNewDocument', { source: BRIDGE });
+    endService = await bridgeService(tab, path.join(root, 'build/service'));
     await tab.send('Page.navigate', { url: page });
 
     const text = (selector) =>
@@ -86,7 +57,7 @@ async function rehearse(name, binary, steps) {
     );
     return [name, ...results, ...tab.errors.map((error) => `console: ${error.slice(0, 200)}`)];
   } finally {
-    service.kill();
+    endService();
     await browser.close();
   }
 }
@@ -105,27 +76,14 @@ async function press(tab, key) {
 async function pair(message, browser) {
   const [, address] = /(http:\/\/[\d.]+:\d+)/.exec(message);
   const [, pin] = /Código: (\d{6})/.exec(message);
-  const phone = await browser.newPage();
-  await phone.send('Page.navigate', { url: address });
-  await poll(
-    () => phone.evaluate("typeof nacl === 'object' && document.readyState === 'complete'"),
-    Boolean,
-  );
-  const fill = (value) =>
-    phone.evaluate(
-      `form.pin.value = '${value}'; form.querySelector('button').click()`.replaceAll(
-        'form.',
-        "document.getElementById('form').",
-      ),
-    );
-  const status = () => phone.evaluate("document.getElementById('status').innerText");
-  await fill(pin === '000000' ? '111111' : '000000');
-  const wrong = await poll(status, (value) => value.includes('incorreto'));
-  if (!wrong.includes('incorreto')) throw new Error(`PIN errado respondeu: ${wrong}`);
-  await sleep(600);
-  await fill(pin);
-  const right = await poll(status, (value) => value.includes('Enviado'));
-  if (!right.includes('Enviado')) throw new Error(`PIN certo respondeu: ${right}`);
+  const { phone, waitFor, submit } = await openPairPage(browser, address);
+  await waitFor('pin');
+  await submit({ pin: pin === '000000' ? '111111' : '000000' });
+  await waitFor('pin', 'Este não é o PIN');
+  await submit({ pin });
+  await waitFor('list');
+  const list = { name: 'Teste', address: 'http://tv.example.com', username: 'a', password: 'b' };
+  await submit(list);
   phone.close();
 }
 

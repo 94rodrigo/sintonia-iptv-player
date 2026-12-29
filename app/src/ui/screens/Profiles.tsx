@@ -23,7 +23,7 @@ import {
 import type { ListsState } from '../../state/lists';
 import { useLists, useListsState } from '../../state/ListsContext';
 import { Button } from '../components/Button';
-import { listErrorOf, useCounts } from '../components/ListStatus';
+import { listErrorOf, routeToGet, useCounts } from '../components/ListStatus';
 import { Message } from '../components/Message';
 import { Notice } from '../components/Notice';
 import { Choice, Option } from '../components/Option';
@@ -39,7 +39,7 @@ function useListDetail() {
   const { t } = useTranslation();
   const format = useFormat();
   const counts = useCounts();
-  return (state: ListsState, id: string): string[] => {
+  return (state: ListsState, { id, type }: Profile): string[] => {
     const { importing, failures, summaries, interrupted } = state;
     const summary = summaries[id];
     const failure = failures[id];
@@ -49,7 +49,7 @@ function useListDetail() {
       : interrupted.includes(id)
         ? t('lists.interrupted')
         : null;
-    if (!summary) return [problem ?? t('lists.notDownloaded')];
+    if (!summary) return [problem ?? t(type === 'file' ? 'lists.notSent' : 'lists.notDownloaded')];
     const date = format.moment(summary.updatedAt);
     if (problem) return [problem, t('lists.stillFrom', { date })];
     return [
@@ -74,32 +74,37 @@ export function ProfilesScreen() {
   const isSaved = open !== null && state.summaries[open] !== undefined;
   const update = isUpdating
     ? { title: 'lists.follow', detail: isSaved ? 'lists.updating' : 'lists.downloading' }
-    : isSaved
-      ? { title: 'profiles.update', detail: 'profiles.updateDetail' }
-      : { title: 'lists.download', detail: 'lists.notDownloaded' };
+    : chosen?.type === 'file'
+      ? { title: 'lists.resend', detail: 'lists.resendDetail' }
+      : isSaved
+        ? { title: 'profiles.update', detail: 'profiles.updateDetail' }
+        : { title: 'lists.download', detail: 'lists.notDownloaded' };
   const close = () => setOpen(null);
   return (
     <main className="sheet">
       <h1 className="page__title">{t('profiles.title')}</h1>
       <div className="sheet__list" data-scroll="y">
         {failed && <Notice>{t('profile.notSaved')}</Notice>}
-        {profiles.map(({ id, name, type }) => (
-          <Option
-            key={id}
-            icon="list"
-            opens
-            title={name}
-            detail={[t(`profiles.${type}`), ...detailOf(state, id)].map((part) => (
-              <span key={part}>{part}</span>
-            ))}
-            value={id === current && t('profiles.default')}
-            focusId={id}
-            onClick={() => {
-              setFailed(false);
-              setOpen(id);
-            }}
-          />
-        ))}
+        {profiles.map((profile) => {
+          const { id, name, type } = profile;
+          return (
+            <Option
+              key={id}
+              icon="list"
+              opens
+              title={name}
+              detail={[t(`profiles.${type}`), ...detailOf(state, profile)].map((part) => (
+                <span key={part}>{part}</span>
+              ))}
+              value={id === current && t('profiles.default')}
+              focusId={id}
+              onClick={() => {
+                setFailed(false);
+                setOpen(id);
+              }}
+            />
+          );
+        })}
         {profiles.length === 0 && (
           <Message icon="list" title={t('profiles.empty')} detail={t('profiles.emptyDetail')} />
         )}
@@ -130,13 +135,15 @@ export function ProfilesScreen() {
             icon="refresh"
             title={t(update.title)}
             detail={t(update.detail)}
-            onClick={() => go({ screen: 'importing', list: chosen.id })}
+            onClick={() =>
+              go(isUpdating ? { screen: 'importing', list: chosen.id } : routeToGet(chosen))
+            }
           />
           <Option
             icon="settings"
             opens
             title={t('profile.edit')}
-            detail={t('profiles.editDetail')}
+            detail={t(chosen.type === 'file' ? 'profiles.editFileDetail' : 'profiles.editDetail')}
             onClick={() => go({ screen: 'profile', id: chosen.id })}
           />
         </Panel>
@@ -256,6 +263,7 @@ export function ProfileScreen({ id }: { id: string | null }) {
   const problems = problemsOf(draft);
   const changed = JSON.stringify(draft) !== JSON.stringify(saved ?? emptyProfile);
   const xtream = draft.type === 'xtream';
+  const isFile = draft.type === 'file';
   const account = accountIn(draft.address);
   const insecure = isInsecure(draft.address);
   const host = parseAddress(draft.address)?.host;
@@ -314,7 +322,8 @@ export function ProfileScreen({ id }: { id: string | null }) {
       }
       if (!isShown()) return;
       const importing = { screen: 'importing', list: profile.id } as const;
-      if (saved && isSameSource(saved, profile) && summaries[saved.id]) back();
+      // The file does not depend on anything that this form changes.
+      if (saved && (isFile || (isSameSource(saved, profile) && summaries[saved.id]))) back();
       else if (saved) replace(importing);
       // What asked for the list is behind: Back must not ask for it again.
       else if (profiles.length > 0) openLists(profile.id, importing);
@@ -376,35 +385,39 @@ export function ProfileScreen({ id }: { id: string | null }) {
           maxLength={40}
           autoFocus
         />
-        <section data-scroll-section="">
-          <h2 className="form__heading">{t('profile.type')}</h2>
-          <div
-            className="choices"
-            role="radiogroup"
-            aria-label={t('profile.type')}
-            data-focus-group=""
-          >
-            {(['xtream', 'm3u'] as const).map((type) => (
-              <Option
-                key={type}
-                title={t(`profiles.${type}`)}
-                detail={t(`profiles.${type}Detail`)}
-                checked={draft.type === type}
-                focusId={`type:${type}`}
-                onClick={() => change({ type })}
-              />
-            ))}
-          </div>
-        </section>
-        <TextField
-          {...field(
-            'address',
-            t(xtream ? 'profile.server' : 'profile.listAddress'),
-            t(xtream ? 'profile.serverHelp' : 'profile.listHelp'),
-          )}
-          type={typeOf('address')}
-        />
-        {masked.includes('address') && reveal('address')}
+        {!isFile && (
+          <>
+            <section data-scroll-section="">
+              <h2 className="form__heading">{t('profile.type')}</h2>
+              <div
+                className="choices"
+                role="radiogroup"
+                aria-label={t('profile.type')}
+                data-focus-group=""
+              >
+                {(['xtream', 'm3u'] as const).map((type) => (
+                  <Option
+                    key={type}
+                    title={t(`profiles.${type}`)}
+                    detail={t(`profiles.${type}Detail`)}
+                    checked={draft.type === type}
+                    focusId={`type:${type}`}
+                    onClick={() => change({ type })}
+                  />
+                ))}
+              </div>
+            </section>
+            <TextField
+              {...field(
+                'address',
+                t(xtream ? 'profile.server' : 'profile.listAddress'),
+                t(xtream ? 'profile.serverHelp' : 'profile.listHelp'),
+              )}
+              type={typeOf('address')}
+            />
+            {masked.includes('address') && reveal('address')}
+          </>
+        )}
         {adjusted && <Notice good>{t(`profile.adjusted.${adjusted}`)}</Notice>}
         {account && (
           <Notice>
@@ -452,14 +465,16 @@ export function ProfileScreen({ id }: { id: string | null }) {
             </section>
           </>
         )}
-        <Choice
-          title={t('profile.refresh')}
-          focusId="refresh"
-          options={REFRESH}
-          value={draft.refresh}
-          labelOf={(refresh) => t(`profile.refreshes.${refresh}`)}
-          onChange={(refresh) => change({ refresh })}
-        />
+        {!isFile && (
+          <Choice
+            title={t('profile.refresh')}
+            focusId="refresh"
+            options={REFRESH}
+            value={draft.refresh}
+            labelOf={(refresh) => t(`profile.refreshes.${refresh}`)}
+            onChange={(refresh) => change({ refresh })}
+          />
+        )}
         <h2 className="form__title">{t('profile.advanced')}</h2>
         <TextField {...field('guide', t('profile.guide'))} type={typeOf('guide')} />
         {masked.includes('guide') && reveal('address', 'guide')}
@@ -475,13 +490,15 @@ export function ProfileScreen({ id }: { id: string | null }) {
         <Button primary groupEntry icon="check" focusId="save" onClick={() => whenValid(save)}>
           {t('common.save')}
         </Button>
-        <Button
-          icon="globe"
-          focusId="test"
-          onClick={() => whenValid(() => setTest({ step: 'running', profile: typed() }))}
-        >
-          {t('profile.test')}
-        </Button>
+        {!isFile && (
+          <Button
+            icon="globe"
+            focusId="test"
+            onClick={() => whenValid(() => setTest({ step: 'running', profile: typed() }))}
+          >
+            {t('profile.test')}
+          </Button>
+        )}
         {hint && test.step === 'idle' && <Notice>{t(hint)}</Notice>}
         {test.step === 'running' && <TuningEye label={t('profile.testing')} />}
         {test.step === 'works' && (

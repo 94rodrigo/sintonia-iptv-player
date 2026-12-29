@@ -21,7 +21,7 @@
     "build": "npm run build -w app",
     "typecheck": "tsc --noEmit -p app && tsc --noEmit -p poc",
     "lint": "eslint . --max-warnings 0",
-    "lint:css": "stylelint \"{app,poc,service}/src/**/*.css\"",
+    "lint:css": "stylelint \"{app,poc}/src/**/*.css\"",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run --coverage",

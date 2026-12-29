@@ -11,13 +11,9 @@
     "galleryDetail": "Carregamento, telas vazias e todos os erros",
     "used": "Mostrar como se já estivesse em uso",
     "usedDetail": "Preenche o Início com histórico e favoritos",
-    "simulate": "Simular o envio pelo computador",
-    "example": "Nesta demonstração, o endereço e o código são só exemplos.",
     "tag": "Demonstração, com conteúdo fictício",
     "open": "Ver o que vem por aí",
-    "openDetail": "Player, busca, favoritos e legendas, com conteúdo fictício",
-    "pair": "Configurar pelo celular ou computador",
-    "pairDetail": "Como vai ser o pareamento"
+    "openDetail": "Player, busca, favoritos e legendas, com conteúdo fictício"
   },
   "language": {
     "current": "Português",
@@ -29,23 +25,44 @@
   "method": {
     "title": "Adicione sua lista",
     "intro": "O Sintonia reproduz as listas que você já tem. Ele não vem com canais nem filmes.",
+    "pair": "Usar o celular ou computador",
+    "pairDetail": "O jeito mais fácil: aponte a câmera para um código e preencha a lista por lá.",
     "tv": "Usar o controle remoto",
-    "tvDetail": "Digite tudo aqui, com o teclado da TV.",
-    "soon": "A configuração pelo celular ou computador chega na próxima versão."
+    "tvDetail": "Digite tudo aqui, com o teclado da TV."
   },
   "pair": {
     "title": "Configure pelo celular ou computador",
     "step1": "Conecte o aparelho à mesma rede desta TV.",
-    "step2": "Aponte a câmera para o código ou abra este endereço:",
-    "step3": "Digite este PIN na página:",
-    "expires": "O PIN vale por 5 minutos.",
+    "step2": "Aponte a câmera para o código. Se preferir, abra este endereço no navegador:",
+    "step3": "Se a página pedir o PIN, digite este:",
+    "expires": "Ele muda a cada 5 minutos e conecta um só aparelho.",
     "waiting": "Aguardando seu aparelho",
     "useRemote": "Usar o controle remoto",
     "qr": "Código QR com o endereço da página de configuração",
     "received": "Está tudo certo?",
     "receivedDetail": "Nada é salvo antes de você confirmar.",
     "confirm": "Salvar e importar",
-    "reject": "Descartar"
+    "reject": "Descartar",
+    "opening": "Preparando a página de configuração",
+    "waitingList": "Aguardando a lista",
+    "connected": "Aparelho conectado",
+    "connectedDetail": "Preencha a lista no celular ou computador. O que você enviar aparece aqui para conferir.",
+    "connectedFile": "Escolha o arquivo da lista no celular ou computador e envie.",
+    "fileTitle": "Envie o arquivo de “{{name}}”",
+    "again": "Esta lista já está nesta TV como “{{name}}” e será atualizada.",
+    "guide": "Guia de programação",
+    "offline": "Verifique o Wi-Fi ou o cabo da TV. A configuração usa a rede da sua casa.",
+    "discarded": "Corrija no outro aparelho e envie de novo.",
+    "or": "ou",
+    "another": "Conectar outro aparelho",
+    "anotherTitle": "Desconectar o aparelho atual?",
+    "anotherDetail": "Alguém pode ainda estar preenchendo a lista nele. A TV vai mostrar um novo código.",
+    "keepWaiting": "Continuar esperando",
+    "busyTitle": "Um arquivo ainda está chegando",
+    "busyDetail": "“{{name}}” para no meio se você continuar agora.",
+    "busyWait": "Acompanhar a importação",
+    "busyGo": "Continuar mesmo assim",
+    "userAgent": "User-Agent"
   },
   "importing": {
     "title": "Importando sua lista",
@@ -63,7 +80,9 @@
     "ignored_one": "{{number}} item não pôde ser lido e foi ignorado.",
     "ignored_other": "{{number}} itens não puderam ser lidos e foram ignorados.",
     "start": "Ver minha lista",
-    "keep": "Continuar com “{{name}}”"
+    "keep": "Continuar com “{{name}}”",
+    "keepOpen": "No outro aparelho, deixe a página aberta e a tela acesa até o fim.",
+    "quiet": "Nada chegou nos últimos segundos. O outro aparelho pode ter parado de enviar."
   },
   "menu": {
     "label": "Menu principal",
@@ -201,7 +220,10 @@
     "xtreamDetail": "Endereço, usuário e senha",
     "m3uDetail": "Um único link",
     "emptyDetail": "Adicione uma para ver canais, filmes e séries.",
-    "empty": "Você não tem listas"
+    "empty": "Você não tem listas",
+    "file": "Arquivo M3U",
+    "fileDetail": "Enviado pelo celular ou computador",
+    "editFileDetail": "Nome, opções e exclusão"
   },
   "profile": {
     "new": "Nova lista",
@@ -327,13 +349,17 @@
       "title": "Esta TV não reproduz este vídeo",
       "detail": "O arquivo usa um formato que a TV não aceita."
     },
-    "pinExpired": {
-      "title": "O PIN venceu",
-      "detail": "Cada PIN vale por 5 minutos e só funciona uma vez."
-    },
     "pairingClosed": {
       "title": "Configuração interrompida por segurança",
       "detail": "O PIN foi digitado errado muitas vezes. Recomece quando quiser."
+    },
+    "pairingIdle": {
+      "title": "A página de configuração foi fechada",
+      "detail": "Ela fica aberta por 15 minutos sem uso. Recomece quando quiser."
+    },
+    "pairingFailed": {
+      "title": "A página de configuração não abriu",
+      "detail": "Tente de novo. Se continuar, use o controle remoto ou desligue e ligue a TV."
     },
     "noSubtitles": {
       "title": "Nenhuma legenda encontrada",
@@ -347,7 +373,7 @@
       "title": "A busca de legendas não está disponível",
       "detail": "Todo o resto funciona. As legendas que vêm com o vídeo ainda podem ser usadas."
     },
-    "newPin": "Gerar outro PIN",
+    "newPin": "Novo PIN",
     "editList": "Editar lista",
     "otherChannel": "Escolher outro canal",
     "changeFormat": "Trocar formato"
@@ -379,7 +405,11 @@
       "series": "Esta lista não tem séries"
     },
     "insecure": "Conexão sem criptografia",
-    "emptyOnly": "Você pode adicionar outra lista que tenha."
+    "emptyOnly": "Você pode adicionar outra lista que tenha.",
+    "resend": "Enviar o arquivo de novo",
+    "resendDetail": "Pelo celular ou computador",
+    "notSent": "O arquivo não chegou",
+    "notSentDetail": "Envie pelo celular ou computador para ver o que há nele."
   },
   "listErrors": {
     "offline": {
@@ -430,5 +460,62 @@
       "title": "Não foi possível baixar a lista",
       "detail": "Tente de novo. Se continuar, desligue e ligue a TV."
     }
+  },
+  "page": {
+    "tagline": "Configure sua TV",
+    "connecting": "Conectando à TV",
+    "pin": "Digite o PIN que está na TV",
+    "pinHelp": "Ele tem 6 dígitos e aparece na tela de configuração da TV.",
+    "pinLabel": "PIN",
+    "connect": "Conectar",
+    "list": "Sua lista",
+    "fileAgain": "Envie o arquivo de novo",
+    "nameHelp": "Um nome para você reconhecer esta lista na TV.",
+    "link": "Link M3U",
+    "fileDetail": "Um arquivo salvo neste aparelho",
+    "file": "Arquivo da lista",
+    "fileHelp": "Costuma terminar com .m3u ou .m3u8. Até 400 MB.",
+    "noFile": "Escolha um arquivo.",
+    "bigFile": "Este arquivo tem mais de 400 MB.",
+    "badFile": "Este arquivo não é uma lista M3U.",
+    "show": "Mostrar",
+    "hide": "Ocultar",
+    "send": "Enviar para a TV",
+    "privacy": "A lista vai direto para a sua TV, cifrada, pela sua própria rede.",
+    "waiting": "Agora confirme na TV",
+    "waitingDetail": "Confira os dados lá e escolha “Salvar e importar”. Para mudar algo, escolha “Descartar”.",
+    "discarded": "A lista foi descartada na TV. Mude o que precisar e envie de novo.",
+    "sending": "Enviando o arquivo",
+    "sendingDetail": "Deixe esta página aberta e a tela acesa até o fim.",
+    "done": "A TV recebeu sua lista",
+    "doneDetail": "Acompanhe a importação na TV. Você já pode fechar esta página.",
+    "stopped": "O arquivo não foi enviado até o fim",
+    "stoppedDetail": "Na TV, escolha “Enviar o arquivo de novo” e aponte a câmera para o novo código. O botão pode levar alguns segundos para aparecer.",
+    "problems": {
+      "pin": "Este não é o PIN que está na TV agora. Confira e tente de novo.",
+      "shortPin": "O PIN tem 6 dígitos.",
+      "blocked": "Muitos PINs errados neste aparelho. Na TV, saia da tela de configuração e abra de novo.",
+      "unpaired": "A TV está mostrando um novo PIN. Digite-o para continuar. O que você preencheu continua aqui.",
+      "closed": "A tela de configuração da TV foi fechada ou aberta de novo. Digite o PIN que está lá agora. O que você preencheu continua aqui.",
+      "unknown": "Algo deu errado. Tente de novo."
+    },
+    "defaultName": "Minha lista",
+    "sendingNow": "Enviando…",
+    "retry": "Tentar de novo",
+    "stillAsking": "A TV ainda pergunta sobre o que você enviou antes. Para enviar outra coisa, escolha “Descartar” lá primeiro.",
+    "notArrived": "A lista não chegou à TV. Envie de novo.",
+    "lost": {
+      "unreachable": "A TV não responde",
+      "unreachableDetail": "Confira se a tela de configuração está aberta na TV e se este aparelho está na mesma rede.",
+      "taken": "Outro aparelho está conectado",
+      "takenDetail": "Para usar este, escolha “Conectar outro aparelho” na TV.",
+      "confirming": "Veja na TV",
+      "confirmingDetail": "Esta página perdeu o contato com a TV. Se a importação começou lá, deu tudo certo, e você pode fechar esta página."
+    }
+  },
+  "fileErrors": {
+    "interrupted": "O outro aparelho parou de enviar o arquivo. Deixe a página aberta e a tela acesa até o fim.",
+    "empty": "O arquivo não tem nada para assistir.",
+    "format": "O arquivo está danificado ou não é uma lista M3U."
   }
 }

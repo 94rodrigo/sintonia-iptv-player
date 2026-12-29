@@ -102,7 +102,7 @@ it('asks for the language first, on the one of the TV', async () => {
   expect(focused()).toBe(screen.getByRole('radio', { name: en.language.en }));
   fireEvent.click(screen.getByRole('radio', { name: ptBR.language['pt-BR'] }));
   await screen.findByText(ptBR.method.title);
-  expect(focused().textContent).toContain(ptBR.method.tv);
+  expect(focused().textContent).toContain(ptBR.method.pair);
   expect(document.documentElement.lang).toBe('pt-BR');
   expect(readSetting('language')).toBe('pt-BR');
 });

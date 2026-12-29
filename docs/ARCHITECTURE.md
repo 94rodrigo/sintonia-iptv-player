@@ -25,7 +25,8 @@ Desenho confirmado na TV pela [prova de conceito](POC_RESULTS.md).
 | `app/src/state` | As listas como as telas as veem. `state/lists.ts` é o único que fala com a `Library` | 4 |
 | `app/src/ui` | Componentes e telas. `App.tsx` abre o app; `session.ts` guarda onde o usuário estava | 2 a 4 |
 | `app/src/player`, `app/src/subtitles` | Reprodução e legendas | 6 e 8 |
-| `service/`, `shared/` | Serviço da TV e contratos comuns | 1 e 5 |
+| `app/src/page` | Página que o celular ou computador abre. Sem React, com as regras, os textos e as cores do app. Sai em `build/page` e vai dentro do serviço | 5 |
+| `service/` | Serviço da TV: proxy, pareamento e entrega do arquivo | 1 e 5 |
 | `poc/` | App de diagnóstico na TV: Fase 1 e importações da Fase 3. Temporário | 1 |
 | `mock/`, `e2e/` | Servidor de teste e testes ponta a ponta | 1 e 4 |
 | `scripts/` | Verificações, empacotamento e teste de fumaça | 0 |
@@ -57,6 +58,31 @@ Workspaces e bibliotecas entram quando houver código que os use.
 | D19 | Perfis só no IndexedDB, sem cópia no `localStorage` | Uma segunda cópia da senha complicaria a exclusão. Se o Chromium apagar os bancos, o app volta à configuração inicial |
 | D20 | O app volta ao mesmo lugar se reabrir em até 1 hora | A TV encerra o app em segundo plano. Tela, foco e rascunho ficam no `localStorage`, sem senha nem endereço com conta |
 | D21 | Sem biblioteca de estado (o plano previa Zustand) | `useSyncExternalStore`, do próprio React, basta para uma única fonte de estado |
+
+| D22 | A página pareia primeiro e preenche depois | O PIN é gasto ao conectar, então não vence enquanto o usuário digita. O QR leva o PIN depois do `#`, que não trafega na rede: com a câmera, não é preciso digitá-lo |
+| D23 | Arquivo M3U repassado à importação em pedaços, sem cópia na TV | A cota é de 36 MB, e uma lista grande tem mais que isso. Só depois da confirmação na TV o arquivo começa a ser enviado |
+| D24 | A página usa o código do app (`domain/` e i18n), sem pasta `shared/` | As validações são as mesmas nos dois lados, sem segunda versão para manter |
+
+## Configuração pelo celular ou computador
+
+```
+celular ── GET /, /session ──▶ serviço          PIN na tela da TV (e no QR)
+        ── POST /messages (cifrado) ──▶ pair    PIN certo: a chave do aparelho fica conhecida
+        ── POST /messages (cifrado) ──▶ list    a TV pergunta: Salvar e importar?
+        ── GET /state ──▶                       code → filling → waiting → sending → done
+        ── POST /pieces/N (cifrado) ──▶         só arquivo, depois do sim, um pedaço por vez
+                                 └─▶ endereço local de uso único ─▶ Worker ─▶ IndexedDB
+```
+
+- `service/src/pairing.js` é a sessão, `relay.js` entrega o arquivo ao app, `list.js` confere a forma do que chega. No app, `platform/pairing.ts` fala com o serviço e `ui/screens/Pair.tsx` mostra.
+- **O pareamento só existe com a tela aberta e o app na frente.** Se o app sai da frente, fecha; na volta, abre com outro PIN. Um arquivo já aceito continua chegando.
+- **Prazos:** 15 minutos sem uso encerram. O arquivo pode ficar até 3 minutos em silêncio, porque o celular pode apagar a tela.
+- **O que a TV mostra não muda.** Enquanto ela pergunta, só a mesma lista, reenviada porque a resposta se perdeu, recebe "ok". Outra é recusada, e a página avisa.
+- **Página sem resposta:** ela pergunta à TV em que ponto está antes de pedir qualquer coisa. Só pede o PIN se a TV estiver esperando um. Se perder o contato depois de enviar, manda conferir na TV, porque o serviço fecha 3 s após a confirmação.
+- **Um pareamento por vez:** abrir outro corta um arquivo que ainda chega, e por isso a TV pergunta antes.
+- **Pedaço repetido** recebe a mesma resposta, então uma queda curta do Wi-Fi não estraga o arquivo.
+- **Página recarregada:** a chave fica na aba (`sessionStorage`), e a conexão continua. O que foi digitado se perde.
+- **Lista repetida:** mesmo tipo, endereço e usuário (ou, em arquivo, o mesmo nome) atualiza a que já existe. Guia e User-Agent em branco mantêm os da TV, porque a página não pode mostrá-los. Outra lista com o mesmo nome ganha um número.
 
 ## Dados
 
@@ -95,7 +121,7 @@ Tela → CatalogReader → só os blocos do trecho visível
 | `scripts/smoke-chromium68.mjs` | Percorre as telas nos dois idiomas, só com teclas, em um Chromium 68 real: erros, texto ausente ou cortado e foco perdido ou fora da tela |
 | `scripts/check-secrets.mjs` | Formatos comuns de credencial, no disco e no que será commitado. Roda também no hook de pre-commit |
 
-**Limites conhecidos:** as listas não são completas. Uma API web nova usada por uma dependência só é pega se o teste de fumaça passar por ela. O Chromium 68 de desktop também não reproduz mídia, memória nem Luna da TV.
+**Limites conhecidos:** as listas não são completas. Uma API web nova usada por uma dependência só é pega se o teste de fumaça passar por ela. O percurso `pair` usa o serviço real no Node 8.12, com a página em outra aba. O Chromium 68 de desktop também não reproduz mídia, memória nem Luna da TV.
 
 ## Fatos da plataforma
 
@@ -121,15 +147,17 @@ Tela → CatalogReader → só os blocos do trecho visível
 | Atualizar o guia pausou a tela por até 151 ms, e a leitura dele levou 35 s | Medir de novo com as telas reais, na Fase 6. Não atualizar o guia durante a navegação, se atrapalhar |
 | Memória com muitas imagens grandes na grade de filmes | Sem relato de problema na Fase 4, mas sem medida. Medir na Fase 9, no uso prolongado |
 | HTTPS pelo serviço: o Node 8.12 não tem TLS 1.3 e traz certificados de 2018. Uma lista pode abrir direto e falhar só com User-Agent | Testar um servidor real que exija User-Agent |
+| Se a proteção de tela da TV fecha o pareamento enquanto o usuário preenche no celular | Não apareceu em 5 minutos na TV do usuário. Se acontecer em esperas maiores, a página guarda o que foi digitado e pede o novo PIN |
+| Se a TV tiver mais de uma rede ativa, o QR usa o primeiro endereço. Os outros aparecem escritos | Rever se alguém relatar |
+| Velocidade para decifrar um arquivo grande no processador da TV | Ainda não medido na TV: falta o envio de um arquivo M3U |
 | Uso prolongado, troca rápida de canais e servidores reais | Fases 6 e 9 |
 
 ## Pendências por fase
 
-Achadas nas revisões da Fase 2. O mockup não guarda dados nem toca vídeo, então elas só fazem sentido com o código real.
+Achadas nas revisões. O mockup não guarda dados nem toca vídeo, então elas só fazem sentido com o código real.
 
 | Fase | Pendência |
 |---|---|
-| 5 | Encerrar o pareamento quando o app sai da frente |
 | 6 | A posição na lista é um número: se a atualização insere um canal antes, o destaque passa a outro canal. Guardar pelo identificador |
 | 6 e 7 | Soltar e retomar o vídeo ao ocultar o app. Salvar o progresso de tempos em tempos. Busca em Worker, com espera entre letras. Limitar os favoritos do Início. Medir `will-change` na TV |
 
@@ -140,17 +168,19 @@ Achadas nas revisões da Fase 2. O mockup não guarda dados nem toca vídeo, ent
 - O rascunho do formulário nunca guarda a senha nem um endereço que vá além do servidor, porque a conta pode estar em qualquer parte dele. A senha salva só volta ao rascunho se servidor e usuário forem os mesmos.
 - **Imagens, limites que o app não controla:** o Chromium pode guardar em cache um logo cujo endereço tenha a conta; um endereço público pode redirecionar para a rede local; e quem publica a lista vê quais imagens foram pedidas.
 - Sem o proxy, o app só vê o endereço final: não avisa se o servidor passou por um endereço sem criptografia e voltou a um protegido.
-- O pacote do app registra só o método `proxy` do serviço. `diagnostics`, `fetch` e `pairing` ficam no app de diagnóstico.
-- **Não verificado:** se a TV grava em log os endereços das requisições que falham.
+- O pacote do app registra `proxy`, `pairing` e `answer`. `diagnostics` e `fetch` ficam no app de diagnóstico.
+- **Não verificado:** se a TV grava em log os endereços das requisições que falham, ou as mensagens entre o app e o serviço. Estas levam o PIN e, na lista recebida, a senha.
 - URLs de stream são segredos. Em Xtream, o catálogo guarda só o identificador, e a URL é montada na hora. Uma função única mascara todo log e erro.
-- O pareamento usa HTTP na rede local. Os dados serão cifrados para uma chave temporária da TV, com o PIN **dentro** do conteúdo cifrado e um identificador de sessão de uso único. Isso protege contra escuta passiva, mas não contra quem altere a página na rede.
+- O pareamento usa HTTP na rede local. Os dados são cifrados para uma chave temporária da TV, com o PIN **dentro** do conteúdo cifrado e um identificador de sessão de uso único. Isso protege contra escuta passiva, mas não contra quem altere a página na rede.
 - `crypto.subtle` não existe em página HTTP comum. A cifragem usa uma biblioteca JavaScript pequena, tweetnacl, provada no Node 8.12 e no Chromium 68.
-- O serviço JS só acessa `http` e `https`, com limites de tamanho, tempo e redirecionamento. **Não verificado:** se o webOS 5 impede outros apps de chamá-lo.
-- Pendências para a Fase 5, achadas na revisão da Fase 1:
-  - Qualquer aparelho da rede pode errar o PIN de propósito e encerrar a sessão. Contar erros por aparelho resolve, mas muda a regra PAR-3.
-  - Limitar envios indecifráveis e o tempo total de cada requisição.
-  - Recusar quem chama o serviço sem ser o próprio app, se o webOS não fizer isso.
-  - O proxy deve recusar redirecionamento de um endereço público para a rede local ou para a própria TV. O guia indicado por uma lista da internet já não pode apontar para a rede local; as imagens seguem a mesma regra.
+- O serviço JS só acessa `http` e `https`, com limites de tamanho, tempo e redirecionamento.
+- **Quem chama o serviço:** a LG documenta que `sender` traz o nome de quem chama, mas não em que formato nem se vem sempre. O serviço recusa só o que vier com outro nome. **Não verificado na TV:** o formato, e se o webOS 5 já impede outros apps de chamar.
+- **Chute do PIN:** com 5 erros por aparelho e 50 no total, a chance de acerto por sessão é de até 50 em 1 milhão. Quem acerta só consegue propor uma lista: ela ainda passa pela confirmação na TV.
+- **Contra abuso da rede:** até 32 conexões, 8 por aparelho; 20 s por requisição e 60 s por pedaço de arquivo; mensagens de até 64 KB; mensagem gravada e reenviada é recusada, mesmo escrita de outra forma. Envio indecifrável conta como erro só enquanto há PIN a proteger. Depois, outros aparelhos são recusados sem contar, ou poderiam derrubar um envio já aceito.
+- **O que a página mostra:** nada do que está salvo na TV. Só sabe se deve pedir um arquivo de novo, sem o nome da lista.
+- **Cada arquivo tem a própria chave**, enviada dentro da mensagem cifrada e nunca guardada. Assim, uma aba duplicada não cifra outro arquivo com a mesma chave. No fim, a página apaga as chaves e o formulário. Se perder o contato durante a confirmação, apaga 15 minutos depois ou quando voltar a ser vista.
+- **Endereço local do arquivo:** porta e nome aleatórios, lido uma única vez, só em `127.0.0.1`.
+- **Redirecionamentos e listas HLS no proxy:** um servidor pode levar para mais longe, nunca para mais perto. Da internet não se chega à rede de casa nem à própria TV, seja por número, nome ou outra grafia do endereço. Sem o proxy, quem segue o redirecionamento é o Chromium, e o app não controla isso.
 - A alternativa de página hospedada exigiria um intermediário na nuvem. Se for necessária, terá desenho próprio e sua aprovação antes.
 
 ## Fases
@@ -162,7 +192,7 @@ Achadas nas revisões da Fase 2. O mockup não guarda dados nem toca vídeo, ent
 | 2 | Design system e mockups | Concluída: aprovada pelo usuário na TV em 27/12/2026 |
 | 3 | Dados: M3U, Xtream, XMLTV, armazenamento, mocks | Concluída: [medidas na TV](POC_RESULTS.md#importação-na-tv-fase-3) em 27/12/2026 |
 | 4 | Base do app: foco, i18n, onboarding, perfis | Concluída: [aprovada pelo usuário na TV](POC_RESULTS.md#base-do-app-na-tv-fase-4) em 28/12/2026 |
-| 5 | Configuração pelo computador | |
+| 5 | Configuração pelo computador | Concluída: [validada pelo usuário na TV](POC_RESULTS.md#configuração-pelo-celular-ou-computador-na-tv-fase-5) em 29/12/2026. Ele decidiu fechar sem testar lá o envio de arquivo M3U, que fica pendente |
 | 6 | TV ao vivo | |
 | 7 | Filmes, séries, início e busca | |
 | 8 | Legendas | |
