@@ -1,7 +1,16 @@
 import { createGzip } from 'node:zlib';
 
 /** Accounts of the fake panel. Any other pair is refused. */
-export const ACCOUNTS = { demo: 'demo', expired: 'demo' };
+export const ACCOUNTS = { demo: 'demo', expired: 'demo', busy: 'demo' };
+
+/** Channels that do not just play, by the number in their address. */
+export const SPECIAL_CHANNELS = {
+  4: 'Dois áudios',
+  5: 'Fora do ar',
+  6: 'Sem resposta',
+  7: 'Formato inválido',
+  8: 'Cai a cada 20 s',
+};
 
 const MAX_ITEMS = 200_000;
 const HOUR = 60 * 60 * 1000;
@@ -57,7 +66,7 @@ function m3uEntry(index, count, base) {
   const place = index / count;
   if (place < 0.2) {
     const group = groupName(section(index, count, 400), 'Canais');
-    const title = channelName(index);
+    const title = SPECIAL_CHANNELS[index] ?? channelName(index);
     return `${head(title, group, `canal${index}.br`)}${base}/live/demo/demo/${index}.ts\n`;
   }
   if (place < 0.8) {
@@ -72,7 +81,7 @@ function m3uEntry(index, count, base) {
 
 const liveItem = (index, count) => ({
   num: index + 1,
-  name: channelName(index),
+  name: SPECIAL_CHANNELS[index + 1] ?? channelName(index),
   stream_type: 'live',
   stream_id: index + 1,
   stream_icon: picture(randomFor(index + 2_000_000)),
@@ -324,7 +333,7 @@ function sendPanel(response, sizes, parameters, now) {
       status: expired ? 'Expired' : 'Active',
       exp_date: String(Math.floor(now / 1000) + (expired ? -86_400 : 30 * 86_400)),
       is_trial: '0',
-      active_cons: '0',
+      active_cons: username === 'busy' ? '1' : '0',
       max_connections: '1',
       allowed_output_formats: ['m3u8', 'ts'],
     },

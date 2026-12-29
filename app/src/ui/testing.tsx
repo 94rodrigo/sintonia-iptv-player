@@ -4,6 +4,7 @@ import { I18nextProvider } from 'react-i18next';
 import { vi } from 'vitest';
 import { createI18n } from '../i18n';
 import type { OpenPairing } from '../platform/pairing';
+import { stubMedia } from '../player/testing';
 import { Lists } from '../state/lists';
 import { ListsProvider } from '../state/ListsContext';
 import { App } from './App';
@@ -19,6 +20,8 @@ export async function open(
     throw new Error('nothing to pair with here');
   },
 ) {
+  // jsdom has no player. A test that cares about it brings its own.
+  if (!vi.isMockFunction(HTMLMediaElement.prototype.load)) stubMedia(() => ({ picture: 100 }));
   const i18n = await createI18n('en');
   render(
     <StrictMode>

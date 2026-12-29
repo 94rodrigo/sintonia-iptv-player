@@ -139,8 +139,13 @@ function register(service, options) {
   }
 
   // A list may be updated while a video plays, each with its own proxy.
-  whileSubscribed('proxy', 3, (payload, reply, fail) => {
-    const proxy = createProxy({ userAgent: String(payload.userAgent || '') });
+  whileSubscribed('proxy', 3, (payload, reply, fail, end) => {
+    const onIdle = () => {
+      // The app asks for another one if it still needs it.
+      reply({ type: 'closed' });
+      end();
+    };
+    const proxy = createProxy({ userAgent: String(payload.userAgent || ''), onIdle });
     proxy
       .listen()
       .then((prefix) => reply({ type: 'ready', prefix }))

@@ -82,6 +82,7 @@ export function restoreSession(lists: readonly string[], now = Date.now()): Save
     const { route } = entry;
     const isValid =
       LASTING.includes(route.screen) ||
+      (route.screen === 'watch-live' && lists.includes(route.list)) ||
       (route.screen === 'profile' && (route.id === null || lists.includes(route.id)));
     if (!isValid) break;
     stack.push(entry);

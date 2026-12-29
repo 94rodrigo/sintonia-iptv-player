@@ -4,6 +4,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createMockServer } from '../mock/server.mjs';
 import { chromium68, openBrowser, poll, sleep } from './browser.mjs';
+import { makeSmokeVideo, mediaDir } from './make-media.mjs';
 import { availableMemory } from './memory.mjs';
 import { stageService } from './package-ipk.mjs';
 import { openPairPage } from './pair-page.mjs';
@@ -41,7 +42,7 @@ const appSteps = (texts, language, provider, origin) => [
   ['home', 'O', texts.home.firstTitle],
   ['live', 'O', texts.live.watch],
   ['live-down', 'DDDDDDDDDDDDDDD', texts.live.watch],
-  ['live-soon', 'O', texts.soon.detail],
+  ['live-player', 'O', texts.player.channelList],
   ['live-again', 'B', texts.live.watch],
   ['live-category', 'LDDD', texts.live.watch],
   ['live-watch', 'RR', texts.live.watch],
@@ -87,6 +88,30 @@ const slowSteps = (texts, language, origin) => [
 ];
 
 /**
+ * Live TV with a real picture. The channels 5, 6 and 7 of the test server are
+ * off the air, silent and in a format that nobody plays.
+ */
+const liveSteps = (texts, language, origin) => [
+  ['tv-method', language === 'en' ? 'O' : 'DO', texts.method.title],
+  ['tv-form', 'DOOTODRO', texts.profile.listHelp, 'Sala'],
+  ['tv-imported', 'DOTORO', texts.importing.done, `${origin}/list.m3u?count=2000`],
+  ['tv-home', 'O', texts.home.firstTitle],
+  ['tv-live', 'O', texts.live.watch],
+  ['tv-player', 'O', texts.player.channelList],
+  ['tv-hidden', '', ''],
+  ['tv-controls', 'O', texts.player.channelList],
+  ['tv-zap', 'UUU', texts.player.channelList],
+  ['tv-panel', 'O', 'Fora do ar'],
+  ['tv-off', 'DDO', texts.errors.unavailable.title],
+  ['tv-silent', 'U', texts.live.tuning.replace('{{name}}', 'Sem resposta')],
+  ['tv-silent-panel', 'O', 'Formato inválido'],
+  ['tv-format', 'BU', texts.live.otherFormat],
+  ['tv-other', 'O', 'Formato inválido'],
+  ['tv-next', 'BU', texts.player.channelList],
+  ['tv-back', 'B', texts.live.watch],
+];
+
+/**
  * The setup by phone. An empty step waits for what the phone does, which comes
  * right after the step with that name, in `phoneSteps`.
  */
@@ -111,6 +136,16 @@ const pairSteps = (texts, language) => [
   ['pair-new-pin', 'RO', texts.pair.expires],
   ['pair-left', 'B', texts.profiles.file],
   ['pair-form', 'ODDO', texts.profile.userAgentHelp],
+  // Its lists show what the one of the live part cannot: two formats, and
+  // channels in more than one device of the home.
+  ['pair-live', 'BBBO', texts.live.watch],
+  ['pair-format', 'DDDDDDO', texts.errors.changeFormat],
+  ['pair-format-other', 'O', texts.live.otherFormat],
+  ['pair-use', 'BBLDDDDOODOO', texts.profiles.default],
+  ['pair-file-live', 'BBO', texts.live.pressOk],
+  ['pair-ask', 'O', texts.live.watchAnyway],
+  ['pair-allowed', 'O', texts.common.retry],
+  ['pair-at-home', 'U', texts.live.watchAnyway],
 ];
 
 /** The button that must have the focus when a screen changes by itself. */
@@ -130,13 +165,6 @@ const QUERY = 'farol';
 const demoSteps = (texts) => [
   ['demo-home', 'DDO', texts.home.lastChannel],
   ['demo-home-rows', 'DDD', texts.home.favorites],
-  ['demo-live', 'LDO', texts.live.next],
-  ['demo-live-down', 'DDDDDDDDDDDDDDD', texts.live.next],
-  ['demo-live-player', 'O', texts.live.zap],
-  ['demo-live-zap', 'UUUU', texts.live.zap],
-  ['demo-live-error', 'DDDDDDDDDDDDDDDDDDDD', texts.errors.unavailable.title],
-  ['demo-live-again', 'B', texts.live.next],
-  ['demo-live-category', 'LDDDDDDDD', texts.live.next],
   ['demo-movies', 'LDO', texts.menu.movies],
   ['demo-movie', 'DO', texts.title.watch],
   ['demo-player', 'O', texts.player.audio],
@@ -290,7 +318,6 @@ async function walk(browser, part, language, origin) {
   /** What the Magic Remote does, right after the step with that name. */
   const pointer = {
     'live-down': followPointer,
-    'demo-live-down': followPointer,
     'demo-player': async () => {
       await point('mouseMoved', 900, 300);
       await point('mousePressed', 900, 300);
@@ -301,6 +328,47 @@ async function walk(browser, part, language, origin) {
     'demo-search-typing': async () => {
       const { focused } = await read();
       expect(focused === 'field__input', `OK segurado no campo: foco em ${focused}`);
+    },
+  };
+
+  /** Waits for a picture that moves, in the only media element of the app. */
+  const isPlaying = async (name) => {
+    const time = () =>
+      client.evaluate(`(() => {
+        const [video, ...others] = document.querySelectorAll('video');
+        return others.length === 0 && video.classList.contains('video--on') && video.currentTime;
+      })()`);
+    const first = await poll(time, Boolean, 80);
+    const next = await poll(time, (value) => value > first, 20);
+    expect(first !== false && next > first, `${name}: a imagem não anda (${first}, ${next})`);
+    const { data } = await client.send('Page.captureScreenshot', { format: 'jpeg', quality: 85 });
+    writeFileSync(path.join(shots, `${language}-${name}-playing.jpg`), Buffer.from(data, 'base64'));
+    return next;
+  };
+  let previewAt = 0;
+  const liveChecks = {
+    'tv-live': async () => {
+      previewAt = await isPlaying('tv-live');
+    },
+    'tv-player': async () => {
+      // The same picture goes on: it does not start again on the whole screen.
+      const at = await isPlaying('tv-player');
+      expect(at > previewAt, `tv-player: a imagem recomeçou (${previewAt}, ${at})`);
+      const gone = await poll(
+        () => client.evaluate(`!document.querySelector('.controls')`),
+        Boolean,
+        90,
+      );
+      expect(gone, 'tv-player: os controles não saíram');
+    },
+    'tv-zap': () => isPlaying('tv-zap'),
+    'tv-next': () => isPlaying('tv-next'),
+    'tv-back': async () => {
+      await isPlaying('tv-back');
+      const chosen = await client.evaluate(
+        `document.querySelector('.browse__channels .grid__item--active').innerText`,
+      );
+      expect(chosen.includes('Cai a cada 20 s'), `tv-back: voltou em ${chosen}`);
     },
   };
 
@@ -440,6 +508,7 @@ async function walk(browser, part, language, origin) {
     demo: () => demoSteps(texts),
     slow: () => slowSteps(texts, language, origin),
     pair: () => pairSteps(texts, language),
+    live: () => liveSteps(texts, language, origin),
   }[part]();
   const mainButtons = focusAfter(texts);
   // Where the TV ends the app, and what must be on the screen after that.
@@ -465,6 +534,7 @@ async function walk(browser, part, language, origin) {
     }
     await pointer[name]?.();
     await phoneSteps[name]?.();
+    await liveChecks[name]?.();
     if (endings[name]) await reopened(name, endings[name]);
   }
   // The pictures of the test list do not exist.
@@ -479,7 +549,7 @@ const listFile = path.join(shots, 'lista.m3u');
 const entries = Array.from(
   { length: 6000 },
   (_, index) =>
-    `#EXTINF:-1 group-title="Notícias",Canal ${index}\nhttp://127.0.0.1/live/${index}.ts\n`,
+    `#EXTINF:-1 group-title="Notícias",Canal ${index}\nhttp://127.0.0.${1 + (index % 2)}/live/${index}.ts\n`,
 );
 writeFileSync(listFile, `#EXTM3U\n${entries.join('')}`);
 const serviceFolder = stageService(
@@ -488,7 +558,8 @@ const serviceFolder = stageService(
   path.join(root, 'build/smoke-service'),
 );
 const services = [];
-const mock = createMockServer({ mediaDir: '' });
+await makeSmokeVideo();
+const mock = createMockServer({ mediaDir, liveFile: 'smoke.webm' });
 const server = createServer((request, response) => {
   if (!request.url.startsWith('/slow')) {
     mock.emit('request', request, response);
@@ -510,7 +581,7 @@ try {
   // The parts do not depend on each other, and four browsers take around 1.5 GB.
   // `npm run smoke -- pair` runs only that one.
   const chosen = process.argv.slice(2);
-  const parts = ['app', 'demo', 'pair', 'slow'];
+  const parts = ['app', 'demo', 'pair', 'live', 'slow'];
   const queue = (chosen.length > 0 ? chosen : parts).flatMap((part) => [
     [part, 'en'],
     [part, 'pt-BR'],
@@ -519,6 +590,8 @@ try {
     const browser = await openBrowser(chromium68, [
       // The TV does not apply CORS to packaged apps.
       '--disable-web-security',
+      '--autoplay-policy=no-user-gesture-required',
+      '--mute-audio',
       // Nothing leaves this computer, not even for the pictures of the list.
       '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
     ]);

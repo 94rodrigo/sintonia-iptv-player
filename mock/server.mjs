@@ -15,11 +15,12 @@ const TYPES = {
   '.mp4': 'video/mp4',
   '.mkv': 'video/x-matroska',
   '.ts': 'video/mp2t',
+  '.webm': 'video/webm',
   '.m3u8': 'application/vnd.apple.mpegurl',
 };
 
 /** Sliding window over the same 60 s, with a discontinuity at each loop. */
-export function livePlaylist(elapsedSeconds) {
+export function livePlaylist(elapsedSeconds, prefix = '') {
   const first = Math.floor(elapsedSeconds / SEGMENT_SECONDS);
   const lines = [
     '#EXTM3U',
@@ -30,7 +31,7 @@ export function livePlaylist(elapsedSeconds) {
   ];
   for (let index = first; index < first + WINDOW; index += 1) {
     if (index > 0 && index % SEGMENTS === 0) lines.push('#EXT-X-DISCONTINUITY');
-    lines.push(`#EXTINF:${SEGMENT_SECONDS}.0,`, `${index % SEGMENTS}.ts`);
+    lines.push(`#EXTINF:${SEGMENT_SECONDS}.0,`, `${prefix}${index % SEGMENTS}.ts`);
   }
   return `${lines.join('\n')}\n`;
 }
@@ -119,6 +120,16 @@ function sendLiveStream(request, response, file) {
   });
 }
 
+/** One picture and two languages, each in a playlist of its own. */
+const TWO_AUDIOS = [
+  '#EXTM3U',
+  '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Português",LANGUAGE="por",DEFAULT=YES,AUTOSELECT=YES,URI="live-por.m3u8"',
+  '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="English",LANGUAGE="eng",DEFAULT=NO,AUTOSELECT=YES,URI="live-eng.m3u8"',
+  '#EXT-X-STREAM-INF:BANDWIDTH=3500000,CODECS="avc1.640029,mp4a.40.2",AUDIO="a"',
+  'live-video.m3u8',
+  '',
+].join('\n');
+
 const isResult = (value) =>
   typeof value === 'object' &&
   value !== null &&
@@ -165,6 +176,8 @@ function receiveReport(request, response, onReport) {
 
 export function createMockServer({
   mediaDir,
+  /** File to send as every channel, for a browser that cannot play the real ones. */
+  liveFile = '',
   /** Needed to send reports and to ask for a probe. */
   token = '',
   onReport = () => {},
@@ -173,12 +186,33 @@ export function createMockServer({
 }) {
   const started = now();
 
+  /** A channel, by its number. Some of them are SPECIAL_CHANNELS. */
+  const channel = (request, response, { username, id, type }) => {
+    if (username === 'busy') response.writeHead(403).end();
+    else if (id === 5) response.writeHead(404).end();
+    else if (id === 6) request.on('close', () => response.destroy());
+    else if (id === 7) {
+      response.writeHead(200, { 'Content-Type': TYPES['.ts'] }).end(Buffer.alloc(200_000, 0x47));
+    } else if (liveFile) sendFile(request, response, path.join(mediaDir, liveFile));
+    else if (type === 'm3u8') {
+      const playlist = id === 4 ? '/hls/two-audios.m3u8' : '/hls/live.m3u8';
+      response.writeHead(302, { Location: playlist }).end();
+    } else {
+      if (id === 8) setTimeout(() => response.destroy(), 20_000).unref();
+      const file = id === 4 ? 'live-two-audios.ts' : 'live.ts';
+      sendLiveStream(request, response, path.join(mediaDir, file));
+    }
+  };
+
   const media = (request, response, route) => {
-    if (route === '/hls/live.m3u8') {
+    const live = /^\/hls\/live(-(video|por|eng))?\.m3u8$/.exec(route);
+    const stream = /^(?:\/panel\/[\d-]+)?\/live\/(\w+)\/demo\/(\d+)\.(ts|m3u8)$/.exec(route);
+    if (stream) {
+      channel(request, response, { username: stream[1], id: Number(stream[2]), type: stream[3] });
+    } else if (live || route === '/hls/two-audios.m3u8') {
       response.writeHead(200, { 'Content-Type': TYPES['.m3u8'], 'Cache-Control': 'no-store' });
-      response.end(livePlaylist((now() - started) / 1000));
-    } else if (route === '/live/demo/demo/1.ts') {
-      sendLiveStream(request, response, path.join(mediaDir, 'live.ts'));
+      const prefix = live?.[2] ? `${live[2]}-` : '';
+      response.end(live ? livePlaylist((now() - started) / 1000, prefix) : TWO_AUDIOS);
     } else if (/^\/(hls\/)?[a-z0-9-]+\.(mp4|mkv|ts|m3u8)$/.test(route)) {
       sendFile(request, response, path.join(mediaDir, route));
     } else {
@@ -202,8 +236,8 @@ export function createMockServer({
     }
     const { pathname, searchParams } = url;
     /** Playable files, or what a provider of lists would send. */
-    const answer = (route) => {
-      const base = `http://${request.headers.host}`;
+    const answer = (route, prefix = '') => {
+      const base = `http://${request.headers.host}${prefix}`;
       const asked = { pathname: route, searchParams, base, now: now() };
       if (!answerAsProvider(response, asked)) media(request, response, route);
     };
@@ -234,7 +268,7 @@ export function createMockServer({
       response.writeHead(302, { Location: pathname.slice('/redirect'.length) }).end();
     } else if (pathname.startsWith('/ua/')) {
       if (request.headers['user-agent'] !== REQUIRED_USER_AGENT) response.writeHead(403).end();
-      else answer(pathname.slice('/ua'.length));
+      else answer(pathname.slice('/ua'.length), '/ua');
     } else {
       answer(pathname);
     }

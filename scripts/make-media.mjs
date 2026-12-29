@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { path as ffmpeg } from '@ffmpeg-installer/ffmpeg';
@@ -16,7 +16,47 @@ const SUBTITLES = Array.from({ length: 12 }, (_, i) => {
   return `${i + 1}\n${time(i * 5)} --> ${time(i * 5 + 4)}\nFaixa embutida ${i + 1}: ação\n`;
 }).join('\n');
 
+/** The only kind of video that the Chromium 68 of the computer plays. */
+export async function makeSmokeVideo() {
+  const file = path.join(mediaDir, 'smoke.webm');
+  if (existsSync(file)) return;
+  mkdirSync(mediaDir, { recursive: true });
+  await encode(
+    ...['-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=25:duration=60', '-c:v', 'libvpx'],
+    ...['-deadline', 'realtime', '-cpu-used', '8', '-b:v', '400k', '-g', '50', 'smoke-new.webm'],
+  );
+  // Only a whole file gets the name that the next run looks for.
+  renameSync(path.join(mediaDir, 'smoke-new.webm'), file);
+}
+
+/** Live channels with Portuguese (beeps) and English (a continuous tone). */
+async function makeTwoAudios() {
+  if (existsSync(path.join(mediaDir, 'two-audios-1'))) return;
+  const segments = (name) => [
+    ...['-f', 'hls', '-hls_time', '4', '-hls_list_size', '0'],
+    ...['-hls_segment_filename', `hls/${name}-%d.ts`, `hls/${name}.m3u8`],
+  ];
+  const tone = ['-f', 'lavfi', '-i', 'sine=frequency=1200:duration=60'];
+  await Promise.all([
+    encode(
+      ...['-i', 'avc.mp4', ...tone, '-map', '0:v', '-map', '0:a', '-map', '1:a'],
+      ...['-c:v', 'copy', '-bsf:v', 'h264_mp4toannexb', '-c:a', 'aac', '-ac', '2'],
+      ...['-metadata:s:a:0', 'language=por', '-metadata:s:a:1', 'language=eng'],
+      ...['-f', 'mpegts', '-muxrate', '4M', 'live-two-audios.ts'],
+    ),
+    encode('-i', 'avc.mp4', '-map', '0:v', '-c', 'copy', ...segments('video')),
+    encode('-i', 'avc.mp4', '-map', '0:a', '-c', 'copy', ...segments('por')),
+    encode(...tone, '-c:a', 'aac', '-ac', '2', ...segments('eng')),
+  ]);
+  writeFileSync(path.join(mediaDir, 'two-audios-1'), '');
+}
+
 export async function makeMedia() {
+  await makeBase();
+  await makeTwoAudios();
+}
+
+async function makeBase() {
   if (existsSync(path.join(mediaDir, 'done-2'))) return;
   mkdirSync(path.join(mediaDir, 'hls'), { recursive: true });
   writeFileSync(path.join(mediaDir, 'subtitles.srt'), SUBTITLES);

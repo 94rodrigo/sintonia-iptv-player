@@ -4,7 +4,19 @@
  */
 const PREFIX = 'sintonia:';
 
-export type SettingName = 'language' | 'session' | 'unfinished';
+export type SettingName =
+  | 'language'
+  | 'session'
+  | 'unfinished'
+  /** When each programme guide was last asked for. */
+  | 'guides'
+  /** The last channel that was watched. */
+  | 'channel'
+  /**
+   * A stream is being opened: if the TV ends the app now, it may be the cause.
+   * `once` after the first time, and `2` while another one opens after that.
+   */
+  | 'opening';
 
 export function readSetting(name: SettingName): string | null {
   try {

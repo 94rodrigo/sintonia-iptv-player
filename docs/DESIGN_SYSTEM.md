@@ -99,8 +99,11 @@ As setas param na moldura do campo, não no `<input>`, porque a TV abre o teclad
 
 - **Listas e grades** (`VirtualGrid`): desenham só o que aparece. O item ativo para na mesma altura, e o conteúdo desliza sob ele. Canal +/− pula uma página.
 - **Categoria, lista e detalhes** ficam lado a lado. As setas laterais trocam de coluna.
-- **Player:** os controles somem após 6 s. A primeira tecla só os traz de volta; as exceções são as que já agem sozinhas, como trocar de canal e avançar.
-- **Painel lateral** para escolhas durante o vídeo: imagem e legenda se ajustam à área livre.
+- **Player:** os controles somem 6 s depois da última ação, e só com imagem na tela. Enquanto o canal abre ou reconecta, eles ficam. A primeira tecla só os traz de volta; as exceções são as que já agem sozinhas, como trocar de canal e avançar.
+- **Vídeo atrás da tela.** A imagem fica por baixo de tudo: nada com fundo pode cobrir o lugar dela (`VideoSlot`). A prévia não tem moldura.
+- **Estados do canal:** abrindo e reconectando usam o olho mágico no centro; uma parada curta, só um aviso no canto, com a última imagem à vista. Na prévia, o aviso fica sobre as iniciais do canal.
+- **Troca de canal:** ↑ é o próximo e ↓ o anterior, como Canal + e −. Depois do último vem o primeiro, também no dial. Com o Magic Remote, clicar em uma estação ou girar a roda sobre o dial troca de canal. Com um erro na tela, as setas continuam trocando.
+- **Painel lateral** para escolhas durante o vídeo: controles, avisos e legendas passam para a área livre. O vídeo não muda de tamanho, e o painel cobre parte dele. O item em uso leva um ✓.
 - **Poucos valores** (`Choice`, com ‹ ›): os lados mudam o valor e OK passa ao próximo. O resultado aparece na hora.
 - **Linha que abre outra tela** termina com ›. **Liga/desliga** tem uma caixa.
 - **Formulário com erro:** Salvar mostra todos os problemas e leva ao primeiro.

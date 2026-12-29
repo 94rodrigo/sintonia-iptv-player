@@ -5,7 +5,7 @@ import { Card, Row } from '../../components/Row';
 import { Scale } from '../../components/Scale';
 import { ChannelMark } from '../../components/ChannelMark';
 import { Artwork } from '../Artwork';
-import { channels, episodeOf, FAVORITES, programsOf, titlesOf, type Title } from '../content';
+import { channels, episodeOf, programsOf, titlesOf, type Title } from '../content';
 import { useDemo } from '../DemoState';
 import { useFormat, useNow } from '../../format';
 import { useNavigation, type TitleKind } from '../../navigation';
@@ -44,10 +44,7 @@ export function HomeScreen() {
     .filter((item) => item !== null);
   const favorites = channels.filter(({ id }) => demo.favorites.has(`channel:${id}`));
 
-  const watchChannel = (id: number, category?: string) => {
-    demo.setLastChannel(id);
-    go({ screen: 'watch-live', channel: id, ...(category && { category }) });
-  };
+  const openChannel = (name: string) => go({ screen: 'soon', name });
 
   return (
     <Page section="home">
@@ -75,11 +72,11 @@ export function HomeScreen() {
                   icon="play"
                   autoFocus
                   focusId="watch"
-                  onClick={() => watchChannel(channel.id)}
+                  onClick={() => openChannel(channel.name)}
                 >
                   {t('home.watchChannel')}
                 </Button>
-                <Button icon="list" focusId="guide" onClick={() => openSection('live')}>
+                <Button icon="list" focusId="guide" onClick={() => openChannel('')}>
                   {t('home.openGuide')}
                 </Button>
               </div>
@@ -96,7 +93,7 @@ export function HomeScreen() {
                 icon="live"
                 autoFocus
                 focusId="first-live"
-                onClick={() => openSection('live')}
+                onClick={() => openChannel('')}
               >
                 {t('home.openGuide')}
               </Button>
@@ -157,7 +154,7 @@ export function HomeScreen() {
                 title={favorite.name}
                 art={favorite.art}
                 detail={programsOf(favorite, now, 1)[0]?.title}
-                onClick={() => watchChannel(favorite.id, FAVORITES)}
+                onClick={() => openChannel(favorite.name)}
               >
                 <ChannelMark name={favorite.name} />
               </Card>

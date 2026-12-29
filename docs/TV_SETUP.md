@@ -4,7 +4,7 @@ Baseado no [guia da LG](https://webostv.developer.lge.com/develop/getting-starte
 
 **Rode todos os comandos dentro da pasta do projeto**, em cada terminal que abrir. As ferramentas da LG estão instaladas só nela. Fora dela, aparece `404 Not Found ... ares-setup-device`.
 
-Os passos 1 e 2 valem para todas as fases. Depois deles, vá ao roteiro da fase. O mais recente é o da [configuração pelo celular ou computador (Fase 5)](#configuração-pelo-celular-ou-computador-fase-5).
+Os passos 1 e 2 valem para todas as fases. Depois deles, vá ao roteiro da fase. O mais recente é o da [TV ao vivo (Fase 6)](#tv-ao-vivo-fase-6).
 
 ## 1. Preparar a TV (uma vez)
 
@@ -33,6 +33,71 @@ npx ares-device --system-info --device tv
 ```
 
 Se o IP da TV mudar, corrija com `npx ares-setup-device -m tv -i "host=NOVO_IP"`.
+
+## TV ao vivo (Fase 6)
+
+O app agora reproduz canais. As partes 1 a 5 usam a sua lista e levam cerca de 15 minutos. A parte 6 usa um servidor de testes no computador e leva mais 10. A 7 é só deixar ligado.
+
+Se puder, ligue a TV ao roteador **por cabo**: na Fase 5, o Wi-Fi teve pausas de mais de 1 segundo, que apareceriam aqui como travamento.
+
+```bash
+npm run package
+```
+
+```bash
+npx ares-install --device tv build/com.sintonia.tv_0.0.1_all.ipk
+```
+
+```bash
+npx ares-launch --device tv com.sintonia.tv
+```
+
+Se for mandar fotos, evite as telas de lista e de formulário com dados da sua conta.
+
+| Parte | O que fazer | O que observar |
+|---|---|---|
+| **1. Canais** | Em **TV ao vivo**, pare em um canal por uns segundos | A imagem aparece no quadro ao lado, com som, no lugar certo? |
+| | Aperte OK e depois Voltar, umas 5 vezes | A imagem passa para a tela cheia e volta **sem recomeçar**, no lugar certo e sem piscar? |
+| | Em tela cheia, troque de canal com ↑ e ↓ e com Canal + e − | Quantos segundos até a imagem? A meta é até 3 |
+| | Troque uns 10 canais bem rápido e pare | Abre só o último? A TV trava ou fecha o app? |
+| | Espere os controles sumirem e aperte **OK**. Se o controle tiver **pausa**, aperte também | Os controles voltam? A pausa faz alguma coisa? |
+| | Se algum canal tiver mais de um áudio, use **Áudio** | O som muda? |
+| **2. Guia** | Deixe o app aberto alguns minutos em **TV ao vivo** e navegue | Aparece a programação? Em algum momento a lista ou o vídeo engasga? |
+| | Deixe a prévia tocando por 15 minutos, sem tocar no controle | Aparece a proteção de tela? |
+| **3. Queda de rede** | Com um canal em tela cheia, desligue o Wi-Fi do roteador ou tire o cabo da TV. Espere uns 30 segundos e religue | Aparece **Reconectando**? Depois a imagem volta sozinha? Quanto demorou? |
+| | Repita, mas deixe desligado por uns 3 minutos | Aparece uma mensagem que explica o problema? Ao religar, volta sozinha? |
+| **4. Sair e voltar** | Com um canal em tela cheia, aperte **Home**, abra outro app, espere 15 segundos e volte | O som para ao sair? Na volta, abre no mesmo canal, ao vivo? |
+| | Desligue a TV com um canal tocando e ligue de novo | O que aparece ao abrir o app? |
+| | Troque de canal, segure **Voltar** enquanto ele abre e abra o app de novo | Volta ao mesmo canal? |
+| **5. Magic Remote**, se tiver | Em tela cheia, mova o ponteiro, clique em **Lista de canais** e escolha outro | Os controles aparecem e somem na hora certa? |
+| | Clique em um canal vizinho no dial e gire a roda sobre ele | O canal muda? |
+| | Pare de mover até o cursor sumir | Os controles reaparecem sozinhos? |
+
+**Parte 6: servidor de testes.** Só você e a TV usam, com imagens geradas no computador. Se o `ufw` estiver ativo, [libere a porta para a TV](#1-liberar-o-servidor-de-testes-no-firewall). Depois rode, e deixe aberto:
+
+```bash
+npm run provider
+```
+
+Ele mostra o servidor, o usuário e a senha de uma lista inventada. Adicione-a no app, pelo celular ou pelo controle.
+
+| Canal | O que esperar |
+|---|---|
+| Qualquer um sem nome especial | Faixas coloridas e bipes |
+| **Dois áudios** | O botão **Áudio** oferece português (bipes) e inglês (som contínuo) |
+| **Fora do ar** | Mensagem em poucos segundos, com um caminho para outro canal |
+| **Sem resposta** | "Sintonizando" por 20 a 30 segundos e depois a mensagem |
+| **Formato inválido** | Avisa que a TV não reproduz e oferece mudar o formato |
+
+Repita em **Suas listas → a lista → Editar lista**, com o formato **MPEG-TS**. Nele, o canal **Cai a cada 20 s** deve voltar sozinho.
+
+Com um canal tocando, aperte **Enter no terminal** para derrubar o servidor, espere 10 segundos e aperte de novo. A imagem deve voltar sozinha.
+
+O terminal também mostra a mesma lista em um servidor que exige User-Agent. Se tiver tempo, adicione-a: ela prova o caminho pelo serviço da TV.
+
+**Parte 7: uso longo.** Deixe um canal ligado por algumas horas, de preferência 4. Travou, fechou ou perdeu o som?
+
+Me diga o que não funcionou, os tempos das partes 1 e 3 e o que aconteceu na 4.
 
 ## Configuração pelo celular ou computador (Fase 5)
 
@@ -72,7 +137,7 @@ Me diga o que não funcionou, o tempo da parte 1 e o que aconteceu na parte 4. S
 
 ## Base do app (Fase 4)
 
-O app agora usa a **sua** lista, mas ainda não reproduz. Não usa o servidor de testes nem o firewall. Leva cerca de 15 minutos.
+O app usa a **sua** lista. Não usa o servidor de testes nem o firewall. Leva cerca de 15 minutos.
 
 ```bash
 npm run package
@@ -97,7 +162,6 @@ Digite os dados do seu provedor **só na TV**. Se for mandar fotos, evite a tela
 | **2. Navegação** | Em **TV ao vivo**, troque de categoria e segure ↓ na lista | A lista acompanha? Os logos aparecem? Algum engasgo? |
 | | Aperte **Canal +** e **Canal −** na lista de canais | Pula uma página? |
 | | Abra **Filmes** e role por uns 5 minutos, depois **Séries** | As capas aparecem? A TV fica lenta ou fecha o app? |
-| | Aperte OK em um canal e depois Voltar | Avisa que ainda não reproduz e volta ao mesmo canal? |
 | **3. Sair e voltar** | Em **Filmes**, com um item no meio da lista, aperte **Home**, abra outro app, espere 15 s e volte | Volta ao mesmo item, mesmo se o app reabrir do início? |
 | | Comece a adicionar outra lista, digite nome e senha, saia e volte do mesmo jeito | O nome continua? Se o app reabriu do início, a senha deve estar vazia, com um aviso |
 | | Em **Suas listas → sua lista → Atualizar agora**, saia no meio e volte | A lista anterior continua inteira? |
@@ -172,7 +236,6 @@ O conteúdo é fictício, e fechar o app apaga o que você mudou. Sente onde cos
 |---|---|---|
 | **1. Leitura** | Passe pela configuração inicial, Início e TV ao vivo | Consegue ler tudo do sofá, até o texto pequeno? Algo cansa a vista? |
 | **2. Foco** | Navegue rápido, segurando as setas em TV ao vivo → Todos | Sempre sabe onde está? A lista acompanha sem engasgar? |
-| **3. Player ao vivo** | Abra um canal, troque com ↑ e ↓, espere os controles sumirem e aperte OK | O dial ajuda? O canal 5 falha de propósito |
 | **4. Filme e legendas** | Abra um filme, avance com os lados e abra **Legendas** | Tamanho, cor e fundo que você prefere |
 | **5. Teclado** | Em **Busca**, passe pelo campo só com as setas. Depois aperte OK, digite "farol" e aperte Voltar | O teclado só abre com OK? O primeiro Voltar só fecha o teclado? |
 | | Conte quantos toques em Voltar levam do teclado aberto até sair da Busca | O esperado são dois: um fecha o teclado, outro sai |

@@ -13,7 +13,9 @@
     "usedDetail": "Preenche o Início com histórico e favoritos",
     "tag": "Demonstração, com conteúdo fictício",
     "open": "Ver o que vem por aí",
-    "openDetail": "Player, busca, favoritos e legendas, com conteúdo fictício"
+    "openDetail": "Filmes, séries, busca, favoritos e legendas, com conteúdo fictício",
+    "liveReady": "A TV ao vivo já não é demonstração",
+    "liveReadyDetail": "Saia da demonstração e abra pelo menu para ver os canais da sua lista."
   },
   "language": {
     "current": "Português",
@@ -125,13 +127,22 @@
   "live": {
     "channels": "Canais",
     "next": "A seguir",
-    "until": "até {{time}}",
+    "channelUntil": "{{name}} · até {{time}}",
     "progress": "Andamento do programa",
     "watch": "Assistir em tela cheia",
-    "emptyFavorites": "Nenhum canal favorito ainda",
-    "emptyFavoritesDetail": "Escolha um canal e selecione “Favoritar”.",
+    "pressOk": "Aperte OK para assistir",
+    "atHome": "“{{name}}” fica na sua rede",
+    "atHomeDetail": "Ele vem de um aparelho da sua casa, não da internet. Assista só se você o reconhece.",
+    "watchAnyway": "Assistir",
     "tuning": "Sintonizando {{name}}",
-    "zap": "trocam de canal"
+    "zap": "trocam de canal",
+    "opening": "Sintonizando",
+    "reconnecting": "Reconectando",
+    "reconnectingTo": "Reconectando {{name}}",
+    "waiting": "Esperando a imagem",
+    "otherFormat": "Outro canal desta lista pode funcionar.",
+    "emptyFavorites": "Nenhum canal favorito ainda",
+    "emptyFavoritesDetail": "Escolha um canal e selecione “Favoritar”."
   },
   "title": {
     "watch": "Assistir",
@@ -168,7 +179,8 @@
     "audioTracks": {
       "portuguese": "Português",
       "original": "Original (inglês)"
-    }
+    },
+    "audioTrack": "Áudio {{number}}"
   },
   "subtitles": {
     "track": "Legenda",
@@ -292,6 +304,7 @@
   },
   "settings": {
     "lists": "Suas listas",
+    "listsDetail_zero": "Nenhuma lista",
     "listsDetail_one": "{{number}} lista",
     "listsDetail_other": "{{number}} listas",
     "subtitles": "Legendas",
@@ -318,8 +331,8 @@
       "detail": "Verifique o Wi-Fi ou o cabo da TV. A reprodução volta quando a conexão voltar."
     },
     "timeout": {
-      "title": "O servidor demorou a responder",
-      "detail": "Ele pode estar sobrecarregado. Tente de novo em instantes."
+      "title": "O servidor não respondeu",
+      "detail": "Ele pode estar sobrecarregado ou desligado. Tente de novo em instantes."
     },
     "unavailable": {
       "title": "Este canal está fora do ar",
@@ -339,7 +352,11 @@
     },
     "format": {
       "title": "Esta TV não reproduz este formato",
-      "detail": "Na TV ao vivo, trocar o formato da lista pode resolver."
+      "detail": "Trocar o formato pode resolver. A mudança vale para todos os canais desta lista."
+    },
+    "service": {
+      "title": "Uma parte do app não respondeu",
+      "detail": "Esta lista precisa dela para funcionar. Feche o app, abra de novo e tente outra vez."
     },
     "movieUnavailable": {
       "title": "Este vídeo não abriu",
@@ -379,7 +396,7 @@
     "changeFormat": "Trocar formato"
   },
   "soon": {
-    "detail": "Esta versão ainda não reproduz vídeos. Isso chega em uma próxima versão."
+    "detail": "A TV ao vivo já funciona. Filmes e séries chegam em uma próxima versão."
   },
   "lists": {
     "none": "Adicione sua primeira lista",
@@ -517,5 +534,19 @@
     "interrupted": "O outro aparelho parou de enviar o arquivo. Deixe a página aberta e a tela acesa até o fim.",
     "empty": "O arquivo não tem nada para assistir.",
     "format": "O arquivo está danificado ou não é uma lista M3U."
+  },
+  "languages": {
+    "portuguese": "Português",
+    "english": "Inglês",
+    "spanish": "Espanhol",
+    "french": "Francês",
+    "german": "Alemão",
+    "italian": "Italiano",
+    "japanese": "Japonês",
+    "korean": "Coreano",
+    "chinese": "Chinês",
+    "russian": "Russo",
+    "arabic": "Árabe",
+    "original": "Original"
   }
 }

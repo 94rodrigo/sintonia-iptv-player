@@ -1,37 +1,60 @@
+import type { WheelEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Channel } from '../demo/content';
 import { Icon } from './Icon';
 
 const STATION_WIDTH = 300;
 const NEIGHBOURS = 5;
+/** A long list would be wider than what a browser can draw. */
+const STRETCH = 1000;
 
-/** The channels as stations on a tuner. They slide under a fixed needle. */
-export function Dial({ stations, current }: { stations: readonly Channel[]; current: number }) {
+interface Props {
+  count: number;
+  current: number;
+  /** Undefined while the channel is not read. */
+  stationAt: (index: number) => { number: number | null; name: string } | undefined;
+  /** With the pointer of the remote. */
+  onChoose?: (index: number) => void;
+  onWheel?: (event: WheelEvent) => void;
+}
+
+/**
+ * The channels as stations on a tuner. They slide under a fixed needle, and
+ * after the last one comes the first.
+ */
+export function Dial({ count, current, stationAt, onChoose, onWheel }: Props) {
   const { t } = useTranslation();
-  const start = Math.max(0, current - NEIGHBOURS);
+  const goesAround = count > 2 * NEIGHBOURS;
+  const start = goesAround ? current - NEIGHBOURS : Math.max(0, current - NEIGHBOURS);
+  const end = goesAround ? current + NEIGHBOURS + 1 : Math.min(count, current + NEIGHBOURS + 1);
+  const origin = Math.round(current / STRETCH) * STRETCH;
   return (
-    <div className="dial" role="group" aria-label={t('player.dial')}>
+    <div className="dial" role="group" aria-label={t('player.dial')} onWheel={onWheel}>
       <div
+        // Another stretch begins in place, without sliding all the way.
+        key={origin}
         className="dial__band"
-        style={{ transform: `translateX(${-(current + 0.5) * STATION_WIDTH}px)` }}
+        style={{ transform: `translateX(${-(current - origin + 0.5) * STATION_WIDTH}px)` }}
       >
-        {stations.slice(start, current + NEIGHBOURS + 1).map(({ id, number, name }, offset) => {
-          const index = start + offset;
-          const isCurrent = index === current;
+        {Array.from({ length: Math.max(0, end - start) }, (_, offset) => {
+          const place = start + offset;
+          const index = (place + count) % count;
+          const isCurrent = place === current;
+          const station = stationAt(index);
           return (
             <div
-              key={id}
+              key={place}
               className={isCurrent ? 'station station--current' : 'station'}
               aria-current={isCurrent ? 'true' : undefined}
-              style={{ left: index * STATION_WIDTH, width: STATION_WIDTH }}
+              onClick={() => onChoose?.(index)}
+              style={{ left: (place - origin) * STATION_WIDTH, width: STATION_WIDTH }}
             >
               <span className="station__number">
                 {/* The dial goes sideways, but the keys are up and down. */}
                 {isCurrent && <Icon name="down" />}
-                {number}
+                {station?.number ?? index + 1}
                 {isCurrent && <Icon name="up" />}
               </span>
-              <span className="station__name">{name}</span>
+              <span className="station__name">{station?.name}</span>
             </div>
           );
         })}

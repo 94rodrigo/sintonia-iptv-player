@@ -8,8 +8,6 @@ export interface Channel {
   name: string;
   category: string;
   art: number;
-  /** Never tunes in, to show how a failure looks. */
-  broken?: boolean;
 }
 
 export interface Program {
@@ -72,17 +70,7 @@ export const channels: Channel[] = [
   id: index,
   number: index + 1,
   art: index * 7 + 3,
-  ...(channel.name === 'Edição da Tarde' && { broken: true }),
 }));
-
-export const channelCategories = [FAVORITES, ALL, ...LINEUP.map(([name]) => name), REGIONAL];
-
-export const channelsIn = (category: string, favorites: ReadonlySet<string>): Channel[] =>
-  channels.filter(
-    ({ id, category: own }) =>
-      category === ALL ||
-      (category === FAVORITES ? favorites.has(`channel:${id}`) : own === category),
-  );
 
 const PROGRAMS = [
   'Bom dia, bairro',

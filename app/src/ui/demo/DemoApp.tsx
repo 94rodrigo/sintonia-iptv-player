@@ -1,17 +1,40 @@
 import { useTranslation } from 'react-i18next';
-import { NavigationProvider, ScreenHost, useBack, useNavigation, type Route } from '../navigation';
+import { Button } from '../components/Button';
+import { Plate } from '../components/ListStatus';
+import {
+  NavigationProvider,
+  ScreenHost,
+  useBack,
+  useNavigation,
+  type Route,
+  type Section,
+} from '../navigation';
 import { DemoProvider } from './DemoState';
 import { HomeScreen } from './screens/Home';
-import { LiveScreen } from './screens/Live';
-import { WatchLiveScreen, WatchScreen } from './screens/Player';
+import { WatchScreen } from './screens/Player';
 import { SearchScreen } from './screens/Search';
 import { SettingsScreen } from './screens/Settings';
 import { TitleScreen, TitlesScreen } from './screens/Titles';
 
+/** Live TV left the mockup when the real one arrived. */
+const SECTIONS: readonly Section[] = ['home', 'movies', 'series', 'search', 'settings'];
+
+function LiveReady() {
+  const { t } = useTranslation();
+  const { back } = useNavigation();
+  return (
+    <main className="soon">
+      <Plate icon="live" title={t('mock.liveReady')} detail={t('mock.liveReadyDetail')}>
+        <Button primary autoFocus onClick={back}>
+          {t('common.back')}
+        </Button>
+      </Plate>
+    </main>
+  );
+}
+
 function renderScreen(route: Route) {
   switch (route.screen) {
-    case 'live':
-      return <LiveScreen />;
     case 'movies':
       return <TitlesScreen kind="movie" />;
     case 'series':
@@ -22,8 +45,8 @@ function renderScreen(route: Route) {
       return <SettingsScreen />;
     case 'title':
       return <TitleScreen kind={route.kind} id={route.id} />;
-    case 'watch-live':
-      return <WatchLiveScreen {...route} />;
+    case 'soon':
+      return <LiveReady />;
     case 'watch':
       return <WatchScreen {...route} />;
     default:
@@ -42,7 +65,7 @@ export function DemoApp({ start = { screen: 'home' } }: { start?: Route }) {
   useBack(() => undefined);
   return (
     <DemoProvider>
-      <NavigationProvider start={start} mock onLeave={back}>
+      <NavigationProvider start={start} sections={SECTIONS} mock onLeave={back}>
         <ScreenHost>{renderScreen}</ScreenHost>
         <p className="mock-tag">{t('mock.tag')}</p>
       </NavigationProvider>

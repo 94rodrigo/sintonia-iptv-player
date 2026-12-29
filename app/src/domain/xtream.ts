@@ -261,10 +261,14 @@ function fromBase64(value: unknown): string {
   }
 }
 
+/** The panel is asked for ten. */
+const MAX_LISTINGS = 20;
+
 export function readShortGuide(value: unknown): Programme[] {
   const listings = isRecord(value) ? value['epg_listings'] : null;
   if (!Array.isArray(listings)) return [];
   return listings
+    .slice(0, MAX_LISTINGS)
     .filter(isRecord)
     .map((raw) => ({
       start: (number(raw['start_timestamp']) ?? 0) * 1000,

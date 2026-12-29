@@ -30,7 +30,7 @@ async function start(container: HTMLElement) {
   const lists = new Lists(() =>
     Library.open({
       createWorker: createImporter,
-      openProxy: (userAgent) => openProxy(SERVICE, userAgent),
+      openProxy: (userAgent, onClosed) => openProxy(SERVICE, userAgent, onClosed),
     }),
   );
   createRoot(container).render(

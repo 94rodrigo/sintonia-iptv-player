@@ -10,6 +10,8 @@ export interface RequestOptions {
   signal?: AbortSignal | undefined;
   /** Address of the local proxy, for the lists with their own User-Agent. */
   proxy?: string | null;
+  /** The proxy must not follow this address into the home. */
+  isForeign?: boolean;
   onBytes?: (bytes: number) => void;
   /** Milliseconds spent waiting for the network. */
   onWait?: (ms: number) => void;
@@ -22,6 +24,10 @@ export interface RequestOptions {
   onInsecure?: () => void;
   /** Milliseconds of silence that are not a failure yet. */
   patience?: number;
+  /** The same, until the server begins to answer. */
+  connect?: number;
+  /** Where the redirects ended. */
+  onAnswer?: (address: string) => void;
 }
 
 /** `fetch` refuses an address with an account in front of the server. */
@@ -52,8 +58,18 @@ const unreachable = () => new Failure(navigator.onLine === false ? 'offline' : '
 /** Bytes as they arrive. Leaving the loop early also closes the connection. */
 export async function* readBytes(
   address: string,
-  { signal, proxy = null, onBytes, onWait, onInsecure, patience = SILENCE_MS }: RequestOptions = {},
+  options: RequestOptions = {},
 ): AsyncGenerator<Uint8Array> {
+  const {
+    signal,
+    proxy = null,
+    isForeign = false,
+    onBytes,
+    onWait,
+    onInsecure,
+    onAnswer,
+  } = options;
+  const { patience = SILENCE_MS, connect = CONNECT_MS } = options;
   if (!parseAddress(address)) throw new Failure('format');
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -73,11 +89,11 @@ export async function* readBytes(
   if (signal?.aborted) throw new Failure('cancelled');
   signal?.addEventListener('abort', cancel);
   try {
-    wait(CONNECT_MS);
+    wait(connect);
     let asked = performance.now();
     // The proxy reads the account from the address by itself.
     const { url, headers } = proxy
-      ? { url: `${proxy}data/${encodeURIComponent(address)}`, headers: {} }
+      ? { url: `${proxy}data/${isForeign ? '0/' : ''}${encodeURIComponent(address)}`, headers: {} }
       : split(address);
     const response = await fetch(url, {
       headers,
@@ -90,6 +106,7 @@ export async function* readBytes(
       ? response.headers.get('x-insecure') !== null
       : !isInsecure(url) && isInsecure(response.url);
     if (isDowngraded) onInsecure?.();
+    onAnswer?.(response.url);
     if (!response.ok) throw failureOf(response.status);
     if (!response.body) return;
     const reader = response.body.getReader();

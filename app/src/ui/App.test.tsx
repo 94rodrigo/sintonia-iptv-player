@@ -151,10 +151,28 @@ it('chooses a category and comes back to the same channel', async () => {
   press(KEY.down);
   await screen.findByRole('heading', { name: 'Canal 5' });
   press(KEY.ok);
-  screen.getByText(en.soon.detail);
+  screen.getByRole('group', { name: en.player.dial });
   press(KEY.back);
   await screen.findByRole('heading', { name: 'Canal 5' });
   expect(focused()).toBe(screen.getByRole('listbox', { name: en.live.channels }));
+});
+
+it('keeps an arrow that comes at the moment when the channels appear', async () => {
+  await openApp({ downloaded: [sala], start: { screen: 'live' } });
+  await screen.findAllByText('Canal 1');
+  screen.getByRole('listbox', { name: en.common.categories }).focus();
+  // Right after the screen is drawn, and before its effects.
+  const watcher = new MutationObserver(() => {
+    if (screen.queryByText('Canal 1') || !screen.queryAllByText('Canal 4').length) return;
+    watcher.disconnect();
+    const channels = screen.getByRole('listbox', { name: en.live.channels });
+    channels.dispatchEvent(new KeyboardEvent('keydown', { keyCode: KEY.down, bubbles: true }));
+  });
+  watcher.observe(document.body, { childList: true, subtree: true, characterData: true });
+  press(KEY.down);
+  press(KEY.down);
+  await screen.findByRole('heading', { name: 'Canal 5' });
+  watcher.disconnect();
 });
 
 it('shows films, and says when there are no series', async () => {

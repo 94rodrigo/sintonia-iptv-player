@@ -1,3 +1,22 @@
+/* Behind the screens. LG advises against transform, opacity and border here. */
+.video {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.video--on {
+  background: #000;
+}
+
+.stage__video {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
 .player,
 .stage {
   position: relative;
@@ -11,8 +30,19 @@
   left: 0;
 }
 
+/* Above the controls, which stay while there is no picture. */
 .stage > .eye--large {
-  padding-top: 260px;
+  padding: 200px var(--safe-x) 0;
+}
+
+/* The picture stopped, and stays in sight. */
+.stage__wait {
+  position: absolute;
+  top: var(--safe-y);
+  left: var(--safe-x);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: rgb(15 34 39 / 94%);
 }
 
 .stage__bottom {
@@ -201,4 +231,8 @@
 .player--panel .stage__bottom,
 .player--panel .stage__message {
   right: 760px;
+}
+
+.player--panel .stage > .eye--large {
+  padding-right: calc(760px + var(--safe-x));
 }

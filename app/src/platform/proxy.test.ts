@@ -38,6 +38,18 @@ describe('openProxy', () => {
     expect(bridge?.cancel).toHaveBeenCalledOnce();
   });
 
+  it('tells when the service closes it', async () => {
+    window.WebOSServiceBridge = Bridge;
+    const onClosed = vi.fn();
+    const opening = openProxy(SERVICE, 'x', onClosed);
+    Bridge.last?.reply({ returnValue: true, type: 'ready', prefix: 'p/' });
+    await opening;
+    expect(onClosed).not.toHaveBeenCalled();
+    Bridge.last?.reply({ returnValue: true, type: 'closed' });
+    expect(onClosed).toHaveBeenCalledOnce();
+    expect(Bridge.last?.cancel).toHaveBeenCalled();
+  });
+
   it('fails when the service refuses, does not answer or does not exist', async () => {
     await expect(openProxy(SERVICE, 'x')).rejects.toMatchObject({ code: 'service' });
     window.WebOSServiceBridge = Bridge;

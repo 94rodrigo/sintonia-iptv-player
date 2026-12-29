@@ -1,76 +1,18 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type RefObject,
-} from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { KEY } from '../../../platform/keys';
 import { Button } from '../../components/Button';
-import { Dial } from '../../components/Dial';
 import { Icon } from '../../components/Icon';
-import { ErrorMessage, type ErrorAction } from '../../components/Message';
 import { Option } from '../../components/Option';
 import { Panel } from '../../components/Overlay';
 import { Scale } from '../../components/Scale';
+import { useControls, useStageFocus } from '../../components/stage';
 import { SubtitleLook, SubtitleText } from '../../components/Subtitles';
-import { TuningEye } from '../../components/TuningEye';
-import { VirtualGrid } from '../../components/VirtualGrid';
 import { Artwork } from '../Artwork';
-import {
-  ALL,
-  channelsIn,
-  episodeOf,
-  programsOf,
-  SUBTITLE_LINES,
-  SUBTITLE_RESULTS,
-  titlesOf,
-  type Channel,
-} from '../content';
-import { useCategoryItems } from '../categories';
+import { episodeOf, SUBTITLE_LINES, SUBTITLE_RESULTS, titlesOf } from '../content';
 import { useDemo } from '../DemoState';
-import { focusFirst, focusQuietly } from '../../focus/spatial';
-import { clock, useFormat, useNow } from '../../format';
-import { useNavigation, type TitleKind } from '../../navigation';
-
-const CONTROLS_MS = 6000;
-const TUNING_MS = 900;
-
-/**
- * Controls that leave by themselves. While they are hidden, the focus rests on
- * the picture, and the first key only brings them back.
- */
-function useControls(hold: boolean) {
-  const stage = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(true);
-  const [activity, setActivity] = useState(0);
-
-  useEffect(() => {
-    if (!visible || hold) return undefined;
-    const timer = setTimeout(() => setVisible(false), CONTROLS_MS);
-    return () => clearTimeout(timer);
-  }, [visible, hold, activity]);
-
-  const wake = useCallback(() => {
-    setVisible(true);
-    setActivity((count) => count + 1);
-  }, []);
-  return { stage, visible, wake };
-}
-
-/** Moves the focus along when what is on the picture changes, unless a panel has it. */
-function useStageFocus(stage: RefObject<HTMLDivElement | null>, content: string, panel: boolean) {
-  useLayoutEffect(() => {
-    const element = stage.current;
-    if (!element || panel) return;
-    const controls = element.querySelector<HTMLElement>('[data-stage-focus]');
-    if (!controls) focusQuietly(element);
-    else if (!controls.contains(document.activeElement)) focusFirst(controls);
-  }, [stage, content, panel]);
-}
+import { clock, useFormat } from '../../format';
+import type { TitleKind } from '../../navigation';
 
 function AudioPanel({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation();
@@ -89,181 +31,6 @@ function AudioPanel({ onClose }: { onClose: () => void }) {
         ))}
       </div>
     </Panel>
-  );
-}
-
-function ChannelPanel({
-  title,
-  channels,
-  current,
-  onChoose,
-  onClose,
-}: {
-  title: string;
-  channels: readonly Channel[];
-  /** Position in the list. */
-  current: number;
-  onChoose: (index: number) => void;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation();
-  const now = useNow();
-  return (
-    <Panel title={title} onClose={onClose}>
-      <VirtualGrid
-        // It always opens on the channel that is playing.
-        name={`player-channels:${current}`}
-        label={t('live.channels')}
-        count={channels.length}
-        rowHeight={96}
-        visibleRows={8}
-        restingRow={3}
-        initial={current}
-        autoFocus
-        onSelect={onChoose}
-        renderItem={(index) => {
-          const channel = channels[index];
-          if (!channel) return null;
-          return (
-            <div className="channel">
-              <span className="channel__number">{channel.number}</span>
-              <span className="channel__text">
-                <span className="channel__name">
-                  <span className="channel__label">{channel.name}</span>
-                </span>
-                <span className="channel__program">{programsOf(channel, now, 1)[0]?.title}</span>
-              </span>
-            </div>
-          );
-        }}
-      />
-    </Panel>
-  );
-}
-
-export function WatchLiveScreen({
-  channel: first,
-  category = ALL,
-}: {
-  channel: number;
-  category?: string;
-}) {
-  const { t } = useTranslation();
-  const { back } = useNavigation();
-  const { favorites, toggleFavorite, setLastChannel } = useDemo();
-  const format = useFormat();
-  const now = useNow();
-  const itemsOf = useCategoryItems();
-  // Kept from the start, so that a removed favorite does not shift the dial.
-  const [channels] = useState(() => channelsIn(category, favorites));
-  const [index, setIndex] = useState(() =>
-    Math.max(
-      0,
-      channels.findIndex(({ id }) => id === first),
-    ),
-  );
-  const [attempt, setAttempt] = useState(0);
-  const [tuned, setTuned] = useState<string | null>(null);
-  const [panel, setPanel] = useState<'audio' | 'channels' | null>(null);
-  const channel = channels[index];
-  const signal = `${index}/${attempt}`;
-  const tuning = tuned !== signal;
-  const failed = !tuning && channel?.broken === true;
-  const { stage, visible, wake } = useControls(panel !== null);
-  useStageFocus(stage, failed ? 'error' : visible ? 'controls' : 'picture', panel !== null);
-
-  useEffect(() => {
-    const timer = setTimeout(() => setTuned(signal), TUNING_MS);
-    return () => clearTimeout(timer);
-  }, [signal]);
-
-  if (!channel) return null;
-  const tune = (next: number) => {
-    // After the last channel comes the first one.
-    const target = (next + channels.length) % channels.length;
-    setIndex(target);
-    const chosen = channels[target];
-    if (chosen) setLastChannel(chosen.id);
-    wake();
-  };
-  const onKeyDown = (event: KeyboardEvent) => {
-    const { keyCode } = event;
-    if (panel) return;
-    if (keyCode === KEY.up || keyCode === KEY.channelUp) tune(index + 1);
-    else if (keyCode === KEY.down || keyCode === KEY.channelDown) tune(index - 1);
-    else if ([KEY.ok, KEY.left, KEY.right].some((key) => key === keyCode)) {
-      wake();
-      if (visible || failed) return;
-    } else return;
-    event.preventDefault();
-  };
-  const onError = (action: ErrorAction) => {
-    if (action === 'retry') setAttempt(attempt + 1);
-    else if (action === 'otherChannel') setPanel('channels');
-    else back();
-  };
-  const program = programsOf(channel, now, 1)[0];
-  const key = `channel:${channel.id}`;
-  const favorite = favorites.has(key);
-
-  return (
-    <main className={panel ? 'player player--panel' : 'player'} onKeyDown={onKeyDown}>
-      <div className="stage" ref={stage} tabIndex={-1} onMouseMove={wake}>
-        {!tuning && !failed && <Artwork seed={channel.art} />}
-        {tuning && <TuningEye large label={t('live.tuning', { name: channel.name })} />}
-        {failed && (
-          <div className="stage__message" data-stage-focus="">
-            <ErrorMessage code="unavailable" onAction={onError} />
-          </div>
-        )}
-        {(visible || failed) && (
-          <div className="controls stage__bottom">
-            <Dial stations={channels} current={index} />
-            {!failed && program && (
-              <>
-                <div className="controls__program">
-                  <p className="controls__title">{program.title}</p>
-                  <p className="controls__detail">
-                    {t('live.until', { time: format.time(program.end) })}
-                  </p>
-                </div>
-                <div className="controls__bar" data-stage-focus="">
-                  <div className="actions">
-                    <Button icon="list" onClick={() => setPanel('channels')}>
-                      {t('player.channelList')}
-                    </Button>
-                    <Button icon="audio" onClick={() => setPanel('audio')}>
-                      {t('player.audio')}
-                    </Button>
-                    <Button icon="star" iconFilled={favorite} onClick={() => toggleFavorite(key)}>
-                      {t(favorite ? 'common.unfavorite' : 'common.favorite')}
-                    </Button>
-                  </div>
-                  <p className="controls__hint">
-                    <Icon name="up" />
-                    <Icon name="down" />
-                    <span>{t('live.zap')}</span>
-                  </p>
-                </div>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-      {panel === 'audio' && <AudioPanel onClose={() => setPanel(null)} />}
-      {panel === 'channels' && (
-        <ChannelPanel
-          title={category === ALL ? t('player.channelList') : (itemsOf([category])[0]?.name ?? '')}
-          channels={channels}
-          current={index}
-          onClose={() => setPanel(null)}
-          onChoose={(chosen) => {
-            setPanel(null);
-            tune(chosen);
-          }}
-        />
-      )}
-    </main>
   );
 }
 
@@ -394,7 +161,7 @@ export function WatchScreen({ kind, id, episode: episodeId, restart = false }: W
   const [playing, setPlaying] = useState(true);
   const [subtitles, setSubtitles] = useState<SubtitleChoice>({ track: 1, delay: 0 });
   const [panel, setPanel] = useState<'audio' | 'subtitles' | null>(null);
-  const { stage, visible, wake } = useControls(panel !== null || !playing);
+  const { stage, visible, wake } = useControls(panel !== null || !playing, true);
   useStageFocus(stage, visible ? 'controls' : 'picture', panel !== null);
 
   useEffect(() => {

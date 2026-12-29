@@ -14,15 +14,18 @@ import { TuningEye } from './components/TuningEye';
 import { DemoApp } from './demo/DemoApp';
 import { useInput } from './focus/useInput';
 import { NavigationProvider, ScreenHost, type Route, type Section } from './navigation';
-import { LiveScreen, SoonScreen, TitlesScreen } from './screens/Browse';
+import { SoonScreen, TitlesScreen } from './screens/Browse';
 import { GalleryScreen } from './screens/Gallery';
 import { HomeScreen } from './screens/Home';
+import { LiveScreen } from './screens/Live';
 import { PairScreen } from './screens/Pair';
 import { ProfileScreen, ProfilesScreen } from './screens/Profiles';
 import { SettingsScreen } from './screens/Settings';
 import { ImportingScreen, LanguageScreen, MethodScreen } from './screens/Setup';
+import { WatchLiveScreen } from './screens/Watch';
 import { PairingProvider } from './PairingContext';
-import { createSession, restoreSession, type SavedEntry } from './session';
+import { PlayerProvider, useScreen } from './PlayerContext';
+import { createSession, restoreSession, type SavedEntry, type Session } from './session';
 
 function renderScreen(route: Route) {
   switch (route.screen) {
@@ -36,6 +39,8 @@ function renderScreen(route: Route) {
       return <ImportingScreen list={route.list} />;
     case 'live':
       return <LiveScreen />;
+    case 'watch-live':
+      return <WatchLiveScreen {...route} />;
     case 'movies':
       return <TitlesScreen kind="movie" />;
     case 'series':
@@ -51,7 +56,7 @@ function renderScreen(route: Route) {
     case 'profile':
       return <ProfileScreen id={route.id} />;
     case 'soon':
-      return <SoonScreen name={route.name} />;
+      return <SoonScreen {...route} />;
     default:
       return <HomeScreen />;
   }
@@ -63,33 +68,70 @@ const SECTIONS: readonly Section[] = ['home', 'live', 'movies', 'series', 'setti
 /** An update must not dispute the TV with the first screen. */
 const REFRESH_AFTER_MS = 3000;
 const RETRY_EVERY_MS = 60_000;
+/** Who only watches also needs a guide, sooner or later. */
+const MAX_WAIT_MS = 2 * 60 * 60 * 1000;
 
 function firstScreen(lists: readonly string[]): Route | SavedEntry[] {
+  // The TV ended the app while a channel opened. Twice in a row, it would do it
+  // again; once may be the user, who turned the TV off.
+  const opening = readSetting('opening');
+  if (opening === '1') writeSetting('opening', 'once');
+  if (opening === '2') {
+    writeSetting('opening', null);
+    writeSetting('session', null);
+    writeSetting('channel', null);
+  }
   const restored = restoreSession(lists);
   if (restored) return restored;
   if (lists.length > 0) return { screen: 'home' };
   return { screen: readSetting('language') === null ? 'language' : 'method' };
 }
 
-function Screens({ start }: { start?: Route | undefined }) {
+/** Keeps the list and the guide up to date, out of the way of the picture. */
+function Updates({ session }: { session: Session }) {
   const lists = useLists();
-  const profiles = useListsState((state) => state.profiles);
-  const [session] = useState(createSession);
-  const [first] = useState(() => start ?? firstScreen(profiles.map(({ id }) => id)));
+  const screen = useScreen();
+  const current = useListsState((state) => state.current);
+  useEffect(() => () => screen.forget(), [screen, current]);
+  useEffect(() => lists.waitFor(() => screen.isBusy()), [lists, screen]);
 
   useEffect(() => {
-    let timer = setTimeout(() => lists.refresh(), REFRESH_AFTER_MS);
+    /** The app opened, or came back, and did not look at the list yet. */
+    let pending: { returning: boolean } | null = null;
+    let waitingSince: number | null = null;
+    const work = () => {
+      const now = performance.now();
+      if (screen.isBusy()) {
+        waitingSince ??= now;
+        if (now - waitingSince < MAX_WAIT_MS) return;
+      }
+      waitingSince = null;
+      if (pending) lists.refresh(pending);
+      pending = null;
+      lists.retry();
+      // After the list, if it is being updated.
+      lists.refreshGuide();
+    };
+    const begin = (returning: boolean) =>
+      setTimeout(() => {
+        pending = { returning };
+        work();
+      }, REFRESH_AFTER_MS);
+    let timer = begin(false);
     const stop = onVisibility((visible) => {
       clearTimeout(timer);
+      lists.keepStreams(visible);
       // The network of the TV also takes a moment to come back.
-      if (visible) timer = setTimeout(() => lists.refresh({ returning: true }), REFRESH_AFTER_MS);
+      if (visible) timer = begin(true);
       // The TV may end the app from here on.
       else session.flush();
     });
     const retrying = setInterval(() => {
-      if (!document.hidden) lists.retry();
+      if (!document.hidden) work();
     }, RETRY_EVERY_MS);
-    const onOnline = () => lists.retry({ online: true });
+    const onOnline = () => {
+      if (!screen.isBusy()) lists.retry({ online: true });
+    };
     window.addEventListener('online', onOnline);
     return () => {
       clearTimeout(timer);
@@ -98,12 +140,21 @@ function Screens({ start }: { start?: Route | undefined }) {
       session.stop();
       stop();
     };
-  }, [lists, session]);
+  }, [lists, screen, session]);
+  return null;
+}
 
+function Screens({ start }: { start?: Route | undefined }) {
+  const profiles = useListsState((state) => state.profiles);
+  const [session] = useState(createSession);
+  const [first] = useState(() => start ?? firstScreen(profiles.map(({ id }) => id)));
   return (
-    <NavigationProvider start={first} sections={SECTIONS} session={session}>
-      <ScreenHost>{renderScreen}</ScreenHost>
-    </NavigationProvider>
+    <PlayerProvider>
+      <Updates session={session} />
+      <NavigationProvider start={first} sections={SECTIONS} session={session}>
+        <ScreenHost>{renderScreen}</ScreenHost>
+      </NavigationProvider>
+    </PlayerProvider>
   );
 }
 

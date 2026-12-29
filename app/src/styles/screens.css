@@ -389,8 +389,72 @@
 }
 
 .preview__picture {
+  position: relative;
   height: 312px;
   margin-bottom: var(--space-2);
+}
+
+.preview__slot,
+.preview__cover {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.preview__cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-surface);
+}
+
+.preview__status {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  max-width: 100%;
+  padding: 12px var(--space-2);
+  background: rgb(15 34 39 / 94%);
+  font-size: var(--font-size-caption);
+}
+
+.preview__status--problem {
+  display: flex;
+  align-items: center;
+}
+
+.preview__status--problem > .icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin-right: 12px;
+}
+
+.preview__status .eye__glass {
+  width: 40px;
+  height: 40px;
+  margin-right: var(--space-2);
+}
+
+.preview__about {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.preview__channel {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  line-height: 1.2;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .preview__title {

@@ -161,6 +161,49 @@ describe('server', () => {
     expect((await fetch(`${base}/cors`)).status).toBe(200);
   });
 
+  it('plays each special channel its own way', async () => {
+    const open = (route) => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(), 500);
+      return fetch(`${base}${route}`, { signal: controller.signal });
+    };
+    const panel = '/panel/20-0-0/live/demo/demo';
+    writeFileSync(path.join(mediaDir, 'live-two-audios.ts'), Buffer.alloc(1880, 0x47));
+    expect((await open(`${panel}/4.ts`)).status).toBe(200);
+    expect((await open(`${panel}/5.ts`)).status).toBe(404);
+    await expect(open('/live/demo/demo/6.m3u8')).rejects.toThrow();
+    expect((await (await open('/live/demo/demo/7.ts')).arrayBuffer()).byteLength).toBe(200_000);
+    expect((await open('/live/busy/demo/1.ts')).status).toBe(403);
+    const names = await (await open('/list.m3u?count=100')).text();
+    expect(names).toContain(',Fora do ar\n');
+    const query = 'username=demo&password=demo&action=get_live_streams';
+    const items = await (await open(`/panel/20-0-0/player_api.php?${query}`)).json();
+    expect(items.find(({ name }) => name === 'Fora do ar').stream_id).toBe(5);
+  });
+
+  it('sends HLS from the panel, with one or two languages', async () => {
+    const one = await fetch(`${base}/panel/20-0-0/live/demo/demo/1.m3u8`);
+    expect(one.url).toBe(`${base}/hls/live.m3u8`);
+    expect(await one.text()).toMatch(/\n\d+\.ts\n/);
+    const two = await (await fetch(`${base}/panel/20-0-0/live/demo/demo/4.m3u8`)).text();
+    expect(two).toContain('LANGUAGE="eng"');
+    expect(await (await fetch(`${base}/hls/live-eng.m3u8`)).text()).toMatch(/\neng-\d+\.ts\n/);
+  });
+
+  it('keeps the User-Agent route in the addresses of the list', async () => {
+    const headers = { 'User-Agent': REQUIRED_USER_AGENT };
+    const text = await (await fetch(`${base}/ua/list.m3u?count=10`, { headers })).text();
+    expect(text).toContain(`${base}/ua/live/demo/demo/1.ts`);
+  });
+
+  it('sends one file as every channel for a browser without the codecs', async () => {
+    const other = createMockServer({ mediaDir, liveFile: 'avc.mp4' });
+    await new Promise((resolve) => other.listen(0, '127.0.0.1', resolve));
+    const address = `http://127.0.0.1:${other.address().port}/live/demo/demo/1.m3u8`;
+    expect(await (await fetch(address)).text()).toBe('0123456789');
+    other.close();
+  });
+
   it('repeats the live file until the player leaves', async () => {
     const response = await fetch(`${base}/live/demo/demo/1.ts`);
     const reader = response.body.getReader();

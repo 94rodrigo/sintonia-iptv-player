@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { leaveApp, onBack } from '../platform/back';
+import type { Place } from '../state/lastChannel';
 import type { SavedEntry, Session } from './session';
 import { currentScope, focusables, focusElement, focusFirst } from './focus/spatial';
 
@@ -20,13 +21,14 @@ export type Route =
   | { screen: Section }
   | { screen: 'language' | 'method' | 'profiles' | 'gallery' | 'demo' }
   /** In place of what this version does not have yet. */
-  | { screen: 'soon'; name: string }
+  | { screen: 'soon'; name: string; kind?: 'movies' | 'series' }
   /** With `list`, to send its file again. */
   | { screen: 'pair'; list?: string }
   | { screen: 'importing'; list: string }
   | { screen: 'profile'; id: string | null }
   | { screen: 'title'; kind: TitleKind; id: number }
-  | { screen: 'watch-live'; channel: number; category?: string }
+  /** With the place of the channel in its category. */
+  | ({ screen: 'watch-live'; list: string; category: string | null } & Place)
   | { screen: 'watch'; kind: TitleKind; id: number; episode?: number; restart?: boolean };
 
 interface Entry {
@@ -247,7 +249,7 @@ export function useScreenState<T>(
   name: string,
   initial: T | (() => T),
   keep: (value: T) => unknown = whole,
-): [T, (value: T) => void] {
+): [T, (value: T | ((before: T) => T)) => void] {
   const { entry, touch } = useInternals();
   const { memory } = entry;
   const [value, setValue] = useState<T>(() => {
@@ -255,19 +257,38 @@ export function useScreenState<T>(
     if (remembered) return remembered.value as T;
     return initial instanceof Function ? initial() : initial;
   });
+  const [first] = useState(value);
   const latestKeep = useRef(keep);
   useEffect(() => {
     latestKeep.current = keep;
   });
   const save = useCallback(
-    (next: T) => {
+    (change: T | ((before: T) => T)) => {
+      // Not the drawn value: a key may have changed it since then.
+      const before = memory.has(name) ? (memory.get(name)?.value as T) : first;
+      const next = change instanceof Function ? change(before) : change;
+      if (next === before && change instanceof Function) return;
       memory.set(name, { value: next, saved: latestKeep.current(next) });
       setValue(() => next);
       touch();
     },
-    [memory, name, touch],
+    [memory, name, touch, first],
   );
   return [value, save];
+}
+
+/**
+ * Changes what this screen remembers before it is drawn, for what happened
+ * meanwhile in another one.
+ */
+export function useScreenUpdate(
+  update: (remembered: (name: string) => unknown) => Readonly<Record<string, unknown>> | null,
+): void {
+  const { memory } = useInternals().entry;
+  useState(() => {
+    const changes = update((name) => memory.get(name)?.value) ?? {};
+    Object.entries(changes).forEach(([name, value]) => memory.set(name, { value, saved: value }));
+  });
 }
 
 /** One screen. Puts the focus where the user left it, or on the marked item. */

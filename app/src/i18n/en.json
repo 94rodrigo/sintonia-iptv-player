@@ -13,7 +13,9 @@
     "usedDetail": "Fills Home with history and favorites",
     "tag": "Demo, with made-up content",
     "open": "See what's coming",
-    "openDetail": "Player, search, favorites and subtitles, with made-up content"
+    "openDetail": "Movies, series, search, favorites and subtitles, with made-up content",
+    "liveReady": "Live TV is no longer a demo",
+    "liveReadyDetail": "Leave the demo and open it from the menu to watch the channels of your list."
   },
   "language": {
     "current": "English",
@@ -125,13 +127,22 @@
   "live": {
     "channels": "Channels",
     "next": "Coming up",
-    "until": "until {{time}}",
+    "channelUntil": "{{name}} · until {{time}}",
     "progress": "Progress of the program",
     "watch": "Watch full screen",
-    "emptyFavorites": "No favorite channels yet",
-    "emptyFavoritesDetail": "Choose a channel and select “Add to favorites”.",
+    "pressOk": "Press OK to watch",
+    "atHome": "“{{name}}” is on your network",
+    "atHomeDetail": "It comes from a device in your home, not from the internet. Watch it only if you recognize it.",
+    "watchAnyway": "Watch",
     "tuning": "Tuning in to {{name}}",
-    "zap": "change the channel"
+    "zap": "change the channel",
+    "opening": "Tuning in",
+    "reconnecting": "Reconnecting",
+    "reconnectingTo": "Reconnecting to {{name}}",
+    "waiting": "Waiting for the picture",
+    "otherFormat": "Another channel of this list may work.",
+    "emptyFavorites": "No favorite channels yet",
+    "emptyFavoritesDetail": "Choose a channel and select “Add to favorites”."
   },
   "title": {
     "watch": "Watch",
@@ -168,7 +179,8 @@
     "audioTracks": {
       "portuguese": "Portuguese",
       "original": "Original (English)"
-    }
+    },
+    "audioTrack": "Audio {{number}}"
   },
   "subtitles": {
     "track": "Subtitle",
@@ -292,6 +304,7 @@
   },
   "settings": {
     "lists": "Your lists",
+    "listsDetail_zero": "No lists",
     "listsDetail_one": "{{number}} list",
     "listsDetail_other": "{{number}} lists",
     "subtitles": "Subtitles",
@@ -318,8 +331,8 @@
       "detail": "Check the TV’s Wi-Fi or cable. Playback resumes when the connection is back."
     },
     "timeout": {
-      "title": "The server took too long to answer",
-      "detail": "It may be busy. Try again in a moment."
+      "title": "The server did not answer",
+      "detail": "It may be busy or off. Try again in a moment."
     },
     "unavailable": {
       "title": "This channel is off the air",
@@ -339,7 +352,11 @@
     },
     "format": {
       "title": "This TV cannot play this format",
-      "detail": "For live TV, changing the format of the list may solve it."
+      "detail": "Changing the format may solve it. It applies to every channel of this list."
+    },
+    "service": {
+      "title": "Part of the app is not responding",
+      "detail": "This list needs it to work. Close the app, open it again and retry."
     },
     "movieUnavailable": {
       "title": "This video did not open",
@@ -379,7 +396,7 @@
     "changeFormat": "Change format"
   },
   "soon": {
-    "detail": "This version can't play videos yet. Playback is coming in a future version."
+    "detail": "Live TV already works. Movies and series come in a future version."
   },
   "lists": {
     "none": "Add your first list",
@@ -517,5 +534,19 @@
     "interrupted": "The other device stopped sending the file. Keep its page open and its screen on until the end.",
     "empty": "The file has nothing to watch.",
     "format": "The file is damaged, or is not an M3U list."
+  },
+  "languages": {
+    "portuguese": "Portuguese",
+    "english": "English",
+    "spanish": "Spanish",
+    "french": "French",
+    "german": "German",
+    "italian": "Italian",
+    "japanese": "Japanese",
+    "korean": "Korean",
+    "chinese": "Chinese",
+    "russian": "Russian",
+    "arabic": "Arabic",
+    "original": "Original"
   }
 }

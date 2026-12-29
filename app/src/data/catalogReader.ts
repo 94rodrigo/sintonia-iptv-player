@@ -44,6 +44,11 @@ class Blocks {
   }
 }
 
+/** Items read at a time while looking for one of them. */
+const STRETCH = 200;
+/** How far an update may take an item and still find it. */
+const REACH = 4000;
+
 /** A saved list. After an update it fails as `outdated`: open it again. Reads only the stretch that a screen asks for. */
 export class CatalogReader<M extends Manifest & { categories: Categories }> {
   private readonly blocks: Blocks;
@@ -68,6 +73,30 @@ export class CatalogReader<M extends Manifest & { categories: Categories }> {
   ): Promise<Items[K][]> {
     const rows = await this.blocks.rows(slice(this.in(kind, category), start, count));
     return rows.map((line) => decode[kind](line));
+  }
+
+  /**
+   * Where an item is now, starting to look around the place where it was. Null
+   * when it is not near, to not read the whole list.
+   */
+  async find(
+    kind: Kind,
+    category: string | null,
+    id: string,
+    near: number,
+  ): Promise<number | null> {
+    const count = this.count(kind, category);
+    const middle = Math.max(0, Math.min(near, count - 1) - STRETCH / 2);
+    for (let away = 0; away <= REACH; away += STRETCH) {
+      for (const start of away === 0 ? [middle] : [middle + away, middle - away]) {
+        if (start >= count || start + STRETCH <= 0) continue;
+        const from = Math.max(0, start);
+        const items = await this.items(kind, category, from, start + STRETCH - from);
+        const found = items.findIndex((item) => item.id === id);
+        if (found >= 0) return from + found;
+      }
+    }
+    return null;
   }
 
   /** Episodes of a series of an M3U list, in order. */

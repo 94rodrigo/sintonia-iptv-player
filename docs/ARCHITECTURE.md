@@ -24,7 +24,8 @@ Desenho confirmado na TV pela [prova de conceito](POC_RESULTS.md).
 | `app/src/data`, `app/src/workers` | Rede, armazenamento e importação no Worker. A entrada é `data/library.ts` | 3 |
 | `app/src/state` | As listas como as telas as veem. `state/lists.ts` é o único que fala com a `Library` | 4 |
 | `app/src/ui` | Componentes e telas. `App.tsx` abre o app; `session.ts` guarda onde o usuário estava | 2 a 4 |
-| `app/src/player`, `app/src/subtitles` | Reprodução e legendas | 6 e 8 |
+| `app/src/player` | Reprodução e reconexão. Sem React nem listas: recebe um alvo (`target.ts`) e publica um estado | 6 |
+| `app/src/subtitles` | Legendas | 8 |
 | `app/src/page` | Página que o celular ou computador abre. Sem React, com as regras, os textos e as cores do app. Sai em `build/page` e vai dentro do serviço | 5 |
 | `service/` | Serviço da TV: proxy, pareamento e entrega do arquivo | 1 e 5 |
 | `poc/` | App de diagnóstico na TV: Fase 1 e importações da Fase 3. Temporário | 1 |
@@ -58,9 +59,11 @@ Workspaces e bibliotecas entram quando houver código que os use.
 | D19 | Perfis só no IndexedDB, sem cópia no `localStorage` | Uma segunda cópia da senha complicaria a exclusão. Se o Chromium apagar os bancos, o app volta à configuração inicial |
 | D20 | O app volta ao mesmo lugar se reabrir em até 1 hora | A TV encerra o app em segundo plano. Tela, foco e rascunho ficam no `localStorage`, sem senha nem endereço com conta |
 | D21 | Sem biblioteca de estado (o plano previa Zustand) | `useSyncExternalStore`, do próprio React, basta para uma única fonte de estado |
-
 | D22 | A página pareia primeiro e preenche depois | O PIN é gasto ao conectar, então não vence enquanto o usuário digita. O QR leva o PIN depois do `#`, que não trafega na rede: com a câmera, não é preciso digitá-lo |
 | D23 | Arquivo M3U repassado à importação em pedaços, sem cópia na TV | A cota é de 36 MB, e uma lista grande tem mais que isso. Só depois da confirmação na TV o arquivo começa a ser enviado |
+| D25 | Um só `<video>`, criado uma vez e nunca movido no documento. As telas só dizem onde ele aparece (`VideoSlot`) | A prévia e a tela cheia são a mesma transmissão: abrir e voltar não recomeça, nem gasta outra conexão da conta. Também garante PLY-6 |
+| D26 | O player confere se a imagem anda, em vez de confiar nos eventos do vídeo | Uma queda pode não gerar evento nenhum. A cada 250 ms, ele compara a posição |
+| D27 | A causa de uma falha é investigada depois que ela acontece | O `<video>` não diz se foi a senha, o limite de aparelhos ou o canal. O app pergunta à TV pela rede, ao painel pela conta e ao servidor pelo canal, nessa ordem |
 | D24 | A página usa o código do app (`domain/` e i18n), sem pasta `shared/` | As validações são as mesmas nos dois lados, sem segunda versão para manter |
 
 ## Configuração pelo celular ou computador
@@ -111,6 +114,27 @@ Tela → CatalogReader → só os blocos do trecho visível
 
 **Limites:** entradas que não são `http` ou `https` contam como ignoradas. O cabeçalho por canal (`#EXTVLCOPT`, `|User-Agent=`) é descartado: vale o do perfil.
 
+## TV ao vivo
+
+```
+tela ── lists.targetOf(canal) ──▶ Target { id, open, diagnose }
+     ── player.play(target) ──▶ abrindo → tocando ⇄ esperando → reconectando → falhou
+```
+
+- **Alvo.** `id` é um hash do endereço: nenhuma tela nem estado leva a URL. `open` monta o endereço na hora e, em lista com User-Agent, passa pelo proxy do serviço.
+- **Prévia.** Abre depois de 0,7 s parado no canal, e não começa enquanto o foco está nas categorias.
+- **Canal da rede de casa em lista da internet.** Nunca abre sozinho: nem na prévia, nem ao trocar de canal, nem ao reabrir o app. Só depois de um aviso que o usuário confirma, e que vale para os outros canais do mesmo servidor até o app fechar.
+- **Troca de canal.** Solta o decodificador, espera 0,5 s e abre o próximo. Numa troca rápida, só o último canal é pedido.
+- **Imagem.** Só conta depois que o relógio do vídeo anda 0,2 s. O salto inicial da TV ao vivo não conta: na TV, ele veio até 5 s antes da imagem. Prazo de 20 s, ou 40 s se o player já leu algo do canal.
+- **Reserva.** O que não é HLS e a TV recusa duas vezes passa ao mpegts.js. A escolha vale só para aquele canal: uma recusa passageira não tira os outros do player da TV. O carregador é próprio, porque o da biblioteca não fecha a conexão de um canal parado.
+- **Outro formato.** Em lista Xtream, é testado só no canal que falhou, e salvo na lista depois da primeira imagem.
+- **Queda.** Imagem parada por 1 s mostra a espera; por 12 s, reconecta. Seis tentativas, com esperas de 1, 2, 4, 8, 15 e 15 s, que recomeçam do zero após 10 s de imagem. Canal que nunca abriu é tentado de novo uma vez, sem perguntas. Senha, conta vencida e formato não se repetem. A busca pela causa tem 15 s, dos quais 5 s para o painel.
+- **Sem rede.** Mostra o erro e volta sozinho quando a TV avisar, ou na verificação a cada 5 s. Se a TV diz que há rede, mas não internet, o app só acredita se o servidor também não responder.
+- **App oculto.** Solta o vídeo e a conexão, fecha o proxy, e na volta abre o canal ao vivo.
+- **App que cai ao abrir um canal.** Uma marca é gravada enquanto o canal abre. Se o app cair assim duas vezes seguidas, começa do Início, e não no mesmo canal. Uma vez só pode ser a TV desligada.
+- **Posição na lista.** Guardada pelo identificador do canal. Se uma atualização muda a ordem, o destaque e a tela cheia acompanham o canal.
+- **Guia.** Baixado 3 s depois de abrir, se tiver mais de 12 h; se falhar, nova tentativa após 3 h. Dá a vez à lista que o usuário manda atualizar. Lista e guia esperam enquanto um canal abre ou ocupa a tela inteira, por até 2 h. Sem programação de um canal Xtream em destaque, o app pede só a dele ao painel.
+
 ## Barreiras contra regressão
 
 | Barreira | O que pega |
@@ -121,7 +145,7 @@ Tela → CatalogReader → só os blocos do trecho visível
 | `scripts/smoke-chromium68.mjs` | Percorre as telas nos dois idiomas, só com teclas, em um Chromium 68 real: erros, texto ausente ou cortado e foco perdido ou fora da tela |
 | `scripts/check-secrets.mjs` | Formatos comuns de credencial, no disco e no que será commitado. Roda também no hook de pre-commit |
 
-**Limites conhecidos:** as listas não são completas. Uma API web nova usada por uma dependência só é pega se o teste de fumaça passar por ela. O percurso `pair` usa o serviço real no Node 8.12, com a página em outra aba. O Chromium 68 de desktop também não reproduz mídia, memória nem Luna da TV.
+**Limites conhecidos:** as listas não são completas. Uma API web nova usada por uma dependência só é pega se o teste de fumaça passar por ela. O percurso `pair` usa o serviço real no Node 8.12, com a página em outra aba. O Chromium 68 de desktop não tem H.264, nem a memória e a Luna da TV: o percurso `live` toca um WebM no lugar dos canais. `npm run live:rehearse` usa H.264 em HLS e TS no Chrome atual, com queda do servidor e User-Agent.
 
 ## Fatos da plataforma
 
@@ -138,19 +162,23 @@ Tela → CatalogReader → só os blocos do trecho visível
 
 | Risco | Como tratar |
 |---|---|
-| Tecla de pausa ainda sem registro. As demais estão em [POC_RESULTS.md](POC_RESULTS.md) | Fase 6, com o player |
-| Cursor que some: a TV pode mandar `mouseleave` ou teclas próprias, fechando o menu ou mostrando os controles | Sem relato de problema na Fase 4, mas não se sabe se o Magic Remote foi usado. Rever na Fase 6, com o player |
-| Tempo até a primeira imagem, medido em rede lenta | Medir de novo na Fase 6 |
+| Tecla de pausa ainda sem registro. As demais estão em [POC_RESULTS.md](POC_RESULTS.md) | Pendente da Fase 6: parte 1 do roteiro |
+| Troca de áudio em canal ao vivo: só foi provada em arquivo MKV | Pendente da Fase 6: partes 1 e 6 do roteiro |
+| Por qual serviço a TV avisa que a internet caiu | A imagem voltou sozinha na TV. O caminho exato não foi medido |
+| Proteção de tela com a prévia parada: a LG só diz como evitá-la em tela cheia | Pendente da Fase 6: parte 2 do roteiro |
+| Canal com som e sem imagem conta como tocando, porque pode ser rádio | Rever se aparecer na TV |
+| Cursor que some: a TV pode mandar `mouseleave` ou teclas próprias, fechando o menu ou mostrando os controles | Sem relato de problema na Fase 4, mas não se sabe se o Magic Remote foi usado. Pendente da Fase 6: parte 5 do roteiro |
+| Troca de canal no limite da meta: cerca de 3 s na TV do usuário, em HLS e em MPEG-TS, sem cronômetro | Medir com cronômetro na Fase 9 |
 | O Chromium pode apagar todos os bancos do app se achar o armazenamento corrompido, e com eles os perfis. Frequência na TV desconhecida | Aceito (D19). Rever se acontecer na sua TV |
 | Falta de memória no Worker pode fechar o app inteiro. Não verificado na TV | Uma importação interrompida não se repete sozinha por 1 dia |
 | Se `navigator.language` muda quando a TV avisa a troca de idioma (`webOSLocaleChange`). A LG não diz | O idioma escolhido no app vale mais. Sem escolha, o pior caso é o app mudar só na próxima abertura |
-| Atualizar o guia pausou a tela por até 151 ms, e a leitura dele levou 35 s | Medir de novo com as telas reais, na Fase 6. Não atualizar o guia durante a navegação, se atrapalhar |
+| Atualizar o guia pausou a tela por até 151 ms, e a leitura dele levou 35 s | Sem relato de problema na Fase 6, mas sem medida. Ele espera enquanto um canal abre ou ocupa a tela inteira |
 | Memória com muitas imagens grandes na grade de filmes | Sem relato de problema na Fase 4, mas sem medida. Medir na Fase 9, no uso prolongado |
 | HTTPS pelo serviço: o Node 8.12 não tem TLS 1.3 e traz certificados de 2018. Uma lista pode abrir direto e falhar só com User-Agent | Testar um servidor real que exija User-Agent |
 | Se a proteção de tela da TV fecha o pareamento enquanto o usuário preenche no celular | Não apareceu em 5 minutos na TV do usuário. Se acontecer em esperas maiores, a página guarda o que foi digitado e pede o novo PIN |
 | Se a TV tiver mais de uma rede ativa, o QR usa o primeiro endereço. Os outros aparecem escritos | Rever se alguém relatar |
 | Velocidade para decifrar um arquivo grande no processador da TV | Ainda não medido na TV: falta o envio de um arquivo M3U |
-| Uso prolongado, troca rápida de canais e servidores reais | Fases 6 e 9 |
+| Uso prolongado | Pendente da Fase 6, parte 7 do roteiro. Rever na Fase 9 |
 
 ## Pendências por fase
 
@@ -158,8 +186,7 @@ Achadas nas revisões. O mockup não guarda dados nem toca vídeo, então elas s
 
 | Fase | Pendência |
 |---|---|
-| 6 | A posição na lista é um número: se a atualização insere um canal antes, o destaque passa a outro canal. Guardar pelo identificador |
-| 6 e 7 | Soltar e retomar o vídeo ao ocultar o app. Salvar o progresso de tempos em tempos. Busca em Worker, com espera entre letras. Limitar os favoritos do Início. Medir `will-change` na TV |
+| 7 | Salvar o progresso de tempos em tempos. Busca em Worker, com espera entre letras. Limitar os favoritos do Início. A posição em filmes e séries ainda é um número: guardar pelo identificador, como nos canais. Medir `will-change` na TV |
 
 ## Segurança
 
@@ -180,7 +207,9 @@ Achadas nas revisões. O mockup não guarda dados nem toca vídeo, então elas s
 - **O que a página mostra:** nada do que está salvo na TV. Só sabe se deve pedir um arquivo de novo, sem o nome da lista.
 - **Cada arquivo tem a própria chave**, enviada dentro da mensagem cifrada e nunca guardada. Assim, uma aba duplicada não cifra outro arquivo com a mesma chave. No fim, a página apaga as chaves e o formulário. Se perder o contato durante a confirmação, apaga 15 minutos depois ou quando voltar a ser vista.
 - **Endereço local do arquivo:** porta e nome aleatórios, lido uma única vez, só em `127.0.0.1`.
-- **Redirecionamentos e listas HLS no proxy:** um servidor pode levar para mais longe, nunca para mais perto. Da internet não se chega à rede de casa nem à própria TV, seja por número, nome ou outra grafia do endereço. Sem o proxy, quem segue o redirecionamento é o Chromium, e o app não controla isso.
+- **Endereços que a lista escolhe:** com User-Agent, o proxy só deixa chegar à rede de casa o servidor da própria lista, ou um endereço abertamente local que o usuário mandou abrir. Qualquer outro nome público que leve para dentro de casa é recusado. **Risco aceito:** o dono do servidor da lista pode, depois, apontar o próprio nome para um endereço de casa. Listas HLS são reconhecidas pelo começo do conteúdo, mesmo com o tipo errado.
+- **Proxy aberto só quando preciso:** fecha com o app oculto e após 30 minutos sem uso.
+- **Redirecionamentos e listas HLS no proxy:** um servidor pode levar para mais longe, nunca para mais perto. Salvo a exceção acima, da internet não se chega à rede de casa nem à própria TV, seja por número, nome ou outra grafia do endereço. Sem o proxy, quem segue o redirecionamento é o Chromium, e o app não controla isso.
 - A alternativa de página hospedada exigiria um intermediário na nuvem. Se for necessária, terá desenho próprio e sua aprovação antes.
 
 ## Fases
@@ -193,7 +222,7 @@ Achadas nas revisões. O mockup não guarda dados nem toca vídeo, então elas s
 | 3 | Dados: M3U, Xtream, XMLTV, armazenamento, mocks | Concluída: [medidas na TV](POC_RESULTS.md#importação-na-tv-fase-3) em 27/12/2026 |
 | 4 | Base do app: foco, i18n, onboarding, perfis | Concluída: [aprovada pelo usuário na TV](POC_RESULTS.md#base-do-app-na-tv-fase-4) em 28/12/2026 |
 | 5 | Configuração pelo computador | Concluída: [validada pelo usuário na TV](POC_RESULTS.md#configuração-pelo-celular-ou-computador-na-tv-fase-5) em 29/12/2026. Ele decidiu fechar sem testar lá o envio de arquivo M3U, que fica pendente |
-| 6 | TV ao vivo | |
+| 6 | TV ao vivo | Concluída: [validada pelo usuário na TV](POC_RESULTS.md#tv-ao-vivo-na-tv-fase-6) em 29/12/2026. Ele decidiu fechar com alguns testes [pendentes](POC_RESULTS.md#tv-ao-vivo-na-tv-fase-6) |
 | 7 | Filmes, séries, início e busca | |
 | 8 | Legendas | |
 | 9 | Fechamento: desempenho, Simulators, guia e aceitação | |

@@ -1,9 +1,18 @@
-import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import en from '../../i18n/en.json';
 import { KEY } from '../../platform/keys';
-import { FAVORITES } from './content';
-import { button, field, focused, openDemo, pointAt, press, showEverything, type } from '../testing';
+import {
+  button,
+  choose,
+  field,
+  focused,
+  openDemo,
+  pointAt,
+  press,
+  showEverything,
+  type,
+} from '../testing';
 
 beforeEach(() => {
   showEverything();
@@ -14,18 +23,6 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
   delete window.webOSSystem;
-});
-
-it('returns to the same channel after watching it', async () => {
-  await openDemo({ screen: 'live' });
-  for (let step = 0; step < 6; step += 1) press(KEY.down);
-  const selected = () => screen.getAllByRole('option', { selected: true })[1]?.textContent;
-  const before = selected();
-  press(KEY.ok);
-  screen.getByRole('group', { name: en.player.dial });
-  press(KEY.back);
-  expect(selected()).toBe(before);
-  expect(focused().getAttribute('role')).toBe('listbox');
 });
 
 it('keeps the focus inside a panel and gives it back on close', async () => {
@@ -100,18 +97,6 @@ it('hides the controls, and the first key only brings them back', async () => {
   button(en.player.pause);
 });
 
-it('says when a channel fails and offers a way out', async () => {
-  vi.useFakeTimers({ shouldAdvanceTime: true });
-  await openDemo({ screen: 'watch-live', channel: 4 });
-  act(() => void vi.advanceTimersByTime(1000));
-  screen.getByText(en.errors.unavailable.title);
-  expect(focused().textContent).toBe(en.common.retry);
-  press(KEY.up);
-  act(() => void vi.advanceTimersByTime(1000));
-  expect(screen.queryByText(en.errors.unavailable.title)).toBeNull();
-  expect(focused()).not.toBe(document.body);
-});
-
 it('brings a lost focus back on the next arrow', async () => {
   await openDemo({ screen: 'settings' });
   const before = focused();
@@ -121,20 +106,28 @@ it('brings a lost focus back on the next arrow', async () => {
   expect(focused()).toBe(before);
 });
 
-it('resumes the last channel and a movie from Home', async () => {
+it('resumes a movie from Home, and sends live TV to the real app', async () => {
   await openDemo({ screen: 'home' });
   press(KEY.ok);
   fireEvent.click(focused());
-  screen.getByRole('group', { name: en.player.dial });
-  press(KEY.back);
+  screen.getByText(en.mock.liveReady);
+  choose(button(en.common.back));
   fireEvent.click(button(/A ilha de agosto/));
   expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('1:11:00');
   press(KEY.back);
   fireEvent.click(button(/^Praça Notícias/));
-  screen.getByRole('group', { name: en.player.dial });
+  screen.getByText(en.mock.liveReady);
   press(KEY.back);
   fireEvent.click(button(en.home.openGuide));
-  screen.getByRole('heading', { name: en.menu.live });
+  screen.getByText(en.mock.liveReady);
+});
+
+it('chooses the audio of a movie', async () => {
+  await openDemo({ screen: 'watch', kind: 'movie', id: 0 });
+  fireEvent.click(button(en.player.audio));
+  const original = screen.getByRole('radio', { name: en.player.audioTracks.original });
+  fireEvent.click(original);
+  expect(original.getAttribute('aria-checked')).toBe('true');
 });
 
 it('goes from the menu back to where the user was', async () => {
@@ -151,23 +144,6 @@ it('goes from the menu back to where the user was', async () => {
   pointAt(item);
   fireEvent.mouseLeave(screen.getByRole('navigation'));
   expect(focused()).toBe(before);
-});
-
-it('adds and removes favorites, down to an empty list with a way out', async () => {
-  await openDemo({ screen: 'live' });
-  fireEvent.click(button(en.common.unfavorite));
-  fireEvent.click(button(en.common.favorite));
-  button(en.common.unfavorite);
-  fireEvent.click(button(en.live.watch));
-  screen.getByRole('group', { name: en.player.dial });
-  press(KEY.back);
-  screen.getByRole('listbox', { name: en.common.categories }).focus();
-  press(KEY.up);
-  expect(screen.getAllByRole('option', { selected: true })[0]?.textContent).toBe(
-    en.common.favorites,
-  );
-  for (let left = 5; left > 0; left -= 1) fireEvent.click(button(en.common.unfavorite));
-  screen.getByText(en.live.emptyFavorites);
 });
 
 it('opens a movie, watches it and offers to continue', async () => {
@@ -249,26 +225,6 @@ it('changes how subtitles look and shows it at once', async () => {
   expect(sample()).toBe('subtitle subtitle--large subtitle--yellow subtitle--solid');
 });
 
-it('chooses the audio and the channel from the player', async () => {
-  await openDemo({ screen: 'watch-live', channel: 0 });
-  fireEvent.click(button(en.player.audio));
-  const original = screen.getByRole('radio', { name: en.player.audioTracks.original });
-  fireEvent.click(original);
-  expect(original.getAttribute('aria-checked')).toBe('true');
-  press(KEY.back);
-  fireEvent.click(button(en.player.channelList));
-  press(KEY.down);
-  press(KEY.ok);
-  expect(screen.queryByRole('dialog')).toBeNull();
-  screen.getByText(/Hora Certa$/, { selector: '[role=status] *' });
-});
-
-it('goes around from the first channel to the last one', async () => {
-  await openDemo({ screen: 'watch-live', channel: 0 });
-  press(KEY.channelDown);
-  screen.getByText('Regional 400');
-});
-
 it('finds movies and series, or says that nothing was found', async () => {
   await openDemo({ screen: 'search' });
   type(en.search.field, 'xyz');
@@ -306,15 +262,6 @@ it('takes a series up where it was left', async () => {
   expect(focused().textContent).toBe('Continue S1 E4');
   fireEvent.click(focused());
   expect(screen.getByRole('slider').getAttribute('aria-valuetext')).toBe('25:00');
-});
-
-it('keeps to the category while changing channels', async () => {
-  await openDemo({ screen: 'watch-live', channel: 5, category: FAVORITES });
-  press(KEY.up);
-  fireEvent.click(button(en.player.channelList));
-  const panel = screen.getByRole('dialog', { name: en.common.favorites });
-  expect(within(panel).getAllByRole('option')).toHaveLength(5);
-  expect(within(panel).getByRole('option', { selected: true }).textContent).toMatch(/^10/);
 });
 
 it('shows Home as it is before the first use', async () => {

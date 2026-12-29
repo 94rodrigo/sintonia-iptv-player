@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   accountIn,
   isLocal,
+  mayReachHome,
   needsProxy,
   normalizeAddress,
   problemsOf,
@@ -155,3 +156,13 @@ it.each(['http://nas.local./x', 'http://localhost./x', 'http://tv.home.arpa/x'])
   'takes %s for a device of the home',
   (address) => expect(isLocal(address)).toBe(true),
 );
+
+it.each([
+  ['http://cdn.example.org/1.ts', 'http://tv.example.com/l', false],
+  ['http://192.168.0.5/1.ts', 'http://tv.example.com/l', false],
+  ['http://TV.example.com:81/1.ts', 'https://tv.example.com/l', true],
+  ['http://cdn.example.org/1.ts', 'http://192.168.0.2/l', true],
+  ['x', '', false],
+])('knows whether %s, of the list %s, may lead home', (address, list, expected) => {
+  expect(mayReachHome(address, list)).toBe(expected);
+});

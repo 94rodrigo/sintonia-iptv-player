@@ -137,6 +137,7 @@ export default tseslint.config(
         console: 'readonly',
         process: 'readonly',
         fetch: 'readonly',
+        AbortController: 'readonly',
         WebSocket: 'readonly',
         URL: 'readonly',
         URLSearchParams: 'readonly',

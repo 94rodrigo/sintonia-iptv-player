@@ -16,7 +16,6 @@ interface DemoState {
   toggleFavorite: (key: string) => void;
   /** Null until the first channel is watched. */
   lastChannel: number | null;
-  setLastChannel: (id: number) => void;
   /** Minutes already watched. */
   progress: Readonly<Record<WatchKey, number>>;
   setProgress: (key: WatchKey, minutes: number) => void;
@@ -71,7 +70,6 @@ export function DemoProvider({ children }: { children: ReactNode }) {
           return next;
         }),
       lastChannel,
-      setLastChannel,
       progress,
       setProgress,
       subtitleStyle,

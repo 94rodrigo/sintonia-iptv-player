@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { Library } from '../data/library';
 import { readSetting } from '../data/settings';
 import { m3uProfile } from '../data/testing';
+import type { Channel } from '../domain/catalog';
 import { Failure } from '../domain/failure';
 import type { Profile } from '../domain/profile';
 import { Lists } from './lists';
@@ -18,12 +19,20 @@ interface Pending {
 /** A library whose imports end when the test says so. */
 async function setup() {
   let kept: Profile[] = [arquivo, sala];
+  let chosen = sala.id;
   const pending: Pending[] = [];
   const categories = { channels: [], movies: [], series: [] };
   const fake = {
+    close: vi.fn(),
+    prepareStreams: vi.fn(),
+    guide: () => Promise.resolve(null),
     manifests: () => Promise.resolve([]),
     profiles: () => Promise.resolve(kept),
-    defaultProfile: () => Promise.resolve(sala.id),
+    defaultProfile: () => Promise.resolve(chosen),
+    setDefaultProfile: (id: string) => {
+      chosen = id;
+      return Promise.resolve();
+    },
     catalog: () => Promise.resolve(null),
     removeProfile: (id: string) => {
       kept = kept.filter((profile) => profile.id !== id);
@@ -35,7 +44,13 @@ async function setup() {
     ) =>
       new Promise((resolve, reject) => {
         signal.addEventListener('abort', () => reject(new Failure('cancelled')));
-        const manifest = { profile: profile.id, generation: 1, updatedAt: 1, categories };
+        const manifest = {
+          profile: profile.id,
+          generation: 1,
+          updatedAt: 1,
+          guide: '',
+          categories,
+        };
         pending.push({ source, signal, finish: () => resolve(manifest) });
       }),
   };
@@ -111,4 +126,15 @@ it('starts a file again right after the user cancelled the first', async () => {
   pending[1]?.finish();
   await again;
   expect(second.close).toHaveBeenCalledOnce();
+});
+
+it('asks again about the devices of the home when another file arrives', async () => {
+  const { lists } = await setup();
+  const channel = { id: '1', name: 'Casa', url: 'http://192.168.0.5/1.ts' } as Channel;
+  await lists.use('arquivo');
+  lists.allow(channel);
+  expect(lists.mayPreview(channel)).toBe(true);
+  lists.offerFile('arquivo', uploadOf('file'));
+  lists.update('arquivo').catch(() => undefined);
+  expect(lists.mayPreview(channel)).toBe(false);
 });

@@ -7,7 +7,7 @@ export default defineConfig({
         test: {
           name: 'app',
           environment: 'jsdom',
-          include: ['app/src/{i18n,page,platform,state,ui}/**/*.test.{ts,tsx}'],
+          include: ['app/src/{i18n,page,platform,player,state,ui}/**/*.test.{ts,tsx}'],
           restoreMocks: true,
         },
       },

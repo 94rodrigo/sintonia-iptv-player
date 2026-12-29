@@ -26,6 +26,8 @@ export const movieDetails = async (profile: Profile, id: string, options?: Reque
 export const seriesDetails = async (profile: Profile, id: string, options?: RequestOptions) =>
   xtream.readSeriesDetails(await ask(profile, 'get_series_info', { series_id: id }, options));
 
+const MAX_SHORT_GUIDE = 256 * 1024;
+
 /** Next programmes of one channel, for when the whole guide has none of it. */
 export const channelGuide = async (
   profile: Profile,
@@ -33,7 +35,13 @@ export const channelGuide = async (
   options?: RequestOptions,
 ): Promise<Programme[]> =>
   xtream.readShortGuide(
-    await ask(profile, 'get_short_epg', { stream_id: id, limit: '10' }, options),
+    // It is asked for channel after channel, so a panel cannot send whatever it wants.
+    await ask(
+      profile,
+      'get_short_epg',
+      { stream_id: id, limit: '10' },
+      { limit: MAX_SHORT_GUIDE, ...options },
+    ),
   );
 
 export interface Connection {

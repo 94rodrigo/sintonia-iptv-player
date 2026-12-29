@@ -1,5 +1,6 @@
-import { needsProxy, parseAddress } from '../domain/address';
+import { isLocal, mayReachHome, needsProxy, parseAddress } from '../domain/address';
 import { Failure, toFailure } from '../domain/failure';
+import type { Programme } from '../domain/guide';
 import { isSameList, isSameSource, type Profile } from '../domain/profile';
 import { CatalogReader, GuideReader } from './catalogReader';
 import {
@@ -14,14 +15,19 @@ import {
 } from './database';
 import type { CatalogManifest, GuideManifest, Progress } from './importCatalog';
 import type { ImportReply, ImportRequest } from './protocol';
-import { testConnection, type Connection } from './provider';
+import { channelGuide, testConnection, type Connection } from './provider';
 
 export interface LibraryOptions {
   name?: string;
   createWorker: () => Worker;
   /** Local proxy for the lists that need their own User-Agent. */
-  openProxy: (userAgent: string) => Promise<{ prefix: string; close: () => void }>;
+  openProxy: (
+    userAgent: string,
+    onClosed?: () => void,
+  ) => Promise<{ prefix: string; close: () => void }>;
 }
+
+type Relay = Awaited<ReturnType<LibraryOptions['openProxy']>>;
 
 export interface ImportOptions {
   onProgress?: (progress: Progress) => void;
@@ -39,6 +45,8 @@ export class Library {
   recovered: Promise<number> = Promise.resolve(0);
   private queue: Promise<unknown> = Promise.resolve();
   private readonly running = new Map<string, Set<AbortController>>();
+  /** The proxy of the player, which stays open from one channel to the next. */
+  private relay: { userAgent: string; proxy: Promise<Relay> } | null = null;
 
   private constructor(
     private readonly database: IDBDatabase,
@@ -56,6 +64,7 @@ export class Library {
   }
 
   close(): void {
+    this.closeRelay();
     for (const id of this.running.keys()) this.cancel(id);
     this.database.close();
   }
@@ -163,6 +172,12 @@ export class Library {
     return manifest ? new GuideReader(this.database, manifest) : null;
   }
 
+  /** What a panel says of one channel, for when the whole guide has none of it. */
+  async channelGuide(profile: Profile, channel: string): Promise<Programme[]> {
+    const proxy = needsProxy(profile) ? (await this.openRelay(profile)).prefix : null;
+    return channelGuide(profile, channel, { proxy });
+  }
+
   /** Downloads the list again. The saved one stays valid until the end. */
   importCatalog(profile: Profile, options: ImportOptions = {}): Promise<CatalogManifest> {
     return this.enqueue('catalog', profile, options) as Promise<CatalogManifest>;
@@ -175,6 +190,45 @@ export class Library {
   private async proxyFor(profile: Profile) {
     if (!needsProxy(profile)) return null;
     return this.options.openProxy(profile.userAgent.trim() || navigator.userAgent);
+  }
+
+  /**
+   * Address that the player asks for: the one of the stream, or the one of the
+   * local proxy that sends the User-Agent of the list. `again` starts another
+   * proxy, for when the service was stopped behind the back of the app.
+   */
+  async streamAddress(profile: Profile, address: string, again = false): Promise<string> {
+    if (!needsProxy({ ...profile, address })) return address;
+    if (again) this.closeRelay();
+    const { prefix } = await this.openRelay(profile);
+    // An address that is openly at home only gets here when the user asks for it.
+    const isForeign = !isLocal(address) && !mayReachHome(address, profile.address);
+    return `${prefix}${isForeign ? '0/' : ''}${encodeURIComponent(address)}`;
+  }
+
+  /** Gets the service ready, which takes seconds to start when it was stopped. */
+  prepareStreams(profile: Profile | undefined): void {
+    if (!profile || !needsProxy(profile)) this.closeRelay();
+    else this.openRelay(profile).catch(() => undefined);
+  }
+
+  private openRelay(profile: Profile): Promise<Relay> {
+    const userAgent = profile.userAgent.trim() || navigator.userAgent;
+    if (this.relay?.userAgent === userAgent) return this.relay.proxy;
+    this.closeRelay();
+    // The next one who needs it opens another.
+    const forget = () => {
+      if (this.relay?.proxy === proxy) this.relay = null;
+    };
+    const proxy = this.options.openProxy(userAgent, forget);
+    this.relay = { userAgent, proxy };
+    proxy.catch(forget);
+    return proxy;
+  }
+
+  private closeRelay(): void {
+    this.relay?.proxy.then(({ close }) => close()).catch(() => undefined);
+    this.relay = null;
   }
 
   private cancel(profile: string): void {

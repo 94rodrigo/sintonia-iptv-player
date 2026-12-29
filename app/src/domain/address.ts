@@ -138,6 +138,15 @@ export function secretsOf({ username, password, address, guide }: Profile): stri
 export const needsProxy = ({ userAgent, address, guide }: Profile): boolean =>
   userAgent.trim() !== '' || [address, guide].some((text) => parseAddress(text)?.username);
 
+/**
+ * Whether an address that a list names may lead into the home. Names can hide
+ * it, so only the server of the list itself, or a list from home, has the right.
+ */
+export function mayReachHome(address: string, list: string): boolean {
+  const hostOf = (text: string) => parseAddress(text)?.hostname.toLowerCase();
+  return isLocal(list) || (hostOf(list) !== undefined && hostOf(address) === hostOf(list));
+}
+
 /** A device of the home, and not a server on the internet. */
 export function isLocal(address: string): boolean {
   // `nas.local.`, with the dot of a complete name, is the same device.

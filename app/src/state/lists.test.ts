@@ -21,6 +21,7 @@ const manifest = (profile: string, generation: number, updatedAt = Date.now()) =
   profile,
   generation,
   updatedAt,
+  guide: '',
   categories: {
     channels: [
       { id: 'a', name: 'A', count: 2 },
@@ -39,6 +40,9 @@ function setup(profiles: Profile[] = [sala, casa], updatedAt: number | null = Da
   const generations = new Map(updatedAt === null ? [] : profiles.map(({ id }) => [id, 1]));
   const opened: { close: ReturnType<typeof vi.fn> }[] = [];
   const fake = {
+    close: vi.fn(),
+    prepareStreams: vi.fn(),
+    guide: () => Promise.resolve(null),
     manifests: () =>
       Promise.resolve([...generations].map(([id, n]) => manifest(id, n, updatedAt ?? 0))),
     profiles: () => Promise.resolve(kept),

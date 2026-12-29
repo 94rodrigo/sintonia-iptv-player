@@ -176,6 +176,8 @@ describe('items', () => {
       { start: 5_000_000, stop: 7_200_000, title: 'Olá, mundo', description: '' },
     ]);
     expect(xtream.readShortGuide(null)).toEqual([]);
+    const many = Array.from({ length: 5000 }, () => ({ ...listing, title: 'Olá, mundo' }));
+    expect(xtream.readShortGuide({ epg_listings: many })).toHaveLength(20);
     vi.unstubAllGlobals();
   });
 });

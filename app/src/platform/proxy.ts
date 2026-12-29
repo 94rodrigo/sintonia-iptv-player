@@ -12,9 +12,14 @@ export interface Proxy {
 
 /**
  * Asks the service of the app for a local proxy that sends another
- * User-Agent, which web pages cannot do. It works until it is closed.
+ * User-Agent, which web pages cannot do. It works until it is closed, here or
+ * by the service, which does not keep one that nobody uses.
  */
-export function openProxy(service: string, userAgent: string): Promise<Proxy> {
+export function openProxy(
+  service: string,
+  userAgent: string,
+  onClosed: () => void = () => undefined,
+): Promise<Proxy> {
   return new Promise((resolve, reject) => {
     let close: () => void = () => undefined;
     const fail = () => {
@@ -27,6 +32,7 @@ export function openProxy(service: string, userAgent: string): Promise<Proxy> {
       const { prefix } = reply;
       if (reply.returnValue === false || typeof prefix !== 'string') {
         fail();
+        onClosed();
         return;
       }
       clearTimeout(timer);

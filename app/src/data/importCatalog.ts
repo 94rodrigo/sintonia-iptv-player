@@ -1,4 +1,4 @@
-import { isLocal, secretsOf } from '../domain/address';
+import { isLocal, mayReachHome, secretsOf } from '../domain/address';
 import { CatalogBuilder, KINDS, type Categories, type Kind } from '../domain/catalog';
 import { Failure, toFailure } from '../domain/failure';
 import { GuideBuilder, type GuideIndex } from '../domain/guide';
@@ -310,9 +310,11 @@ export async function importGuide(
       });
       const { spent, options } = meter(signal, job.proxy, MAX_GUIDE_TEXT);
       const limit = await guideLimit(database);
+      // The user chose the others: only the list may name one with bad intentions.
+      const isForeign = address === catalog.guide && !mayReachHome(address, job.profile.address);
       let complete = true;
       let size = 0;
-      for await (const text of readText(address, options)) {
+      for await (const text of readText(address, { ...options, isForeign })) {
         xmltv.push(text);
         await writer.write(builder.take());
         const { programmes } = builder;

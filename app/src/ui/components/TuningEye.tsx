@@ -11,7 +11,7 @@ export function TuningEye({ label, large = false }: { label: string; large?: boo
         <span className="eye__light eye__light--right" />
         <span className="eye__cap" />
       </span>
-      <span>{label}</span>
+      <span className="eye__label">{label}</span>
     </div>
   );
 }

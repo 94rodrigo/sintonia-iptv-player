@@ -124,3 +124,39 @@ Em 28 e 29/12/2026, o usuário seguiu o [roteiro da Fase 5](TV_SETUP.md#configur
 Os picos também aparecem até o roteador, então não vêm da TV. A causa não foi identificada. Levar em conta na Fase 6, ao avaliar travamentos.
 
 **Ainda sem registro:** envio de arquivo M3U pela página e velocidade da decifragem, proteção de tela em esperas maiores que 5 minutos, lista com User-Agent e formato do `sender`.
+
+# TV ao vivo no computador (Fase 6)
+
+Ensaio de 29/12/2026, com `npm run smoke` e `npm run live:rehearse`. **Nada disto foi testado na TV.** O Chromium 68 do computador não toca H.264, então o vídeo real foi ensaiado no Chrome atual, que por sua vez não abre MPEG-TS sozinho. Os tempos só servem para comparar versões.
+
+| O quê | HLS | MPEG-TS, pela reserva | Com User-Agent, pelo proxy |
+|---|---|---|---|
+| Prévia até a primeira imagem | 2,9 s | 4,9 s | 4,0 s |
+| Da prévia para a tela cheia | Sem recomeçar | Sem recomeçar | Não medido |
+| Troca de canal | 1,3 s, após troca rápida de 3 | 3,3 s | 3,3 s |
+| Queda do servidor percebida em | 24 s, com o vídeo já baixado | 0,1 s | 0,1 s |
+| Imagem de volta depois de o servidor voltar | 2,2 s | 2,6 s | 4,7 s |
+
+Também conferidos: canal com dois áudios no HLS, aviso de conta em uso, todos os pedidos de canal pelo proxy e telas em inglês e português no Chromium 68.
+
+O MPEG-TS leva mais tempo aqui porque o app insiste uma vez no player nativo antes da reserva. Na TV, o nativo toca esse formato.
+
+# TV ao vivo na TV (Fase 6)
+
+Em 29/12/2026, o usuário testou o [roteiro da Fase 6](TV_SETUP.md#tv-ao-vivo-fase-6) na 50UN7310PSC, com a própria lista.
+
+| O quê | Resultado relatado |
+|---|---|
+| Imagem e som no lugar certo, na prévia e em tela cheia | Sim |
+| Queda da rede por 30 s e por 3 min | A imagem volta sozinha |
+| Sair com Home e voltar | Abre no canal que estava tocando |
+| Desligar e ligar a TV | Abre no canal que estava tocando |
+| Troca de canal | Menos de 3 s "aparentemente", mas de 4 a 6 s até terminar de sintonizar. São estimativas do usuário |
+
+**A troca ficou no limite da meta de 3 s**, pela estimativa do usuário, depois da mudança descrita abaixo. O que se sabe da espera:
+
+- **O player da TV.** Na Fase 1, com HLS ao vivo na rede local, ele avisou que tocava aos 2,4 s, parou para carregar e só voltou aos 7,6 s.
+- **O app.** São 0,5 s para soltar o decodificador, que a TV exige. Ele também mantinha o "Sintonizando" até o relógio do vídeo avançar duas vezes. Depois deste teste, passou a bastar 0,2 s de vídeo. Com essa mudança, no mesmo dia, o usuário viu a imagem andar em 3 a 4 s, e o aviso sumir quase junto. Comparou HLS com MPEG-TS nos canais dele: a mesma duração, cerca de 3 s, sem chegar a 4 s.
+- **A rede e o servidor.** Não medidos.
+
+**Ainda sem registro:** troca de áudio, Magic Remote, canais de teste com defeito, proteção de tela com a prévia parada e uso por várias horas.

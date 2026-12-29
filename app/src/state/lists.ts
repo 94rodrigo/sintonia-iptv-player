@@ -1,10 +1,19 @@
-import type { CatalogReader } from '../data/catalogReader';
-import type { CatalogManifest, Progress } from '../data/importCatalog';
+import type { CatalogReader, GuideReader } from '../data/catalogReader';
+import {
+  guideAddress,
+  type CatalogManifest,
+  type GuideManifest,
+  type Progress,
+} from '../data/importCatalog';
 import type { Library } from '../data/library';
+import { probe } from '../data/probe';
 import type { Connection } from '../data/provider';
 import { readSetting, writeSetting } from '../data/settings';
-import type { Kind } from '../domain/catalog';
+import { isLocal, parseAddress } from '../domain/address';
+import type { Channel, Kind } from '../domain/catalog';
 import { Failure, toFailure, type FailureCode } from '../domain/failure';
+import type { Programme } from '../domain/guide';
+import { hash } from '../domain/hash';
 import {
   isSameList,
   isSameSource,
@@ -12,8 +21,14 @@ import {
   needsRefreshOnReturn,
   type Profile,
 } from '../domain/profile';
+import { liveUrl } from '../domain/xtream';
+import { readNetwork } from '../platform/network';
+import type { Target } from '../player/target';
+import { diagnose } from './diagnosis';
+import { forgetChannel } from './lastChannel';
 
 export type Catalog = CatalogReader<CatalogManifest>;
+export type Guide = GuideReader<GuideManifest>;
 
 export interface Summary {
   updatedAt: number;
@@ -39,6 +54,8 @@ export interface ListsState {
   current: string | null;
   /** What was saved of the list in use, or null when it was never imported. */
   catalog: Catalog | null;
+  /** The programme guide of the list in use, or null when there is none yet. */
+  guide: Guide | null;
   importing: Importing | null;
   /** Why the last update of each list failed. */
   failures: Readonly<Record<string, FailureCode>>;
@@ -46,6 +63,8 @@ export interface ListsState {
   summaries: Readonly<Record<string, Summary>>;
   /** Lists whose update the TV interrupted, and that were not updated since. */
   interrupted: readonly string[];
+  /** Servers of the home that the user let a list use, until the app ends. */
+  allowed: readonly string[];
 }
 
 /** A file on its way from the phone or computer. */
@@ -71,6 +90,20 @@ const RETRY_MS = 60 * 1000;
 const OF_THE_SENDER: readonly FailureCode[] = ['offline', 'timeout', 'unavailable'];
 const OF_THE_NETWORK: readonly FailureCode[] = ['offline', 'timeout', 'unavailable', 'interrupted'];
 
+const HOUR_MS = 60 * 60 * 1000;
+/** The guide has the next 36 hours. */
+const GUIDE_AGE_MS = 12 * HOUR_MS;
+/** After a try, good or bad: some guides take a lot of time and network. */
+const GUIDE_PAUSE_MS = 3 * HOUR_MS;
+/** What a panel said of one channel. */
+const ASKED_MS = 10 * 60 * 1000;
+const MAX_ASKED = 100;
+
+/** HLS is up to the TV. Everything else may be MPEG-TS, which has a reserve. */
+const HLS = /\.m3u8$/i;
+const FILE = /\.(mp4|mkv|avi|mov|webm|mp3|aac)$/i;
+const NO_PROGRAMMES: readonly Programme[] = [];
+
 export function countOf({ categories }: CatalogManifest, kind: Kind): number {
   return categories[kind].reduce((sum, { count }) => sum + count, 0);
 }
@@ -83,9 +116,9 @@ const summaryOf = (manifest: CatalogManifest): Summary => ({
   insecure: manifest.insecure,
 });
 
-/** Lines with `<time> <profile>`, of the updates that did not get to the end. */
-function readUnfinished(): Map<string, number> {
-  const lines = (readSetting('unfinished') ?? '').split('\n');
+/** Lines with `<time> <profile>`. */
+function readTimes(name: 'unfinished' | 'guides'): Map<string, number> {
+  const lines = (readSetting(name) ?? '').split('\n');
   return new Map(
     lines.flatMap((line) => {
       const [, at, profile] = /^(\d+) (.+)$/.exec(line) ?? [];
@@ -93,6 +126,15 @@ function readUnfinished(): Map<string, number> {
     }),
   );
 }
+
+function writeTimes(name: 'unfinished' | 'guides', times: ReadonlyMap<string, number>): void {
+  const lines = [...times].map(([profile, at]) => `${at} ${profile}`);
+  writeSetting(name, lines.length > 0 ? lines.join('\n') : null);
+}
+
+/** With the address of the list, since another one was not allowed anything. */
+const serverOf = ({ id, address }: Profile, { url }: Channel): string =>
+  `${id} ${hash([address, parseAddress(url)?.host ?? ''].join(' '))}`;
 
 const without = <T>(record: Readonly<Record<string, T>>, key: string): Record<string, T> =>
   Object.fromEntries(Object.entries(record).filter(([name]) => name !== key));
@@ -104,18 +146,27 @@ export class Lists {
     profiles: [],
     current: null,
     catalog: null,
+    guide: null,
     importing: null,
     failures: {},
     summaries: {},
     interrupted: [],
+    allowed: [],
   };
   private readonly listeners = new Set<() => void>();
   private library: Library | null = null;
   private starting: Promise<void> | null = null;
   private running: Running | null = null;
   private offered: { id: string; upload: Upload } | null = null;
-  private unfinished = readUnfinished();
+  /** Updates that did not get to the end. */
+  private unfinished = readTimes('unfinished');
+  /** The last time that the guide of each list was asked for. */
+  private readonly guideTries = readTimes('guides');
+  private guiding: { profile: string; controller: AbortController } | null = null;
+  private readonly asked = new Map<string, { at: number; found: Promise<readonly Programme[]> }>();
   private readonly tries = new Map<string, { at: number; failures: number }>();
+
+  private isBusy: () => boolean = () => false;
 
   constructor(private readonly openLibrary: () => Promise<Library>) {}
 
@@ -168,13 +219,39 @@ export class Lists {
     const chosen = await this.opened.defaultProfile();
     const current = profiles.find(({ id }) => id === chosen) ?? profiles[0];
     const next = current?.id ?? null;
+    this.opened.prepareStreams(current);
     if (next === this.state.current) {
       this.set({ profiles });
       return;
     }
     const catalog = next === null ? null : await this.opened.catalog(next);
-    const old = this.state.catalog;
-    this.set({ profiles, current: next, catalog });
+    const guide = next === null ? null : await this.opened.guide(next);
+    const old = this.state;
+    this.set({ profiles, current: next, catalog, guide });
+    old.catalog?.close();
+    old.guide?.close();
+  }
+
+  /**
+   * The service must not go on with an open door while the app is hidden. On
+   * the way back it takes a moment to start, so it does before the channel.
+   */
+  keepStreams(visible: boolean): void {
+    const { current, profiles } = this.state;
+    this.library?.prepareStreams(visible ? profiles.find(({ id }) => id === current) : undefined);
+  }
+
+  /** Takes the guide that was just saved, or lets go of one that is gone. */
+  private async reopenGuide(): Promise<void> {
+    const { current, guide: old } = this.state;
+    if (current === null) return;
+    const guide = await this.opened.guide(current);
+    const isSame = guide?.manifest.generation === old?.manifest.generation;
+    if (this.state.current !== current || this.state.guide !== old || (isSame && guide)) {
+      guide?.close();
+      return;
+    }
+    this.set({ guide });
     old?.close();
   }
 
@@ -208,19 +285,28 @@ export class Lists {
       if (old && !isSameSource(old, profile)) this.cancel(id);
       if (old && !isSameList(old, profile)) {
         // The library deleted what came from the other address.
-        const { current, catalog, failures, summaries } = this.state;
+        const { current, catalog, guide, failures, summaries } = this.state;
         const isCurrent = current === id;
         this.set({
           failures: without(failures, id),
           summaries: without(summaries, id),
-          ...(isCurrent && { catalog: null }),
+          ...(isCurrent && { catalog: null, guide: null }),
         });
-        if (isCurrent) catalog?.close();
+        if (isCurrent) {
+          catalog?.close();
+          guide?.close();
+        }
+      }
+      if (old && !isSameSource(old, profile)) this.forgetAsked(id);
+      if (old && !(isSameSource(old, profile) && old.guide === profile.guide)) {
+        this.stopGuide(id);
+        this.noteGuide(id, null);
       }
       await this.reload();
     } catch (error) {
       throw toFailure(error);
     }
+    this.refreshGuide();
   }
 
   async use(id: string): Promise<void> {
@@ -231,13 +317,20 @@ export class Lists {
       throw toFailure(error);
     }
     this.refresh();
+    this.refreshGuide();
   }
 
   /** Deletes the account and everything that came from it. */
   async remove(id: string): Promise<void> {
+    // First, since the rest may take longer than the TV lets the app live.
+    forgetChannel(id);
     this.cancel(id);
+    this.stopGuide(id);
     // An open reader would hold the deletion.
-    if (this.state.current === id) this.state.catalog?.close();
+    if (this.state.current === id) {
+      this.state.catalog?.close();
+      this.state.guide?.close();
+    }
     let problem: unknown = null;
     try {
       await this.opened.removeProfile(id);
@@ -247,10 +340,15 @@ export class Lists {
     await this.reload();
     // Without the profile, the library finishes the cleaning by itself.
     if (problem && this.state.profiles.some((profile) => profile.id === id)) {
-      if (this.state.current === id) this.set({ catalog: await this.opened.catalog(id) });
+      if (this.state.current === id) {
+        const catalog = await this.opened.catalog(id);
+        this.set({ catalog, guide: await this.opened.guide(id) });
+      }
       throw toFailure(problem);
     }
     this.finish(id);
+    this.noteGuide(id, null);
+    this.forgetAsked(id);
     const { failures, summaries } = this.state;
     this.set({ failures: without(failures, id), summaries: without(summaries, id) });
   }
@@ -283,8 +381,13 @@ export class Lists {
     const upload = this.takeFile(id);
     // Somebody has to send it again.
     if (profile.type === 'file' && !upload) return Promise.reject(new Failure('interrupted'));
+    // Another file may bring other channels, from whoever made it.
+    if (upload) {
+      this.set({ allowed: this.state.allowed.filter((server) => !server.startsWith(`${id} `)) });
+    }
     // The list that the user asked for does not wait for another one.
     this.running?.controller.abort();
+    if (this.guiding) this.stopGuide(this.guiding.profile);
     const controller = new AbortController();
     const result = this.run(profile, controller, upload);
     this.running = { profile: id, controller, result };
@@ -300,8 +403,7 @@ export class Lists {
 
   /** Writes down the updates that are not finished, for the next opening. */
   private noteUnfinished(): void {
-    const lines = [...this.unfinished].map(([profile, at]) => `${at} ${profile}`);
-    writeSetting('unfinished', lines.length > 0 ? lines.join('\n') : null);
+    writeTimes('unfinished', this.unfinished);
   }
 
   /** An update got to its end, good or bad, without closing the app. */
@@ -359,6 +461,7 @@ export class Lists {
       }
       this.set(outcome);
       if (this.running?.profile !== id) this.finish(id);
+      if (!this.isBusy()) this.refreshGuide();
     }
   }
 
@@ -396,5 +499,143 @@ export class Lists {
     const pause = last.failures > 1 ? PAUSE_MS : RETRY_MS;
     if (!online && Math.abs(now - last.at) < pause) return;
     this.update(current).catch(() => undefined);
+  }
+
+  private noteGuide(id: string, at: number | null): void {
+    if (at === null) this.guideTries.delete(id);
+    else this.guideTries.set(id, at);
+    writeTimes('guides', this.guideTries);
+  }
+
+  /** Tells whether a download would dispute the TV with the picture. */
+  waitFor(isBusy: () => boolean): () => void {
+    this.isBusy = isBusy;
+    return () => {
+      this.isBusy = () => false;
+    };
+  }
+
+  /** Gives up the guide that is on its way, which may come another time. */
+  private stopGuide(id: string): void {
+    if (this.guiding?.profile !== id) return;
+    this.guiding.controller.abort();
+    this.guiding = null;
+    this.noteGuide(id, null);
+  }
+
+  /**
+   * Downloads the guide of the list in use if it is time. The try is written
+   * down before it starts: if it was what closed the app, it would close it
+   * again every time.
+   */
+  refreshGuide(now = Date.now()): void {
+    const { status, current, catalog, guide, profiles } = this.state;
+    const profile = profiles.find(({ id }) => id === current);
+    if (status !== 'ready' || !profile || !catalog || this.running || this.guiding) return;
+    if (guideAddress(profile, catalog.manifest) === '') return;
+    const tried = this.guideTries.get(profile.id) ?? null;
+    // Without a try, the address of the guide may be another one.
+    if (tried !== null) {
+      const age = guide ? Math.abs(now - guide.manifest.updatedAt) : Infinity;
+      if (age < GUIDE_AGE_MS || Math.abs(now - tried) < GUIDE_PAUSE_MS) return;
+      // Who updates the list by hand does the same with the guide.
+      if (profile.refresh === 'manual' && catalog.manifest.updatedAt < tried) return;
+    }
+    const controller = new AbortController();
+    const guiding = { profile: profile.id, controller };
+    this.guiding = guiding;
+    this.noteGuide(profile.id, now);
+    void this.opened
+      .importGuide(profile, { signal: controller.signal })
+      // Without it, the channels go on with what the panel says, or nothing.
+      .catch(() => undefined)
+      // A failure for lack of space takes the guides away.
+      .then(() => this.reopenGuide())
+      .catch(() => undefined)
+      .then(() => {
+        if (this.guiding === guiding) this.guiding = null;
+      });
+  }
+
+  private forgetAsked(id: string): void {
+    for (const key of this.asked.keys()) {
+      if (key.startsWith(`${id} `)) this.asked.delete(key);
+    }
+  }
+
+  /**
+   * The programmes of a channel. With `ask`, a panel is asked for what the
+   * guide does not have: one request, so only for the channel in focus.
+   */
+  async programmes(channel: Channel, { ask = false, now = Date.now() } = {}) {
+    const { guide, current, profiles } = this.state;
+    let found = NO_PROGRAMMES;
+    if (guide) {
+      found = await guide.programmes(channel).catch((error: unknown) => {
+        if (toFailure(error).code === 'outdated') this.reopenGuide().catch(() => undefined);
+        return NO_PROGRAMMES;
+      });
+    }
+    const profile = profiles.find(({ id }) => id === current);
+    if (!ask || profile?.type !== 'xtream' || found.some(({ stop }) => stop > now)) return found;
+    const key = `${profile.id} ${channel.id}`;
+    const known = this.asked.get(key);
+    if (known && Math.abs(now - known.at) < ASKED_MS) return known.found;
+    const answer: Promise<readonly Programme[]> = this.opened
+      .channelGuide(profile, channel.id)
+      .catch((): readonly Programme[] => {
+        // It is not an answer: the next time may have one.
+        if (this.asked.get(key)?.found === answer) this.asked.delete(key);
+        return NO_PROGRAMMES;
+      });
+    this.asked.delete(key);
+    this.asked.set(key, { at: now, found: answer });
+    const [oldest] = this.asked.keys();
+    if (this.asked.size > MAX_ASKED && oldest !== undefined) this.asked.delete(oldest);
+    return answer;
+  }
+
+  /**
+   * Whether a channel may play without the user asking for it. A list from the
+   * internet must not make the TV call the devices of the home by itself.
+   */
+  mayPreview(channel: Channel): boolean {
+    const profile = this.state.profiles.find(({ id }) => id === this.state.current);
+    if (!profile) return false;
+    if (!isLocal(channel.url) || isLocal(profile.address)) return true;
+    return this.state.allowed.includes(serverOf(profile, channel));
+  }
+
+  /** The user was told where it comes from and pressed OK, which also counts for the others of that server. */
+  allow(channel: Channel): void {
+    const profile = this.state.profiles.find(({ id }) => id === this.state.current);
+    if (!profile || this.mayPreview(channel)) return;
+    this.set({ allowed: [...this.state.allowed, serverOf(profile, channel)] });
+  }
+
+  /**
+   * What the player needs to show a channel of the list in use. `output` is for
+   * trying another format before it is the one of the list.
+   */
+  targetOf(channel: Channel, output?: Profile['output']): Target | null {
+    const saved = this.state.profiles.find(({ id }) => id === this.state.current);
+    if (!saved) return null;
+    const profile = output ? { ...saved, output } : saved;
+    const address = profile.type === 'xtream' ? liveUrl(profile, channel.id) : channel.url;
+    const [path = ''] = address.split(/[?#]/);
+    return {
+      // The address may carry the account, so only its hash goes around.
+      id: hash([profile.id, profile.userAgent, address].join(' ')),
+      open: async (_signal, again) => ({
+        url: await this.opened.streamAddress(profile, address, again),
+        hasReserve: !HLS.test(path) && !FILE.test(path),
+      }),
+      diagnose: (stream, signal) =>
+        diagnose(profile, address, stream, signal, {
+          readNetwork,
+          test: (tested, stop) => this.opened.test(tested, stop),
+          probe,
+        }),
+    };
   }
 }

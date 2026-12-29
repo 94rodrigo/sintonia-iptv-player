@@ -5,7 +5,6 @@ import { Card, Row } from '../../components/Row';
 import { TextField } from '../../components/TextField';
 import { ChannelMark } from '../../components/ChannelMark';
 import { channels, movies, series, type Title } from '../content';
-import { useDemo } from '../DemoState';
 import { useFormat } from '../../format';
 import { useNavigation, useScreenState, type TitleKind } from '../../navigation';
 
@@ -30,7 +29,6 @@ function search<T extends { name: string }>(items: readonly T[], query: string):
 export function SearchScreen() {
   const { t } = useTranslation();
   const { go } = useNavigation();
-  const { setLastChannel } = useDemo();
   const format = useFormat();
   const [text, setText] = useScreenState('query', '');
   const query = simplify(text.trim());
@@ -77,10 +75,7 @@ export function SearchScreen() {
                 focusId={`channel:${channel.id}`}
                 title={channel.name}
                 art={channel.art}
-                onClick={() => {
-                  setLastChannel(channel.id);
-                  go({ screen: 'watch-live', channel: channel.id });
-                }}
+                onClick={() => go({ screen: 'soon', name: channel.name })}
               >
                 <ChannelMark name={channel.name} />
               </Card>

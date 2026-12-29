@@ -513,6 +513,93 @@ test('the proxy rewrites a playlist that the player asked for in parts', () =>
       }),
   ));
 
+test('the proxy recognizes a playlist by how it begins, whatever its type', () =>
+  withProxy(
+    (request, response) => {
+      response.writeHead(200, { 'Content-Type': 'video/mp2t' });
+      if (request.url === '/short') response.end('G');
+      else if (request.url === '/empty') response.end();
+      else {
+        // In pieces, with the mark that some files begin with.
+        response.write(Buffer.from([0xef, 0xbb]));
+        setTimeout(() => response.write(Buffer.from([0xbf, 0x23, 0x45])), 20);
+        setTimeout(() => response.end('XTM3U\nhttp%3A%2F%2F192.168.0.1%2Fx\n'), 40);
+      }
+    },
+    ({ port, route, prefix }) =>
+      call(port, { path: route('/list') })
+        .then(({ text, headers }) => {
+          assert.strictEqual(headers['content-type'], 'application/vnd.apple.mpegurl');
+          const address = text.split('\n')[1];
+          // An address inside another one stays a name in the server of the list.
+          assert.ok(address.startsWith(prefix + '2/http%3A%2F%2F127.0.0.1'), address);
+          return call(port, { path: route('/short') });
+        })
+        .then(({ text, headers }) => {
+          assert.strictEqual(text, 'G');
+          assert.strictEqual(headers['content-type'], 'video/mp2t');
+          return call(port, { path: route('/empty') });
+        })
+        .then(({ status, text }) => {
+          assert.strictEqual(status, 200);
+          assert.strictEqual(text, '');
+        }),
+  ));
+
+test('the proxy limits a playlist whatever its success is called, and asks again once', () => {
+  let asked = 0;
+  return withProxy(
+    (request, response) => {
+      asked += 1;
+      response.writeHead(Number(request.url.slice(1)), { 'Content-Type': 'video/mp2t' });
+      response.end('#EXTM3U\nhttp://192.168.0.1/x\n');
+    },
+    ({ port, route, prefix }) =>
+      call(port, { path: route('/203') })
+        .then(({ text }) => {
+          assert.strictEqual(text.split('\n')[1].indexOf(prefix), 0);
+          asked = 0;
+          return call(port, { path: route('/206'), headers: { Range: 'bytes=0-' } });
+        })
+        .then(({ status }) => {
+          assert.strictEqual(status, 502);
+          assert.strictEqual(asked, 2);
+        }),
+  );
+});
+
+test('the first address may also be kept away from the home', () =>
+  withProxy(
+    (request, response) => response.end('inside'),
+    ({ port, route }) => {
+      const at = (level) => route('/x').replace(/^(\/\w+)\//, '$1/' + level + '/');
+      return call(port, { path: at('0') })
+        .then(({ status }) => {
+          assert.strictEqual(status, 502);
+          return call(port, { path: at('data/0') });
+        })
+        .then(({ status }) => {
+          assert.strictEqual(status, 502);
+          return call(port, { path: at('data/2') });
+        })
+        .then(({ text }) => assert.strictEqual(text, 'inside'));
+    },
+  ));
+
+test('a proxy that nobody uses ends by itself', () => {
+  let ended = 0;
+  const proxy = createProxy({ userAgent: 'x', idle: 60, onIdle: () => (ended += 1) });
+  return proxy
+    .listen()
+    .then(() => sleep(40))
+    .then(() => assert.strictEqual(ended, 0))
+    .then(() => sleep(120))
+    .then(() => {
+      assert.strictEqual(ended, 1);
+      proxy.close();
+    });
+});
+
 test('the proxy gives a list of channels as it is, whatever its size', () => {
   const line = '#EXTINF:-1,Canal\nhttp://a.example.com/1.ts\n';
   const list = '#EXTM3U\n' + line.repeat(40000);

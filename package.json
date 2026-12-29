@@ -32,6 +32,8 @@
     "verify": "node scripts/verify.mjs",
     "test:service": ".cache/node8/package/bin/node service/test/run.js",
     "tools": "node scripts/get-chromium68.mjs && node scripts/get-node8.mjs",
+    "live:rehearse": "node scripts/rehearse-live.mjs",
+    "provider": "node scripts/provider.mjs",
     "poc": "node scripts/poc.mjs",
     "poc:rehearse": "node scripts/rehearse-poc.mjs"
   },
