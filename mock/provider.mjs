@@ -12,6 +12,14 @@ export const SPECIAL_CHANNELS = {
   8: 'Cai a cada 20 s',
 };
 
+/** Films of the panel that show what can go right and wrong, by their place. */
+export const SPECIAL_MOVIES = {
+  0: 'Filme em MKV, com dois áudios',
+  1: 'Filme em MP4',
+  2: 'Filme fora do ar',
+  4: 'Filme em formato inválido',
+};
+
 const MAX_ITEMS = 200_000;
 const HOUR = 60 * 60 * 1000;
 const STEP = 200;
@@ -100,7 +108,7 @@ const movieItem = (index, count) => {
   const { name, logo, rating } = vary(index);
   return {
     num: index + 1,
-    name,
+    name: SPECIAL_MOVIES[index] ?? name,
     stream_type: 'movie',
     stream_id: 500_000 + index,
     stream_icon: logo,
@@ -116,7 +124,9 @@ const movieItem = (index, count) => {
 };
 
 const seriesItem = (index, count) => {
-  const { name, logo, rating, plot } = vary(index + 400_000);
+  const { name, logo, rating, plot: short } = vary(index + 400_000);
+  // The first one has more than any screen shows at once.
+  const plot = index === 0 ? words(randomFor(index), 220) : short;
   return {
     num: index + 1,
     name,

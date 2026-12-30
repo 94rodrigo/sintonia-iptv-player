@@ -1,3 +1,4 @@
+import type { Origin } from '../domain/marks';
 import { readSetting, writeSetting } from '../data/settings';
 
 /** Where a channel is. The place alone changes when the list is updated. */
@@ -11,6 +12,8 @@ export interface Place {
 export interface LastChannel extends Place {
   list: string;
   category: string | null;
+  /** Where it is in the list, when it was watched among the favorites. */
+  origin?: Origin | undefined;
   at: number;
 }
 
@@ -19,7 +22,8 @@ const isPlace = (value: Partial<LastChannel>): boolean =>
   Number.isInteger(value.index) &&
   typeof value.generation === 'number' &&
   typeof value.at === 'number' &&
-  (value.category === null || typeof value.category === 'string');
+  (value.category === null || typeof value.category === 'string') &&
+  (value.origin === undefined || Number.isInteger(value.origin?.index));
 
 /** For when the TV has no room to save it: it lasts until the app ends. */
 let unsaved: string | null = null;

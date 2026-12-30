@@ -66,7 +66,7 @@ Sobre a luz do foco: texto `--color-ink` (12,2:1), secundário `--color-ink-mute
 ### Magic Remote
 
 - Passar sobre um item move o foco para ele (`focus/pointer.ts`, um só lugar para o app todo). Não existe estilo `:hover`, para nunca haver dois itens destacados.
-- O ponteiro nunca rola a tela; a roda rola a área sob ele.
+- O ponteiro nunca rola a tela; a roda rola a área sob ele. Nas fileiras, há um ‹ e um › clicáveis nas pontas quando existem mais cartões daquele lado. As setas do controle não param neles.
 - Nas categorias, o ponteiro só destaca. A troca é no clique, para poder atravessá-las a caminho da lista.
 - Na lista de canais, os detalhes ao lado só mudam depois de 0,3 s sobre o mesmo canal. Assim o ponteiro chega a "Favoritar" sem trocar de canal no caminho.
 - O que está atrás de um painel não reage. Clicar fora do painel o fecha.
@@ -88,10 +88,14 @@ As setas param na moldura do campo, não no `<input>`, porque a TV abre o teclad
 | `data-scroll` (`x` ou `y`) e `data-scroll-section` | Área que rola para mostrar o item, com o título da seção |
 | `data-focus-id` | Item para onde Voltar devolve o foco |
 | `data-autofocus` | Onde o foco começa |
+| `data-stage-focus` | Sobre o vídeo: controles ou aviso que recebem o foco ao aparecer |
+
+**Conteúdo que chega depois** (`ui/navigation.tsx`): `useFocusOnArrival` põe o foco na tela que substitui a de espera, no item de antes se for uma volta. `useFocusOnLateArrival` devolve o foco a uma parte atrasada, como os episódios, se o usuário ainda estiver no item que a representou.
 
 ## Voltar
 
 - Uma pressão sobe um nível: fecha o painel ou diálogo, sai do teclado, volta à tela anterior com o mesmo item focado.
+- No vídeo com imagem, a primeira pressão recolhe os controles, também em pausa, e a seguinte sai. Enquanto o vídeo abre ou mostra um erro, sai direto. Mexer o ponteiro no segundo seguinte não traz os controles de volta, porque apertar Voltar balança o Magic Remote. Se eles voltarem só por causa do ponteiro, Voltar sai.
 - De qualquer seção do menu, vai ao Início. No Início, a TV assume.
 - Com alterações não salvas, pergunta antes de sair.
 
@@ -99,10 +103,17 @@ As setas param na moldura do campo, não no `<input>`, porque a TV abre o teclad
 
 - **Listas e grades** (`VirtualGrid`): desenham só o que aparece. O item ativo para na mesma altura, e o conteúdo desliza sob ele. Canal +/− pula uma página.
 - **Categoria, lista e detalhes** ficam lado a lado. As setas laterais trocam de coluna.
-- **Player:** os controles somem 6 s depois da última ação, e só com imagem na tela. Enquanto o canal abre ou reconecta, eles ficam. A primeira tecla só os traz de volta; as exceções são as que já agem sozinhas, como trocar de canal e avançar.
+- **Player:** os controles somem 6 s depois da última ação, ou com Voltar, e só com imagem na tela. Enquanto o canal abre ou reconecta, eles ficam. A primeira tecla só os traz de volta; as exceções são as que já agem sozinhas, como trocar de canal e avançar.
 - **Vídeo atrás da tela.** A imagem fica por baixo de tudo: nada com fundo pode cobrir o lugar dela (`VideoSlot`). A prévia não tem moldura.
 - **Estados do canal:** abrindo e reconectando usam o olho mágico no centro; uma parada curta, só um aviso no canto, com a última imagem à vista. Na prévia, o aviso fica sobre as iniciais do canal.
 - **Troca de canal:** ↑ é o próximo e ↓ o anterior, como Canal + e −. Depois do último vem o primeiro, também no dial. Com o Magic Remote, clicar em uma estação ou girar a roda sobre o dial troca de canal. Com um erro na tela, as setas continuam trocando.
+- **Início:** o último canal em destaque; abaixo, "Continuar assistindo", canais favoritos, e filmes e séries favoritos, até 20 por fileira. Fileira vazia não aparece. Sem nada disso, um convite para explorar a lista. Um cartão de "Continuar assistindo" abre direto no vídeo.
+- **Fileiras e cartões** (`Row`, `Card`): canal tem imagem deitada (320 × 180); filme e série, em pé (220 × 300). O nome ocupa até duas linhas de 26 px. O que é preciso saber para escolher vem abaixo: programa, ano, episódio e minutos que faltam.
+- **Página do filme:** pôster à esquerda; nome em até duas linhas, dados, ação principal, sinopse e elenco. Se já começou, a ação é "Continuar de 0:42", ao lado de "Do início".
+- **Página da série:** a ação principal já é o episódio certo. Abaixo, temporadas e episódios lado a lado, como categorias e canais: a seta troca a temporada, e OK entra nos episódios. "Sobre a série" abre o texto completo num painel, que ↑ e ↓ rolam com o foco parado em "Fechar". OK antes de os episódios chegarem mostra "Abrindo" e vale enquanto o foco ficar no botão.
+- **Player de filmes:** ← e → andam 10 s por toque e 30 s com a tecla segurada, e a linha do tempo muda na hora. Com os controles ocultos, OK pausa. Pausado, eles só somem com Voltar. No fim, volta à página, com o próximo episódio em destaque. Se a TV não voltar ao ponto, um aviso diz que o vídeo recomeçou.
+- **Favoritos:** o mesmo botão põe e tira. O que foi tirado fica na lista até sair da categoria.
+- **Busca:** resultados em fileiras, por tipo. Os anteriores ficam na tela até chegarem os novos, e o "Buscando" fica no canto, para nada se mover a cada letra. Quando há mais do que cabe, a ajuda do campo pede mais letras.
 - **Painel lateral** para escolhas durante o vídeo: controles, avisos e legendas passam para a área livre. O vídeo não muda de tamanho, e o painel cobre parte dele. O item em uso leva um ✓.
 - **Poucos valores** (`Choice`, com ‹ ›): os lados mudam o valor e OK passa ao próximo. O resultado aparece na hora.
 - **Linha que abre outra tela** termina com ›. **Liga/desliga** tem uma caixa.

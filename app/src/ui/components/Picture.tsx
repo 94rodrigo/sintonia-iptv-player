@@ -7,6 +7,26 @@ import { useListsState } from '../../state/ListsContext';
 const WAIT_MS = 150;
 const GIVE_UP_MS = 15_000;
 
+let watcher: IntersectionObserver | undefined;
+const watched = new Map<Element, () => void>();
+
+/** Rows have many cards beyond the edge, and most of them are never seen. */
+function whenInSight(element: Element, act: () => void): () => void {
+  if (typeof IntersectionObserver === 'undefined') {
+    act();
+    return () => undefined;
+  }
+  watcher ??= new IntersectionObserver((entries) => {
+    for (const { isIntersecting, target } of entries) if (isIntersecting) watched.get(target)?.();
+  });
+  watched.set(element, act);
+  watcher.observe(element);
+  return () => {
+    watched.delete(element);
+    watcher?.unobserve(element);
+  };
+}
+
 /**
  * Pictures that did not come, not to be asked for at each passage. Only their
  * hashes: an address may carry the account of a list, even one deleted since.
@@ -30,17 +50,21 @@ function Remote({ address, children }: { address: string; children: ReactNode })
   const [state, setState] = useState<'waiting' | 'asked' | 'ready' | 'failed'>('waiting');
   const image = useRef<HTMLImageElement>(null);
   useEffect(() => {
-    if (missing.has(hash(address))) return undefined;
-    const timer = setTimeout(() => setState('asked'), WAIT_MS);
-    return () => clearTimeout(timer);
+    if (missing.has(hash(address)) || !image.current) return undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = whenInSight(image.current, () => {
+      timer ??= setTimeout(() => setState('asked'), WAIT_MS);
+    });
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
   }, [address]);
   useEffect(() => {
     if (state !== 'asked') return undefined;
     const element = image.current;
-    const timer = setTimeout(() => {
-      noteMissing(address);
-      setState('failed');
-    }, GIVE_UP_MS);
+    // It may be the network: the next time, it is asked for again.
+    const timer = setTimeout(() => setState('failed'), GIVE_UP_MS);
     return () => {
       clearTimeout(timer);
       // Out of the page, it would still be downloaded, in front of the others.
@@ -50,11 +74,11 @@ function Remote({ address, children }: { address: string; children: ReactNode })
   return (
     <>
       {state !== 'ready' && children}
-      {(state === 'asked' || state === 'ready') && (
+      {state !== 'failed' && (
         <img
           ref={image}
           className={state === 'ready' ? 'picture' : 'picture picture--hidden'}
-          src={address}
+          src={state === 'waiting' ? undefined : address}
           alt=""
           decoding="async"
           referrerPolicy="no-referrer"

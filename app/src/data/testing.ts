@@ -3,8 +3,8 @@ import type { Server } from 'node:http';
 import { createServer, type RequestListener } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { emptyProfile, type Profile } from '../domain/profile';
-import { answer } from '../workers/answer';
-import type { ImportReply, ImportRequest } from './protocol';
+import { createReceiver } from '../workers/receive';
+import type { ImportReply, ImportRequest, SearchReply, SearchRequest } from './protocol';
 
 /** Starts a server on a free port and gives its address. */
 export async function listen(server: Server | RequestListener): Promise<{
@@ -26,17 +26,16 @@ export async function listen(server: Server | RequestListener): Promise<{
 /** Does the work of the real worker, in the same thread. */
 export function localWorker(): Worker {
   let stopped = false;
+  const receive = createReceiver((data) => {
+    if (!stopped) worker.onmessage?.({ data: structuredClone(data) });
+  });
   const worker = {
-    onmessage: null as ((event: { data: ImportReply }) => void) | null,
+    onmessage: null as ((event: { data: ImportReply | SearchReply }) => void) | null,
     onerror: null,
     terminate: () => {
       stopped = true;
     },
-    postMessage: (request: ImportRequest) => {
-      void answer(structuredClone(request), (data) => {
-        if (!stopped) worker.onmessage?.({ data: structuredClone(data) });
-      });
-    },
+    postMessage: (request: ImportRequest | SearchRequest) => receive(structuredClone(request)),
   };
   return worker as unknown as Worker;
 }

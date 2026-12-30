@@ -5,8 +5,8 @@ import {
   type GuideManifest,
   type Progress,
 } from '../data/importCatalog';
-import type { Library } from '../data/library';
-import { probe } from '../data/probe';
+import type { Library, Search } from '../data/library';
+import type { SearchReply } from '../data/protocol';
 import type { Connection } from '../data/provider';
 import { readSetting, writeSetting } from '../data/settings';
 import { isLocal, parseAddress } from '../domain/address';
@@ -22,12 +22,17 @@ import {
   type Profile,
 } from '../domain/profile';
 import { liveUrl } from '../domain/xtream';
-import { readNetwork } from '../platform/network';
 import type { Target } from '../player/target';
-import { diagnose } from './diagnosis';
 import { forgetChannel } from './lastChannel';
+import { NO_MARKS, type Marks } from './marks';
+import { targetFor } from './targets';
+import { Titles } from './titles';
 
-export type Catalog = CatalogReader<CatalogManifest>;
+/** What the screens read. The favorites answer in the same way. */
+export type Catalog = Pick<
+  CatalogReader<CatalogManifest>,
+  'manifest' | 'count' | 'items' | 'find' | 'episodes' | 'close'
+>;
 export type Guide = GuideReader<GuideManifest>;
 
 export interface Summary {
@@ -56,6 +61,8 @@ export interface ListsState {
   catalog: Catalog | null;
   /** The programme guide of the list in use, or null when there is none yet. */
   guide: Guide | null;
+  /** Favorites and what was watched, of the list in use. */
+  marks: Marks;
   importing: Importing | null;
   /** Why the last update of each list failed. */
   failures: Readonly<Record<string, FailureCode>>;
@@ -97,11 +104,18 @@ const GUIDE_AGE_MS = 12 * HOUR_MS;
 const GUIDE_PAUSE_MS = 3 * HOUR_MS;
 /** What a panel said of one channel. */
 const ASKED_MS = 10 * 60 * 1000;
+/** Reading all the names takes a while, and Back returns to the search. */
+const SEARCH_MS = 90 * 1000;
+
+interface OpenSearch {
+  catalog: Catalog;
+  search: Search | null;
+  /** Null while no screen is using it. */
+  listener: ((reply: SearchReply) => void) | null;
+  timer: ReturnType<typeof setTimeout> | undefined;
+}
 const MAX_ASKED = 100;
 
-/** HLS is up to the TV. Everything else may be MPEG-TS, which has a reserve. */
-const HLS = /\.m3u8$/i;
-const FILE = /\.(mp4|mkv|avi|mov|webm|mp3|aac)$/i;
 const NO_PROGRAMMES: readonly Programme[] = [];
 
 export function countOf({ categories }: CatalogManifest, kind: Kind): number {
@@ -133,7 +147,7 @@ function writeTimes(name: 'unfinished' | 'guides', times: ReadonlyMap<string, nu
 }
 
 /** With the address of the list, since another one was not allowed anything. */
-const serverOf = ({ id, address }: Profile, { url }: Channel): string =>
+const serverOf = ({ id, address }: Profile, { url }: Pick<Channel, 'url'>): string =>
   `${id} ${hash([address, parseAddress(url)?.host ?? ''].join(' '))}`;
 
 const without = <T>(record: Readonly<Record<string, T>>, key: string): Record<string, T> =>
@@ -147,6 +161,7 @@ export class Lists {
     current: null,
     catalog: null,
     guide: null,
+    marks: NO_MARKS,
     importing: null,
     failures: {},
     summaries: {},
@@ -164,9 +179,15 @@ export class Lists {
   private readonly guideTries = readTimes('guides');
   private guiding: { profile: string; controller: AbortController } | null = null;
   private readonly asked = new Map<string, { at: number; found: Promise<readonly Programme[]> }>();
+  private searching: OpenSearch | null = null;
   private readonly tries = new Map<string, { at: number; failures: number }>();
 
   private isBusy: () => boolean = () => false;
+  readonly titles = new Titles({
+    library: () => this.opened,
+    getState: () => this.state,
+    setMarks: (marks) => this.set({ marks }),
+  });
 
   constructor(private readonly openLibrary: () => Promise<Library>) {}
 
@@ -226,10 +247,16 @@ export class Lists {
     }
     const catalog = next === null ? null : await this.opened.catalog(next);
     const guide = next === null ? null : await this.opened.guide(next);
+    const marks = await this.titles.read(next);
     const old = this.state;
-    this.set({ profiles, current: next, catalog, guide });
+    this.set({ profiles, current: next, catalog, guide, marks });
     old.catalog?.close();
     old.guide?.close();
+    this.refreshMarks();
+  }
+
+  private refreshMarks(): void {
+    this.titles.refresh().catch(() => undefined);
   }
 
   /**
@@ -238,6 +265,8 @@ export class Lists {
    */
   keepStreams(visible: boolean): void {
     const { current, profiles } = this.state;
+    // Nobody is looking at it, so it only takes memory.
+    if (!visible && this.searching?.listener === null) this.endSearch();
     this.library?.prepareStreams(visible ? profiles.find(({ id }) => id === current) : undefined);
   }
 
@@ -273,6 +302,7 @@ export class Lists {
     }
     this.set({ catalog });
     old?.close();
+    this.refreshMarks();
     return true;
   }
 
@@ -303,6 +333,10 @@ export class Lists {
         this.noteGuide(id, null);
       }
       await this.reload();
+      // The library also changed the favorites.
+      if (old && !isSameList(old, profile)) {
+        await this.titles.reread(id).catch(() => undefined);
+      }
     } catch (error) {
       throw toFailure(error);
     }
@@ -421,6 +455,7 @@ export class Lists {
     const { id } = profile;
     const { signal } = controller;
     const now = Date.now();
+    if (this.searching?.listener === null) this.endSearch();
     const failed = this.tries.get(id)?.failures ?? 0;
     this.tries.set(id, { at: now, failures: failed });
     this.unfinished.set(id, now);
@@ -441,7 +476,10 @@ export class Lists {
         summaries: { ...this.state.summaries, [id]: summaryOf(manifest) },
       };
       this.tries.set(id, { at: now, failures: 0 });
-      if (this.state.current === id) await this.reopen();
+      if (this.state.current === id) {
+        await this.reopen();
+        await this.titles.reread(id).catch(() => undefined);
+      }
       return manifest;
     } catch (error) {
       const known = toFailure(error);
@@ -599,7 +637,7 @@ export class Lists {
    * Whether a channel may play without the user asking for it. A list from the
    * internet must not make the TV call the devices of the home by itself.
    */
-  mayPreview(channel: Channel): boolean {
+  mayPreview(channel: Pick<Channel, 'url'>): boolean {
     const profile = this.state.profiles.find(({ id }) => id === this.state.current);
     if (!profile) return false;
     if (!isLocal(channel.url) || isLocal(profile.address)) return true;
@@ -607,7 +645,7 @@ export class Lists {
   }
 
   /** The user was told where it comes from and pressed OK, which also counts for the others of that server. */
-  allow(channel: Channel): void {
+  allow(channel: Pick<Channel, 'url'>): void {
     const profile = this.state.profiles.find(({ id }) => id === this.state.current);
     if (!profile || this.mayPreview(channel)) return;
     this.set({ allowed: [...this.state.allowed, serverOf(profile, channel)] });
@@ -622,20 +660,42 @@ export class Lists {
     if (!saved) return null;
     const profile = output ? { ...saved, output } : saved;
     const address = profile.type === 'xtream' ? liveUrl(profile, channel.id) : channel.url;
-    const [path = ''] = address.split(/[?#]/);
+    return targetFor(() => this.opened, profile, address);
+  }
+
+  /** Looks for names in the list in use, until it is closed. */
+  openSearch(onReply: (reply: SearchReply) => void): Search | null {
+    const { current, catalog } = this.state;
+    if (current === null || !catalog) return null;
+    if (this.searching?.catalog !== catalog) this.endSearch();
+    if (!this.searching) {
+      const searching: OpenSearch = { catalog, search: null, listener: null, timer: undefined };
+      this.searching = searching;
+      searching.search = this.opened.openSearch(current, (reply) => {
+        const { listener } = searching;
+        // It does not answer any more: the next one begins again.
+        if (reply.type === 'failed' && this.searching === searching) this.endSearch();
+        listener?.(reply);
+      });
+    }
+    const { searching } = this;
+    clearTimeout(searching.timer);
+    searching.listener = onReply;
     return {
-      // The address may carry the account, so only its hash goes around.
-      id: hash([profile.id, profile.userAgent, address].join(' ')),
-      open: async (_signal, again) => ({
-        url: await this.opened.streamAddress(profile, address, again),
-        hasReserve: !HLS.test(path) && !FILE.test(path),
-      }),
-      diagnose: (stream, signal) =>
-        diagnose(profile, address, stream, signal, {
-          readNetwork,
-          test: (tested, stop) => this.opened.test(tested, stop),
-          probe,
-        }),
+      ask: (query) => searching.search?.ask(query),
+      close: () => {
+        if (searching.listener !== onReply) return;
+        searching.listener = null;
+        searching.timer = setTimeout(() => {
+          if (this.searching === searching) this.endSearch();
+        }, SEARCH_MS);
+      },
     };
+  }
+
+  private endSearch(): void {
+    clearTimeout(this.searching?.timer);
+    this.searching?.search?.close();
+    this.searching = null;
   }
 }

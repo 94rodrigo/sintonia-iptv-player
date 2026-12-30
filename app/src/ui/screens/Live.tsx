@@ -21,7 +21,7 @@ import { VirtualGrid } from '../components/VirtualGrid';
 import { useFormat, useNow } from '../format';
 import { useNavigation, useScreenState, useScreenUpdate } from '../navigation';
 import { usePlayer, usePlayerState, useScreen, VideoSlot } from '../PlayerContext';
-import { NothingHere, useCategory } from './Browse';
+import { NoFavorites, NothingHere, useCategory } from './Browse';
 
 const WAITING = {
   tuning: 'live.opening',
@@ -105,8 +105,16 @@ function Picture({ channel, mayStart }: PictureProps) {
   );
 }
 
-function Preview({ channel, mayStart, onWatch }: PictureProps & { onWatch: () => void }) {
+interface PreviewProps extends PictureProps {
+  onWatch: () => void;
+  onFavorite: () => void;
+}
+
+function Preview({ channel, mayStart, onWatch, onFavorite }: PreviewProps) {
   const { t } = useTranslation();
+  const isFavorite = useListsState(({ marks }) =>
+    marks.channels.some(({ id }) => id === channel?.id),
+  );
   const format = useFormat();
   const now = useNow();
   const programmes = useProgrammes(channel, true);
@@ -135,6 +143,9 @@ function Preview({ channel, mayStart, onWatch }: PictureProps & { onWatch: () =>
           <div className="actions actions--stacked">
             <Button icon="play" focusId="watch" onClick={onWatch}>
               {t('live.watch')}
+            </Button>
+            <Button icon="star" iconFilled={isFavorite} focusId="favorite" onClick={onFavorite}>
+              {t(isFavorite ? 'common.unfavorite' : 'common.favorite')}
             </Button>
           </div>
           {current?.description && <p className="preview__about">{current.description}</p>}
@@ -170,6 +181,7 @@ function spotIn(spots: Readonly<Record<string, Spot>>, place: string): Spot {
 function Channels({ catalog }: { catalog: Catalog }) {
   const { t } = useTranslation();
   const { go } = useNavigation();
+  const lists = useLists();
   const list = useListsState(({ current }) => current) ?? '';
   const screen = useScreen();
   const now = useNow();
@@ -187,9 +199,9 @@ function Channels({ catalog }: { catalog: Catalog }) {
       [`grid:channels:${place}`]: index,
     };
   });
-  const { categories, category, chosen, setCategory } = useCategory(catalog, 'channels');
+  const { categories, category, chosen, setCategory, source } = useCategory(catalog, 'channels');
   const [spots, setSpots] = useScreenState<Record<string, Spot>>('spots', {});
-  const { count, itemAt, failure, show } = useItems(catalog, 'channels', category);
+  const { count, itemAt, failure, show } = useItems(source, 'channels', category);
   const place = category ?? '';
   // The category left the list, perhaps with another name, and not the channel.
   const isGone = chosen !== null && category === null;
@@ -209,7 +221,7 @@ function Channels({ catalog }: { catalog: Catalog }) {
   const [isChoosing, setChoosing] = useState(true);
   const { generation } = catalog.manifest;
   const channel = useChannel({
-    catalog,
+    catalog: source,
     category,
     spot: position === saved.index ? saved : { ...saved, index: position },
     itemAt,
@@ -222,7 +234,11 @@ function Channels({ catalog }: { catalog: Catalog }) {
     screen.setShown(list, wanted);
     go({ screen: 'watch-live', list, category, index, id: wanted.id, generation });
   };
-  if (count === 0) return <NothingHere kind="channels" />;
+  const favorite = () => {
+    if (channel)
+      lists.titles.toggleFavorite('channels', channel, { category, index: position, generation });
+  };
+  if (catalog.count('channels') === 0) return <NothingHere kind="channels" />;
   if (failure) return <BrokenCatalog />;
   return (
     <div
@@ -233,30 +249,40 @@ function Channels({ catalog }: { catalog: Catalog }) {
       <Categories
         categories={categories}
         current={category}
-        autoFocus={false}
+        autoFocus={count === 0}
         onChange={setCategory}
       />
-      <div className="browse__channels">
-        <VirtualGrid
-          key={place}
-          name={`channels:${place}`}
-          focusId="channels"
-          label={t('live.channels')}
-          count={count}
-          rowHeight={104}
-          visibleRows={8}
-          restingRow={3}
-          autoFocus
-          initial={position}
-          chosen={position}
-          restMs={300}
-          onShow={show}
-          onActive={(index) => move({ index, id: itemAt(index)?.id ?? '', generation })}
-          onSelect={watch}
-          renderItem={(index) => <ChannelRow channel={itemAt(index)} index={index} now={now} />}
-        />
-      </div>
-      <Preview channel={channel} mayStart={isChoosing} onWatch={() => watch(position)} />
+      {count === 0 && <NoFavorites kind="channels" />}
+      {count > 0 && (
+        <>
+          <div className="browse__channels">
+            <VirtualGrid
+              key={place}
+              name={`channels:${place}`}
+              focusId="channels"
+              label={t('live.channels')}
+              count={count}
+              rowHeight={104}
+              visibleRows={8}
+              restingRow={3}
+              autoFocus
+              initial={position}
+              chosen={position}
+              restMs={300}
+              onShow={show}
+              onActive={(index) => move({ index, id: itemAt(index)?.id ?? '', generation })}
+              onSelect={watch}
+              renderItem={(index) => <ChannelRow channel={itemAt(index)} index={index} now={now} />}
+            />
+          </div>
+          <Preview
+            channel={channel}
+            mayStart={isChoosing}
+            onWatch={() => watch(position)}
+            onFavorite={favorite}
+          />
+        </>
+      )}
     </div>
   );
 }

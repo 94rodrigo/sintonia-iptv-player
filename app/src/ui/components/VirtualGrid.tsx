@@ -29,6 +29,8 @@ interface Props {
    * its way, so it only chooses by clicking. This is the chosen item.
    */
   chosen?: number;
+  /** Where an update took the active item. Each object moves the list once. */
+  moved?: { index: number } | null;
   /** With `chosen`: the pointer also chooses by resting this long on an item. */
   restMs?: number;
   autoFocus?: boolean;
@@ -57,6 +59,7 @@ export function VirtualGrid({
   restingRow = 1,
   initial = 0,
   chosen,
+  moved = null,
   restMs,
   autoFocus = false,
   focusId,
@@ -82,6 +85,15 @@ export function VirtualGrid({
   useEffect(() => {
     if (chosen !== undefined) setSaved(chosen);
   }, [chosen, setSaved]);
+
+  const [followed, setFollowed] = useState(moved);
+  if (moved !== followed) {
+    setFollowed(moved);
+    if (moved) setTop(restingTop(limit(moved.index, count - 1)));
+  }
+  useEffect(() => {
+    if (moved) setSaved(moved.index);
+  }, [moved, setSaved]);
 
   const resting = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(resting.current), []);

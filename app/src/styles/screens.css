@@ -224,12 +224,20 @@
   margin-top: var(--space-5);
 }
 
-/* Home. The room at the end lets the last row go up without cutting the one before. */
 .home {
   overflow: hidden;
   height: 876px;
   margin: 0 -16px;
-  padding: 0 16px 140px;
+  padding: 0 16px;
+}
+
+/* Lets the last row go up without cutting the one before. */
+.home__end {
+  height: 400px;
+}
+
+.home__end--low {
+  height: 560px;
 }
 
 .hero {
@@ -244,6 +252,19 @@
   grid-row: 1;
   grid-column: 2;
   height: 400px;
+}
+
+.hero__picture > .mark,
+.title__poster > .mark {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  font-size: var(--font-size-display);
+}
+
+/* What is on now arrives later, and the buttons stay where they are. */
+.hero__now {
+  min-height: 176px;
 }
 
 .hero__text {
@@ -525,31 +546,56 @@
 /* One movie or series */
 .title {
   display: grid;
-  grid-template-columns: 520px 1fr;
+  grid-template-columns: 440px 1fr;
   gap: 0 var(--space-8);
-  align-items: center;
+  align-items: start;
   height: 100%;
   padding: var(--safe-y) var(--safe-x);
 }
 
 .title__poster {
-  height: 780px;
+  height: 660px;
+  margin-top: var(--space-8);
+}
+
+/* From the top: what arrives later only pushes what is below it. */
+.title__text {
+  min-width: 0;
+  padding-top: 52px;
+}
+
+.title--series .title__text {
+  padding-top: 0;
 }
 
 .title__name {
+  display: -webkit-box;
+  overflow: hidden;
   font-size: var(--font-size-display);
   font-weight: 600;
-  line-height: 1.1;
+  line-height: 1.15;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .title__facts {
   display: flex;
+  overflow: hidden;
+  height: 44px;
   margin: var(--space-2) 0 var(--space-4);
   color: var(--color-text-muted);
 }
 
 .title__facts > span {
+  flex: none;
   margin-right: var(--space-4);
+  white-space: nowrap;
+}
+
+.title__facts > .title__genre {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .title__synopsis {
@@ -561,6 +607,47 @@
   margin-top: var(--space-5);
 }
 
+.title__people {
+  overflow: hidden;
+  max-width: 1000px;
+  margin-top: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Whole lines of 44px, also after each press of the arrows. */
+.about {
+  overflow: hidden;
+  height: 704px;
+  line-height: 44px;
+}
+
+.about__names {
+  margin-top: 44px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+}
+
+.about__more {
+  display: flex;
+  align-items: center;
+  height: 64px;
+}
+
+.title__waiting {
+  max-width: 1000px;
+  height: 180px;
+  margin-top: var(--space-5);
+}
+
+.title--series .title__waiting {
+  max-width: 1200px;
+  height: 80px;
+  margin-top: var(--space-2);
+}
+
 .title__text > .scale {
   max-width: 640px;
   margin-bottom: var(--space-4);
@@ -569,11 +656,11 @@
 .title--series {
   grid-template-rows: 300px 1fr;
   grid-template-columns: 200px 1fr;
-  align-items: start;
 }
 
 .title--series .title__poster {
   height: 300px;
+  margin-top: 0;
 }
 
 .title--series .title__name {
@@ -591,9 +678,32 @@
   -webkit-line-clamp: 2;
 }
 
+.title__episodes {
+  grid-column: 1 / -1;
+}
+
+.title__episodes > .skeleton,
+.episodes__none {
+  padding-top: var(--space-5);
+}
+
+.episodes__problem {
+  font-size: var(--font-size-heading);
+  font-weight: 600;
+}
+
+.episodes__none > .actions {
+  margin-top: var(--space-3);
+}
+
+.episodes__part {
+  flex: none;
+  width: 200px;
+  margin-left: var(--space-4);
+}
+
 .episodes {
   display: grid;
-  grid-column: 1 / -1;
   grid-template-columns: 400px 1fr;
   gap: var(--space-6);
   padding-top: var(--space-5);
@@ -605,21 +715,24 @@
   height: 632px;
 }
 
-.episodes__list .option__value {
-  width: 200px;
+/* Search */
+
+.results__wait {
+  height: 80px;
 }
 
-/* Search */
+/* In the corner, so that the results under the field do not move. */
+.results__wait--beside {
+  position: absolute;
+  top: 286px;
+  right: var(--safe-x);
+}
+
 .results {
   overflow: hidden;
   height: 690px;
   margin: 0 -16px;
-  padding: 0 16px 360px;
-}
-
-/* Two whole rows fit under the field. */
-.results .card__picture {
-  height: 164px;
+  padding: 0 16px 370px;
 }
 
 /* Lists of rows */

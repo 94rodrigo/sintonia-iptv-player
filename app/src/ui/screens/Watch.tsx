@@ -2,22 +2,23 @@ import { useEffect, useRef, useState, type KeyboardEvent, type WheelEvent } from
 import { useTranslation } from 'react-i18next';
 import type { Channel } from '../../domain/catalog';
 import { nowAndNext } from '../../domain/guide';
+import { FAVORITES } from '../../domain/marks';
 import type { Profile } from '../../domain/profile';
 import { KEY } from '../../platform/keys';
-import type { AudioTrack } from '../../player/media';
 import type { Problem } from '../../player/target';
 import { writeLastChannel, type Place } from '../../state/lastChannel';
 import type { Catalog } from '../../state/lists';
+import { useSource } from '../../state/favorites';
 import { useLists, useListsState } from '../../state/ListsContext';
 import { useChannel, type Spot } from '../../state/useChannel';
 import { useItems } from '../../state/useItems';
 import { useProgrammes } from '../../state/useProgrammes';
+import { AudioPanel } from '../components/AudioPanel';
 import { Button } from '../components/Button';
 import { ChannelRow } from '../components/ChannelRow';
 import { Dial } from '../components/Dial';
 import { Icon } from '../components/Icon';
 import { ErrorMessage, Message, type ErrorAction } from '../components/Message';
-import { Option } from '../components/Option';
 import { Panel } from '../components/Overlay';
 import { useControls, useStageFocus } from '../components/stage';
 import { TuningEye } from '../components/TuningEye';
@@ -25,50 +26,9 @@ import { VirtualGrid } from '../components/VirtualGrid';
 import { useFormat, useNow } from '../format';
 import { useNavigation, useScreenState, useScreenUpdate } from '../navigation';
 import { usePlayer, usePlayerState, useScreen, VideoSlot } from '../PlayerContext';
-import { languageKey } from './languages';
 
 /** Channels read on each side of the one that is playing. */
 const AROUND = 6;
-
-/** What each one is called. Two in the same language are told apart by a number. */
-function useAudioNames(tracks: readonly AudioTrack[]): string[] {
-  const { t } = useTranslation();
-  const names = tracks.map(({ language, label }, index) => {
-    const key = languageKey(language) ?? languageKey(label);
-    return key ? t(`languages.${key}`) : label || t('player.audioTrack', { number: index + 1 });
-  });
-  return names.map((name, index) => {
-    const isAlone = names.indexOf(name) === names.lastIndexOf(name);
-    const place = names.slice(0, index + 1).filter((other) => other === name).length;
-    return isAlone ? name : `${name} (${place})`;
-  });
-}
-
-function AudioPanel({ tracks, onClose }: { tracks: readonly AudioTrack[]; onClose: () => void }) {
-  const { t } = useTranslation();
-  const player = usePlayer();
-  const names = useAudioNames(tracks);
-  const enabled = Math.max(
-    0,
-    tracks.findIndex((track) => track.enabled),
-  );
-  return (
-    <Panel title={t('player.audio')} onClose={onClose}>
-      <div role="radiogroup" aria-label={t('player.audio')} data-focus-group="">
-        {tracks.map((_, index) => (
-          <Option
-            // Two of them may have the same name.
-            key={index}
-            title={names[index] ?? ''}
-            checked={index === enabled}
-            autoFocus={index === enabled}
-            onClick={() => player.chooseAudio(index)}
-          />
-        ))}
-      </div>
-    </Panel>
-  );
-}
 
 interface ChannelPanelProps {
   title: string;
@@ -134,6 +94,7 @@ function Watching({ catalog, list, category: asked, place }: WatchProps) {
   const { t } = useTranslation();
   const { back, openLists } = useNavigation();
   const lists = useLists();
+  const { titles } = lists;
   const player = usePlayer();
   const playing = usePlayerState();
   const screen = useScreen();
@@ -142,10 +103,13 @@ function Watching({ catalog, list, category: asked, place }: WatchProps) {
   const profile = useListsState(({ profiles }) => profiles.find(({ id }) => id === list));
   const { generation, categories } = catalog.manifest;
   const own = categories.channels.find(({ id }) => id === asked);
-  const category = own ? own.id : null;
-  const { count, itemAt, show } = useItems(catalog, 'channels', category);
+  const isFavorites =
+    useListsState(({ marks }) => marks.channels.length > 0) && asked === FAVORITES;
+  const category = isFavorites ? asked : own ? own.id : null;
+  const source = useSource(catalog, 'channels', category);
+  const { count, itemAt, show } = useItems(source, 'channels', category);
   // The dial goes around, so the other end of the list is also near.
-  const { itemAt: farAt, show: showFar } = useItems(catalog, 'channels', category);
+  const { itemAt: farAt, show: showFar } = useItems(source, 'channels', category);
   // Saved at each change, for when the TV ends the app.
   const [spot, setSpot] = useScreenState<Spot>('spot', {
     id: place.id,
@@ -154,7 +118,7 @@ function Watching({ catalog, list, category: asked, place }: WatchProps) {
   });
   const index = Math.max(0, Math.min(spot.index, count - 1));
   const channel = useChannel({
-    catalog,
+    catalog: source,
     category,
     spot: index === spot.index ? spot : { ...spot, index },
     itemAt,
@@ -196,8 +160,9 @@ function Watching({ catalog, list, category: asked, place }: WatchProps) {
   const channelId = channel?.id;
   useEffect(() => {
     if (channelId === undefined) return;
-    writeLastChannel({ list, category, id: channelId, index, generation, at: Date.now() });
-  }, [list, category, channelId, index, generation]);
+    const origin = category === FAVORITES ? titles.originOf('channels', channelId) : undefined;
+    writeLastChannel({ list, category, origin, id: channelId, index, generation, at: Date.now() });
+  }, [titles, list, category, channelId, index, generation]);
 
   const isMine = mayPlay && playing.target === targetId;
   const status = isMine && playing.status !== 'idle' ? playing.status : 'tuning';
@@ -206,7 +171,7 @@ function Watching({ catalog, list, category: asked, place }: WatchProps) {
   const hasPicture = status === 'playing' || status === 'buffering';
   // The stream opened again with only one, or is still on its way.
   if (panel === 'audio' && audio.length < 2) setPanel(null);
-  const { stage, visible, wake } = useControls(panel !== null, hasPicture);
+  const { stage, visible, wake, onPointer } = useControls(panel !== null, hasPicture);
   const hasControls = visible && !problem && !needsOk;
   const content = problem ? `error:${problem}` : needsOk ? 'ask' : visible ? 'controls' : 'picture';
   useStageFocus(stage, content, panel !== null);
@@ -261,11 +226,12 @@ function Watching({ catalog, list, category: asked, place }: WatchProps) {
   // An M3U list has only one format, and in the others there are only two.
   const isLastFormat = problem === 'format' && (!isXtream || output !== undefined);
   const name = channel?.name ?? '';
+  const around = own ? own.name || t('common.uncategorized') : t('player.channelList');
 
   return (
     <main className={panel ? 'player player--panel' : 'player'} onKeyDown={onKeyDown}>
       <VideoSlot whole className="stage__video" />
-      <div className="stage" ref={stage} tabIndex={-1} onMouseMove={wake} onClick={wake}>
+      <div className="stage" ref={stage} tabIndex={-1} onMouseMove={onPointer} onClick={wake}>
         {needsOk && (
           <div className="stage__message" data-stage-focus="">
             <Message icon="home" title={t('live.atHome', { name })} detail={t('live.atHomeDetail')}>
@@ -343,7 +309,7 @@ function Watching({ catalog, list, category: asked, place }: WatchProps) {
       {panel === 'audio' && <AudioPanel tracks={audio} onClose={() => setPanel(null)} />}
       {panel === 'channels' && (
         <ChannelPanel
-          title={own ? own.name || t('common.uncategorized') : t('player.channelList')}
+          title={isFavorites ? t('common.favorites') : around}
           count={count}
           current={index}
           playing={channelId}

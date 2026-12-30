@@ -21,6 +21,8 @@ export interface Stream {
 export interface Target {
   /** The same one goes on playing when the screen changes. */
   id: string;
+  /** A film or episode, which has a beginning and an end. Otherwise, live TV. */
+  recorded?: boolean;
   /** `again` after a failure: what was prepared before may no longer work. */
   open: (signal: AbortSignal, again: boolean) => Promise<Stream>;
   /** Looks for the cause of a failure, starting with the network. */

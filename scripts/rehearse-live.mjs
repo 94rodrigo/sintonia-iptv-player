@@ -8,8 +8,9 @@ import { makeMedia, mediaDir } from './make-media.mjs';
 import { stageService } from './package-ipk.mjs';
 import { bridgeService } from './service-bridge.mjs';
 
-// Live TV with real channels (H.264), in the Chrome of this computer. It proves
-// the reconnection and the change of channels, not how the TV decodes.
+// Live TV and films in H.264, in the Chrome of this computer. It proves the
+// reconnection, the change of channels and where a film resumes, not how the TV
+// decodes.
 const root = path.resolve(import.meta.dirname, '..');
 const page = pathToFileURL(path.join(root, 'app/dist/index.html')).href;
 const output = path.join(root, 'build/rehearsal-live');
@@ -21,7 +22,7 @@ if (!existsSync(path.join(root, 'app/dist/index.html')) || !existsSync(CHROME)) 
 mkdirSync(output, { recursive: true });
 await makeMedia();
 
-const KEYS = { up: 38, down: 40, ok: 13, back: 461 };
+const KEYS = { left: 37, up: 38, right: 39, down: 40, ok: 13, back: 461 };
 
 /** A server that can fall and come back. */
 async function openServer() {
@@ -47,8 +48,8 @@ async function openServer() {
   };
 }
 
-/** Opens the app on a list, already in live TV. */
-async function rehearse(name, profile, steps) {
+/** Opens the app on a list, already in one of its sections. */
+async function rehearse(name, profile, steps, screen = 'live') {
   const server = await openServer();
   const browser = await openBrowser(CHROME, [
     '--disable-web-security',
@@ -73,7 +74,7 @@ async function rehearse(name, profile, steps) {
       at: Date.now(),
       stack: [
         { route: { screen: 'home' }, memory: [] },
-        { route: { screen: 'live' }, memory: [] },
+        { route: { screen }, memory: [] },
       ],
     });
     await tab.send('Page.navigate', { url: page });
@@ -187,7 +188,62 @@ async function cutAndReturn({ server, waitText, playing, shot, note }, seconds) 
   await playing(`volta depois de ${seconds} s fora`, 30);
 }
 
+/** Goes far into a film, loses the server, leaves, and takes it up again. */
+const film = (name, moves) => () =>
+  rehearse(
+    name,
+    panel,
+    async (tools) => {
+      const { waitText, press, playing, video, shot, note, server, text } = tools;
+      const near = async (what, place) => {
+        const { time } = await poll(video, ({ time }) => Math.abs(time - place) < 25, 200);
+        note(`${what}: em ${time.toFixed(1)} s, esperado perto de ${place.toFixed(1)} s`);
+        if (Math.abs(time - place) >= 25) throw new Error(`${what}: lugar errado`);
+      };
+      await waitText('Filme em MP4', 20);
+      for (const key of moves) await press(key);
+      await press('ok');
+      await waitText('Add to favorites');
+      await shot('pagina');
+      await press('ok');
+      await playing('do início');
+      for (let step = 0; step < 30; step += 1) await press('right');
+      await near('avanço de 5 min', 300);
+      await playing('depois do avanço');
+      await shot('avanco');
+      const ranges = server.requests.filter((url) => url.includes('/movie/')).length;
+      note(`${ranges} pedidos do filme até aqui`);
+      server.setDown(true);
+      for (let step = 0; step < 12; step += 1) await press('right');
+      await sleep(4000);
+      await shot('sem-servidor');
+      server.setDown(false);
+      await near('volta da queda', 425);
+      await playing('volta da queda', 40);
+      const { time: left } = await video();
+      // With the controls on the screen, the first one only sends them away.
+      if ((await text()).includes('Start over')) await press('back');
+      await press('back');
+      await waitText('Continue from');
+      await shot('continuar');
+      await press('ok');
+      await near('retomada', left);
+      await playing('retomada');
+      await press('ok');
+      await waitText('Play');
+      const { time: paused } = await video();
+      await sleep(1500);
+      const { time: still } = await video();
+      note(`pausa: andou ${(still - paused).toFixed(2)} s em 1,5 s`);
+      await press('ok');
+      await playing('depois da pausa');
+    },
+    'movies',
+  );
+
 const all = {
+  mp4: film('mp4', ['right']),
+  mkv: film('mkv', []),
   hls: () =>
     rehearse('hls', panel, async (tools) => {
       const { waitText, press, playing, shot } = tools;

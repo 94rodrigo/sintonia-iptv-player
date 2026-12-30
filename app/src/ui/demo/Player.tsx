@@ -1,38 +1,16 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { KEY } from '../../../platform/keys';
-import { Button } from '../../components/Button';
-import { Icon } from '../../components/Icon';
-import { Option } from '../../components/Option';
-import { Panel } from '../../components/Overlay';
-import { Scale } from '../../components/Scale';
-import { useControls, useStageFocus } from '../../components/stage';
-import { SubtitleLook, SubtitleText } from '../../components/Subtitles';
-import { Artwork } from '../Artwork';
-import { episodeOf, SUBTITLE_LINES, SUBTITLE_RESULTS, titlesOf } from '../content';
-import { useDemo } from '../DemoState';
-import { clock, useFormat } from '../../format';
-import type { TitleKind } from '../../navigation';
-
-function AudioPanel({ onClose }: { onClose: () => void }) {
-  const { t } = useTranslation();
-  const [track, setTrack] = useState<'portuguese' | 'original'>('portuguese');
-  return (
-    <Panel title={t('player.audio')} onClose={onClose}>
-      <div role="radiogroup" aria-label={t('player.audio')} data-focus-group="">
-        {(['portuguese', 'original'] as const).map((option) => (
-          <Option
-            key={option}
-            title={t(`player.audioTracks.${option}`)}
-            checked={option === track}
-            autoFocus={option === track}
-            onClick={() => setTrack(option)}
-          />
-        ))}
-      </div>
-    </Panel>
-  );
-}
+import { KEY, wakesControls } from '../../platform/keys';
+import { Button } from '../components/Button';
+import { Icon } from '../components/Icon';
+import { Option } from '../components/Option';
+import { Panel } from '../components/Overlay';
+import { Scale } from '../components/Scale';
+import { useControls, useStageFocus } from '../components/stage';
+import { SubtitleLook, SubtitleText } from '../components/Subtitles';
+import { Artwork } from './Artwork';
+import { FILM, SUBTITLE_LINES, SUBTITLE_RESULTS } from './content';
+import { clock, useFormat } from '../format';
 
 const SECOND = 1 / 60;
 const STEP = 10 * SECOND;
@@ -143,26 +121,16 @@ function SubtitlePanel({
   );
 }
 
-interface WatchProps {
-  kind: TitleKind;
-  id: number;
-  episode?: number;
-  restart?: boolean;
-}
-
-export function WatchScreen({ kind, id, episode: episodeId, restart = false }: WatchProps) {
+/** A film that does not exist, to judge the subtitles from the sofa. */
+export function SubtitleDemo() {
   const { t } = useTranslation();
-  const { progress, setProgress } = useDemo();
-  const title = titlesOf(kind)[id];
-  const episode = title && episodeId !== undefined ? episodeOf(title, episodeId) : undefined;
-  const total = episode?.minutes ?? title?.minutes ?? 0;
-  const key = episode ? `${kind}:${id}:${episode.id}` : `${kind}:${id}`;
-  const [position, setPosition] = useState(() => (restart ? 0 : (progress[key] ?? 0)));
+  const { name, minutes: total, art } = FILM;
+  const [position, setPosition] = useState(0);
   const [playing, setPlaying] = useState(true);
   const [subtitles, setSubtitles] = useState<SubtitleChoice>({ track: 1, delay: 0 });
-  const [panel, setPanel] = useState<'audio' | 'subtitles' | null>(null);
-  const { stage, visible, wake } = useControls(panel !== null || !playing, true);
-  useStageFocus(stage, visible ? 'controls' : 'picture', panel !== null);
+  const [panel, setPanel] = useState(false);
+  const { stage, visible, wake, onPointer } = useControls(panel, true, !playing);
+  useStageFocus(stage, visible ? 'controls' : 'picture', panel);
 
   useEffect(() => {
     if (!playing) return undefined;
@@ -173,21 +141,6 @@ export function WatchScreen({ kind, id, episode: episodeId, restart = false }: W
     return () => clearInterval(timer);
   }, [playing, total]);
 
-  const latest = useRef(position);
-  useEffect(() => {
-    latest.current = position;
-  }, [position]);
-  useEffect(
-    () => () => {
-      if (latest.current <= SECOND) return;
-      // Seen to the end: next time it starts over.
-      const finished = latest.current > total * 0.95;
-      setProgress(key, finished ? 0 : latest.current);
-    },
-    [key, setProgress, total],
-  );
-
-  if (!title) return null;
   const seek = (step: number) => {
     setPosition(Math.max(0, Math.min(total, position + step)));
     wake();
@@ -213,7 +166,7 @@ export function WatchScreen({ kind, id, episode: episodeId, restart = false }: W
     else if (onTimeline && keyCode === KEY.ok) {
       if (!repeat) toggle();
     } else if (visible || ![KEY.up, KEY.down].some((arrow) => arrow === keyCode)) {
-      wake();
+      if (wakesControls(keyCode)) wake();
       return;
     }
     wake();
@@ -223,8 +176,8 @@ export function WatchScreen({ kind, id, episode: episodeId, restart = false }: W
 
   return (
     <main className={panel ? 'player player--panel' : 'player'} onKeyDown={onKeyDown}>
-      <div className="stage" ref={stage} tabIndex={-1} onMouseMove={wake}>
-        <Artwork seed={title.art} />
+      <div className="stage" ref={stage} tabIndex={-1} onMouseMove={onPointer} onClick={wake}>
+        <Artwork seed={art} />
         <div className="stage__bottom">
           {lines && (
             <div className="captions">
@@ -234,15 +187,7 @@ export function WatchScreen({ kind, id, episode: episodeId, restart = false }: W
           {visible && (
             <div className="controls" data-stage-focus="">
               <div className="controls__program">
-                <h1 className="controls__title">{title.name}</h1>
-                {episode && (
-                  <p className="controls__detail">
-                    <span>
-                      {t('title.episode', { season: episode.season, number: episode.number })}
-                    </span>
-                    <span>{episode.name}</span>
-                  </p>
-                )}
+                <h1 className="controls__title">{name}</h1>
               </div>
               <div
                 className="timeline"
@@ -276,10 +221,7 @@ export function WatchScreen({ kind, id, episode: episodeId, restart = false }: W
                 <Button icon="restart" onClick={() => setPosition(0)}>
                   {t('player.restart')}
                 </Button>
-                <Button icon="audio" onClick={() => setPanel('audio')}>
-                  {t('player.audio')}
-                </Button>
-                <Button icon="subtitles" onClick={() => setPanel('subtitles')}>
+                <Button icon="subtitles" onClick={() => setPanel(true)}>
                   {t('player.subtitles')}
                 </Button>
               </div>
@@ -287,9 +229,8 @@ export function WatchScreen({ kind, id, episode: episodeId, restart = false }: W
           )}
         </div>
       </div>
-      {panel === 'audio' && <AudioPanel onClose={() => setPanel(null)} />}
-      {panel === 'subtitles' && (
-        <SubtitlePanel choice={subtitles} onChange={setSubtitles} onClose={() => setPanel(null)} />
+      {panel && (
+        <SubtitlePanel choice={subtitles} onChange={setSubtitles} onClose={() => setPanel(false)} />
       )}
     </main>
   );

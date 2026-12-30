@@ -30,4 +30,5 @@ Nada daqui é implementado sem aprovação. Compatibilidade: **Alta** = sem impe
 | Voltar ao canal anterior com uma tecla | Alto | Baixo | Alta | |
 | Abrir direto no último canal | Médio | Baixo | Alta | Opcional |
 | Aviso de conta prestes a expirar | Médio | Baixo | Alta | A API Xtream informa a data |
+| Lembrar o áudio escolhido por filme ou série | Médio | Baixo | Alta | Hoje vale até sair do filme |
 | Agrupar o mesmo canal em HD, FHD e 4K | Médio | Médio | Alta | |

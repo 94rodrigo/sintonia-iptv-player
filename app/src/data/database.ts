@@ -3,8 +3,11 @@ import { isSameSource, type Profile } from '../domain/profile';
 import { Failure, toFailure } from '../domain/failure';
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate';
 
-const VERSION = 1;
-export type StoreName = 'profiles' | 'settings' | 'catalogs' | 'guides' | 'spaces' | 'blocks';
+/** 2 brought the favorites and what was watched. */
+const VERSION = 2;
+const BLOCKS_VERSION = 1;
+export type StoreName =
+  'profiles' | 'settings' | 'catalogs' | 'guides' | 'spaces' | 'marks' | 'blocks';
 /** What a set of blocks belongs to, with the store of its manifest. */
 export type BlockSet = 'catalogs' | 'guides';
 
@@ -20,16 +23,21 @@ export interface Manifest {
 /** Better an error with a way out than a screen that waits forever. */
 const OPEN_MS = 10_000;
 
-function open(name: string, create: ((database: IDBDatabase) => void) | null) {
+/** `create` receives the version that was there, or 0. */
+function open(
+  name: string,
+  version: number,
+  create: ((database: IDBDatabase, from: number) => void) | null,
+) {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(name, VERSION);
+    const request = indexedDB.open(name, version);
     let late = false;
     const timer = setTimeout(() => {
       late = true;
       reject(new Failure('timeout'));
     }, OPEN_MS);
-    request.onupgradeneeded = () => {
-      if (create) create(request.result);
+    request.onupgradeneeded = ({ oldVersion }) => {
+      if (create) create(request.result, oldVersion);
       // Only reading: a database that is gone must not come back empty.
       else request.transaction?.abort();
     };
@@ -53,14 +61,21 @@ function open(name: string, create: ((database: IDBDatabase) => void) | null) {
 
 /** Profiles, and what is known of their lists. The lists are elsewhere. */
 export const openDatabase = (name = 'sintonia'): Promise<IDBDatabase> =>
-  open(name, (database) => {
-    database.createObjectStore('profiles', { keyPath: 'id' });
-    database.createObjectStore('settings');
-    database.createObjectStore('catalogs', { keyPath: 'profile' });
-    database.createObjectStore('guides', { keyPath: 'profile' });
-    // Name of every database of blocks that exists: Chromium 68 cannot list them.
-    database.createObjectStore('spaces');
+  open(name, VERSION, (database, from) => {
+    if (from < 1) {
+      database.createObjectStore('profiles', { keyPath: 'id' });
+      database.createObjectStore('settings');
+      database.createObjectStore('catalogs', { keyPath: 'profile' });
+      database.createObjectStore('guides', { keyPath: 'profile' });
+      // Name of every database of blocks that exists: Chromium 68 cannot list them.
+      database.createObjectStore('spaces');
+    }
+    database.createObjectStore('marks', { keyPath: ['profile', 'type', 'kind', 'id'] });
   });
+
+/** Every mark of a profile: a list comes after any text in the order of the keys. */
+export const marksOf = (profile: string): IDBKeyRange =>
+  IDBKeyRange.bound([profile], [profile, []]);
 
 /**
  * Each generation of blocks has a database of its own, and two names take
@@ -147,7 +162,9 @@ export class BlockWriter {
     });
     // An interrupted import may have left something with this same name.
     await removeDatabase(space);
-    const blocks = await open(space, (database) => database.createObjectStore('blocks'));
+    const blocks = await open(space, BLOCKS_VERSION, (database) =>
+      database.createObjectStore('blocks'),
+    );
     return new BlockWriter(main, blocks, set, manifest.generation);
   }
 
@@ -215,17 +232,27 @@ export class BlockSource {
     private readonly set: BlockSet,
   ) {}
 
-  async rows(number: number): Promise<string[]> {
+  /** The rows of each block, all read in a single step. */
+  async rows(numbers: readonly number[]): Promise<string[][]> {
     // Opened once: after a new import, the same name holds another list.
-    this.blocks ??= open(spaceOf(this.main, this.manifest, this.set), null);
-    let data: Uint8Array | undefined;
+    this.blocks ??= open(spaceOf(this.main, this.manifest, this.set), BLOCKS_VERSION, null);
+    const { generation } = this.manifest;
+    const found: Uint8Array[] = [];
     try {
-      data = await read(await this.blocks, 'blocks', [this.manifest.generation, number]);
+      await transact<undefined>(await this.blocks, 'blocks', 'readonly', (transaction) => {
+        for (const number of numbers) {
+          const request = transaction.objectStore('blocks').get([generation, number]);
+          request.onsuccess = () => {
+            const data = request.result as Uint8Array | undefined;
+            if (data) found.push(data);
+          };
+        }
+      });
     } catch {
       throw new Failure('outdated');
     }
-    if (!data) throw new Failure('outdated');
-    return strFromU8(inflateSync(data)).split('\n');
+    if (found.length < numbers.length) throw new Failure('outdated');
+    return found.map((data) => strFromU8(inflateSync(data)).split('\n'));
   }
 
   close(): void {

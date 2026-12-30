@@ -58,11 +58,7 @@ it('ignores a stack with something else inside', () => {
 });
 
 it('stops before the screens that do not come back', () => {
-  save([
-    entry({ screen: 'home' }),
-    entry({ screen: 'live' }),
-    entry({ screen: 'soon', name: 'A' }),
-  ]);
+  save([entry({ screen: 'home' }), entry({ screen: 'live' }), entry({ screen: 'demo' })]);
   expect(screens()).toEqual(['home', 'live']);
   save([entry({ screen: 'settings' }), entry({ screen: 'demo' })]);
   expect(screens()).toEqual(['settings']);
@@ -80,4 +76,20 @@ it('does not go back to the first setup once there is a list', () => {
   expect(screens()).toBeNull();
   save([entry({ screen: 'home' }), entry({ screen: 'importing', list: 'sala' })]);
   expect(screens()).toEqual(['home']);
+});
+
+it('opens a title again from its place, and only of a list that exists', () => {
+  const origin = { category: null, index: 3, generation: 1 };
+  const title = { screen: 'title', list: 'sala', kind: 'movies', id: '7', origin } as const;
+  save([
+    entry({ screen: 'movies' }),
+    entry(title),
+    entry({ ...title, screen: 'watch', episode: null }),
+  ]);
+  expect(screens()).toEqual(['movies', 'title', 'watch']);
+  expect(screens(['viagem'])).toEqual(['movies']);
+  for (const broken of [{ origin: null }, { kind: 'channels' }, { id: 7 }, { episode: 7 }]) {
+    save([entry({ screen: 'movies' }), { route: { ...title, ...broken }, memory: [] }]);
+    expect(screens()).toEqual(['movies']);
+  }
 });

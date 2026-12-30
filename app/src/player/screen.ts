@@ -22,7 +22,7 @@ export class Screen {
     this.player.subscribe(() => {
       const { status } = this.player.getState();
       // Black beside the picture, and nothing before there is one.
-      const hasPicture = status === 'playing' || status === 'buffering';
+      const hasPicture = ['playing', 'buffering', 'paused'].includes(status);
       this.video.className = hasPicture ? 'video video--on' : 'video';
     });
   }

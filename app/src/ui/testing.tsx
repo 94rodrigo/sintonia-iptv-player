@@ -32,25 +32,25 @@ export async function open(
   );
 }
 
-function Demo({ lists, start }: { lists: Lists; start: Route }) {
+function Demo({ lists }: { lists: Lists }) {
   useInput();
   return (
     <ListsProvider lists={lists}>
       <NavigationProvider start={{ screen: 'demo' }}>
-        <DemoApp start={start} />
+        <DemoApp />
       </NavigationProvider>
     </ListsProvider>
   );
 }
 
 /** The mockup of the next versions, without a storage behind it. */
-export async function openDemo(start: Route) {
+export async function openDemo() {
   const i18n = await createI18n('en');
   const lists = new Lists(() => new Promise(() => undefined));
   render(
     <StrictMode>
       <I18nextProvider i18n={i18n}>
-        <Demo lists={lists} start={start} />
+        <Demo lists={lists} />
       </I18nextProvider>
     </StrictMode>,
   );

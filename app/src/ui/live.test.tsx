@@ -135,6 +135,7 @@ it('goes to the whole screen and back without opening the channel again', async 
   screen.getByRole('group', { name: en.player.dial });
   await isPlaying();
   press(KEY.back);
+  press(KEY.back);
   await heading('Canal 1');
   expect(focused()).toBe(channels());
   await act(() => new Promise((resolve) => setTimeout(resolve, 900)));
@@ -207,6 +208,21 @@ it('hides the controls, and the first key only brings them back', async () => {
   pointAt(document.querySelector('.stage') as Element);
   screen.getByRole('group', { name: en.player.dial });
   vi.useRealTimers();
+});
+
+it('sends the controls away with Back, and leaves with the next one', async () => {
+  await watch(0);
+  await isPlaying();
+  choose(button(en.player.channelList));
+  press(KEY.back);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  screen.getByRole('group', { name: en.player.dial });
+  press(KEY.back);
+  expect(screen.queryByRole('group', { name: en.player.dial })).toBeNull();
+  expect(focused().className).toContain('stage');
+  press(KEY.back);
+  await heading('Canal 1');
+  expect(focused()).toBe(channels());
 });
 
 it('says that a channel is off the air, and the arrows still change it', async () => {
@@ -383,6 +399,7 @@ describe('a channel of the home in a list from the internet', () => {
     press(KEY.down);
     await isPlaying();
     expect(screen.queryByText(en.live.atHomeDetail)).toBeNull();
+    press(KEY.back);
     press(KEY.back);
     await heading('Casa');
     expect(screen.queryByText(en.live.pressOk)).toBeNull();

@@ -306,6 +306,7 @@ it('updates the list behind the mockup without touching it', async () => {
   await settle();
   expect(focused()).toBe(before);
   press(KEY.back);
+  press(KEY.back);
   screen.getByRole('heading', { name: en.menu.settings });
 });
 

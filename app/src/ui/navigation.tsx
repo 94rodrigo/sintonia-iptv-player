@@ -10,26 +10,34 @@ import {
   type ReactNode,
 } from 'react';
 import { leaveApp, onBack } from '../platform/back';
+import type { Origin, TitleKind } from '../domain/marks';
 import type { Place } from '../state/lastChannel';
 import type { SavedEntry, Session } from './session';
 import { currentScope, focusables, focusElement, focusFirst } from './focus/spatial';
 
 export type Section = 'home' | 'live' | 'movies' | 'series' | 'search' | 'settings';
-export type TitleKind = 'movie' | 'series';
 
 export type Route =
   | { screen: Section }
   | { screen: 'language' | 'method' | 'profiles' | 'gallery' | 'demo' }
-  /** In place of what this version does not have yet. */
-  | { screen: 'soon'; name: string; kind?: 'movies' | 'series' }
   /** With `list`, to send its file again. */
   | { screen: 'pair'; list?: string }
   | { screen: 'importing'; list: string }
   | { screen: 'profile'; id: string | null }
-  | { screen: 'title'; kind: TitleKind; id: number }
+  /** A film or series, with its place in the list. */
+  | { screen: 'title'; list: string; kind: TitleKind; id: string; origin: Origin }
   /** With the place of the channel in its category. */
   | ({ screen: 'watch-live'; list: string; category: string | null } & Place)
-  | { screen: 'watch'; kind: TitleKind; id: number; episode?: number; restart?: boolean };
+  /** The episode is null in a film. `restart` leaves out where the user stopped. */
+  | {
+      screen: 'watch';
+      list: string;
+      kind: TitleKind;
+      id: string;
+      origin: Origin;
+      episode: string | null;
+      restart?: boolean;
+    };
 
 interface Entry {
   key: number;
@@ -46,10 +54,6 @@ interface Remembered {
 
 interface Navigation {
   route: Route;
-  /** What the main menu offers. */
-  sections: readonly Section[];
-  /** The screens hold made-up content. */
-  mock: boolean;
   /** Opens a screen. Back returns to the current one. */
   go: (route: Route) => void;
   /** Opens a section of the menu. Back returns to Home. */
@@ -110,21 +114,15 @@ const homeEntry = (stack: Entry[]): Entry => {
   return first?.route.screen === 'home' ? first : createEntry({ screen: 'home' });
 };
 
-const SECTIONS: readonly Section[] = ['home', 'live', 'movies', 'series', 'search', 'settings'];
-
 interface ProviderProps {
   start: Route | readonly SavedEntry[];
-  sections?: readonly Section[];
-  mock?: boolean;
   /** Keeps the place of the user for when the TV ends the app. */
   session?: Session;
-  /** Back on the first screen. */
-  onLeave?: () => void;
   children: ReactNode;
 }
 
 export function NavigationProvider(props: ProviderProps) {
-  const { start, sections = SECTIONS, mock = false, session, onLeave = leaveApp, children } = props;
+  const { start, session, children } = props;
   const [stack, setStack] = useState<Entry[]>(() =>
     'screen' in start
       ? [createEntry(start)]
@@ -158,10 +156,6 @@ export function NavigationProvider(props: ProviderProps) {
     return () => document.removeEventListener('focusin', touch);
   }, [touch, stack]);
 
-  const leave = useRef(onLeave);
-  useEffect(() => {
-    leave.current = onLeave;
-  });
   const actions = useMemo(
     () => ({
       go: (route: Route) => change([...current.current, createEntry(route)]),
@@ -183,7 +177,7 @@ export function NavigationProvider(props: ProviderProps) {
         ]),
       back: () => {
         if (current.current.length > 1) change(current.current.slice(0, -1));
-        else leave.current();
+        else leaveApp();
       },
       interceptBack: (handler: () => void) => {
         handlers.current.push(handler);
@@ -206,8 +200,8 @@ export function NavigationProvider(props: ProviderProps) {
   );
 
   const value = useMemo(
-    () => ({ ...actions, route: entry.route, entry, sections, mock, touch }),
-    [actions, entry, sections, mock, touch],
+    () => ({ ...actions, route: entry.route, entry, touch }),
+    [actions, entry, touch],
   );
   return <NavigationContext.Provider value={value}>{children}</NavigationContext.Provider>;
 }
@@ -291,17 +285,48 @@ export function useScreenUpdate(
   });
 }
 
+function restoreFocus(host: HTMLElement, focusId: string | null): void {
+  if (currentScope() !== document.body) return;
+  const left = focusables(host).find(
+    (item) => focusId !== null && item.dataset['focusId'] === focusId,
+  );
+  if (left) focusElement(left);
+  else focusFirst(host);
+}
+
+/** For what takes the place of a screen that was still loading. */
+export function useFocusOnArrival(): void {
+  const { entry } = useInternals();
+  const { focusId } = entry;
+  useLayoutEffect(() => {
+    const host = document.querySelector<HTMLElement>('.screen-host');
+    if (host && document.activeElement === document.body) restoreFocus(host, focusId);
+  }, [focusId]);
+}
+
+/**
+ * For a part that arrives after the rest of the screen. If the user was in it,
+ * takes the focus back from the item that stood in, which has the given id.
+ */
+export function useFocusOnLateArrival(standIn: string): void {
+  const { entry } = useInternals();
+  const { focusId } = entry;
+  useLayoutEffect(() => {
+    const host = document.querySelector<HTMLElement>('.screen-host');
+    const active = document.activeElement;
+    if (!host || focusId === null || focusId === standIn) return;
+    if (!(active instanceof HTMLElement) || active.dataset['focusId'] !== standIn) return;
+    const left = focusables(host).find((item) => item.dataset['focusId'] === focusId);
+    if (left) focusElement(left);
+  }, [focusId, standIn]);
+}
+
 /** One screen. Puts the focus where the user left it, or on the marked item. */
 export function ScreenHost({ children }: { children: (route: Route) => ReactNode }) {
   const { entry } = useInternals();
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (!host.current || currentScope() !== document.body) return;
-    const left = focusables(host.current).find(
-      (item) => entry.focusId !== null && item.dataset['focusId'] === entry.focusId,
-    );
-    if (left) focusElement(left);
-    else focusFirst(host.current);
+    if (host.current) restoreFocus(host.current, entry.focusId);
   }, [entry]);
   return (
     <div className="screen-host" ref={host} key={entry.key}>

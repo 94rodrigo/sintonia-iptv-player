@@ -127,7 +127,7 @@ Os picos também aparecem até o roteador, então não vêm da TV. A causa não 
 
 # TV ao vivo no computador (Fase 6)
 
-Ensaio de 29/12/2026, com `npm run smoke` e `npm run live:rehearse`. **Nada disto foi testado na TV.** O Chromium 68 do computador não toca H.264, então o vídeo real foi ensaiado no Chrome atual, que por sua vez não abre MPEG-TS sozinho. Os tempos só servem para comparar versões.
+Ensaio de 29/12/2026, com `npm run smoke` e `npm run live:rehearse`. **Esta parte é só do computador.** O que o usuário viu na TV está [mais abaixo](#filmes-séries-início-e-busca-na-tv-fase-7). O Chromium 68 do computador não toca H.264, então o vídeo real foi ensaiado no Chrome atual, que por sua vez não abre MPEG-TS sozinho. Os tempos só servem para comparar versões.
 
 | O quê | HLS | MPEG-TS, pela reserva | Com User-Agent, pelo proxy |
 |---|---|---|---|
@@ -160,3 +160,39 @@ Em 29/12/2026, o usuário testou o [roteiro da Fase 6](TV_SETUP.md#tv-ao-vivo-fa
 - **A rede e o servidor.** Não medidos.
 
 **Ainda sem registro:** troca de áudio, Magic Remote, canais de teste com defeito, proteção de tela com a prévia parada e uso por várias horas.
+
+# Filmes, séries, Início e busca no computador (Fase 7)
+
+Ensaio de 29/12/2026, com `npm run smoke` e `npm run live:rehearse`. **Esta parte é só do computador.** O que o usuário viu na TV está [mais abaixo](#filmes-séries-início-e-busca-na-tv-fase-7). O vídeo H.264 foi ensaiado no Chrome atual, com um filme de 10 minutos. Os tempos só servem para comparar versões.
+
+| O quê | MP4 | MKV, com dois áudios |
+|---|---|---|
+| Assistir até a primeira imagem | 0,5 s | 0,5 s |
+| Avanço de 5 minutos | Parou em 300,3 s | Parou em 300,3 s |
+| Queda do servidor aos 7 minutos | Voltou sozinho em 420,3 s | Voltou sozinho em 420,3 s |
+| Sair e continuar | Do mesmo ponto, com imagem em 0,4 s | Do mesmo ponto, com imagem em 0,4 s |
+| Pausa | Não andou | Não andou |
+
+Também conferidos no Chromium 68, em inglês e português: páginas, temporadas, favoritos, Início, busca, filme fora do ar, formato inválido e volta ao mesmo lugar depois de a TV fechar o app.
+
+# Filmes, séries, Início e busca na TV (Fase 7)
+
+Em 29/12/2026, o usuário seguiu o [roteiro da Fase 7](TV_SETUP.md#filmes-séries-início-e-busca-fase-7) na 50UN7310PSC (webOS 5.6.2) e aprovou: "tudo certo". Os tempos são estimativas dele, sem cronômetro.
+
+| O quê | Com a lista dele | Com os filmes de teste, na rede local |
+|---|---|---|
+| Abrir um filme | **De 10 a 15 s** | **De 1 a 2 s** |
+| Avançar | De 4 a 5 s, às vezes menos | Certo em MP4 e MKV, sem tempo anotado |
+| Continuar de onde parou | Sem registro | Certo em MP4 e MKV |
+| Trocar o áudio | Sem registro | Certo no MKV |
+| Primeiro resultado da busca | Menos de 1 s, com 228 mil itens | |
+| Início | Mostrou o que estava em andamento e os favoritos | |
+| Instalar uma versão nova por cima | A lista continuou lá. As duas versões tinham o mesmo formato de banco | |
+
+**A demora para abrir não é do app nem da TV em si**, que abrem um filme local em 1 a 2 s. Sobram o provedor, a internet e os arquivos dele, que são maiores e podem exigir mais leituras. Não se sabe quanto cabe a cada um.
+
+- **Uma série, e só ela, não abriu:** "Esta TV não reproduz este vídeo". A rede e a conta responderam, o servidor mandou dados que não são texto, e a TV recusou o arquivo duas vezes. Não se sabe se é um formato não aceito ou um arquivo com defeito, então o texto passou a citar os dois.
+- **Faltava recolher a barra com Voltar.** Ela só sumia sozinha, em 6 s. Agora a primeira pressão a recolhe, e a seguinte sai. Conferido na TV.
+- **O Developer Mode saiu da conta sozinho**, e a TV removeu o app com os dados. Por isso, a abertura de um banco da Fase 6 pela versão nova só foi testada no computador, com um banco simplificado.
+
+**Ainda sem registro:** conta com uma só conexão, pausa longa, arquivo só com áudio DTS, Magic Remote, queda do servidor no meio de um filme e volta depois de segurar Voltar.

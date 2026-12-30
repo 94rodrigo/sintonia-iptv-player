@@ -25,6 +25,7 @@ async function setup() {
   const fake = {
     close: vi.fn(),
     prepareStreams: vi.fn(),
+    marks: () => Promise.resolve([]),
     guide: () => Promise.resolve(null),
     manifests: () => Promise.resolve([]),
     profiles: () => Promise.resolve(kept),

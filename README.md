@@ -2,7 +2,7 @@
 
 Player de IPTV para TVs LG com webOS 5.6.2 ou posterior. Reproduz listas Xtream e M3U **do próprio usuário**. Não inclui, distribui nem sugere conteúdo, listas ou provedores.
 
-**Estado: Fase 6 (TV ao vivo) concluída.** Já dá para adicionar listas Xtream e M3U pelo celular, pelo computador ou pelo controle remoto, navegar pela lista e assistir aos canais, com guia e reconexão automática. **Filmes e séries ainda não reproduzem.** Eles, a busca e as legendas aparecem só como mockup, em Configurações. Veja as fases em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Estado: Fase 7 (filmes, séries, Início e busca) concluída e validada na TV.** Já dá para adicionar listas Xtream e M3U pelo celular, pelo computador ou pelo controle remoto; assistir a canais, filmes e séries; continuar de onde parou; guardar favoritos e buscar na lista inteira. **As legendas ainda não funcionam:** aparecem só como mockup, em Configurações. Veja as fases em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Começar (Ubuntu)
 
@@ -23,8 +23,8 @@ O segundo comando baixa cerca de 115 MB para os testes: o Chromium 68 e o Node 8
 | Rodar no navegador, com recarga automática | `npm run dev` |
 | Verificar tudo | `npm run verify` |
 | Gerar o `.ipk` em `build/` | `npm run package` |
-| Ligar um provedor de testes para a TV, com canais fictícios | `npm run provider` |
-| Ensaiar a TV ao vivo com vídeo H.264, com Chrome instalado | `npm run build && npm run live:rehearse` |
+| Ligar um provedor de testes para a TV, com canais e filmes fictícios | `npm run provider` |
+| Ensaiar canais e filmes com vídeo H.264, com Chrome instalado | `npm run build && npm run live:rehearse` |
 | Gerar o diagnóstico e ligar o servidor de testes | `npm run poc` |
 | Ensaiar o diagnóstico no computador, com Chrome instalado | `npm run poc -- --build-only && npm run poc:rehearse` |
 | Ensaiar só as importações grandes, no Chromium 68 | `npm run poc -- --build-only && npm run poc:rehearse -- --data` |

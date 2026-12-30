@@ -9,13 +9,9 @@
     "group": "Under construction",
     "gallery": "Components and messages",
     "galleryDetail": "Loading, empty screens and every error",
-    "used": "Show as if already in use",
-    "usedDetail": "Fills Home with history and favorites",
     "tag": "Demo, with made-up content",
     "open": "See what's coming",
-    "openDetail": "Movies, series, search, favorites and subtitles, with made-up content",
-    "liveReady": "Live TV is no longer a demo",
-    "liveReadyDetail": "Leave the demo and open it from the menu to watch the channels of your list."
+    "openDetail": "Subtitles, with made-up content"
   },
   "language": {
     "current": "English",
@@ -110,19 +106,21 @@
     "percent": "{{number}}% watched",
     "loading": "Loading",
     "uncategorized": "No category",
-    "moment": "{{date}}, {{time}}"
+    "moment": "{{date}}, {{time}}",
+    "close": "Close"
   },
   "home": {
     "watchChannel": "Watch now",
     "lastChannel": "Your last channel",
-    "openGuide": "See all channels",
+    "openGuide": "Open Live TV",
     "continue": "Continue watching",
     "favorites": "Favorite channels",
     "minutesLeft_one": "{{number}} min left",
     "minutesLeft_other": "{{number}} min left",
     "firstTitle": "Explore your list",
     "openMovies": "See the movies",
-    "openSeries": "See the series"
+    "openSeries": "See the series",
+    "savedTitles": "Favorite movies and series"
   },
   "live": {
     "channels": "Channels",
@@ -140,21 +138,45 @@
     "reconnecting": "Reconnecting",
     "reconnectingTo": "Reconnecting to {{name}}",
     "waiting": "Waiting for the picture",
-    "otherFormat": "Another channel of this list may work.",
-    "emptyFavorites": "No favorite channels yet",
-    "emptyFavoritesDetail": "Choose a channel and select “Add to favorites”."
+    "otherFormat": "Another channel of this list may work."
   },
   "title": {
     "watch": "Watch",
     "watchEpisode": "Watch {{episode}}",
     "resumeEpisode": "Continue {{episode}}",
     "resume": "Continue from {{time}}",
-    "restart": "Watch from the start",
+    "restart": "Start over",
     "seasons": "Seasons",
     "season": "Season {{number}}",
     "episode": "S{{season}} E{{number}}",
-    "emptyFavorites": "Nothing here yet",
-    "emptyFavoritesDetail": "Open a title and select “Add to favorites”."
+    "rating": "Rated {{number}}",
+    "director": "Directed by {{names}}",
+    "cast": "With {{names}}",
+    "special": "Special {{number}}",
+    "specials": "Specials",
+    "episodes": "Episodes",
+    "untitled": "Episode {{number}}",
+    "noEpisodes": "This series has no episodes yet.",
+    "noAnswer": "The episodes did not arrive",
+    "noAnswerDetail": "The server may be overloaded. Try again in a moment.",
+    "gone": "This is no longer in your list",
+    "goneDetail": "Your provider may have removed it.",
+    "opening": "Opening",
+    "about": "About this series"
+  },
+  "favorites": {
+    "channels": {
+      "none": "No favorite channels yet",
+      "noneDetail": "Choose a channel and select “Add to favorites”."
+    },
+    "movies": {
+      "none": "No favorite movies yet",
+      "noneDetail": "Open a movie and select “Add to favorites”."
+    },
+    "series": {
+      "none": "No favorite series yet",
+      "noneDetail": "Open a series and select “Add to favorites”."
+    }
   },
   "search": {
     "field": "Search channels, movies and series",
@@ -164,23 +186,25 @@
     "partial": "{{heading}}: {{shown}} of {{total}}",
     "channels": "Channels",
     "movies": "Movies",
-    "series": "Series"
+    "series": "Series",
+    "searching": "Searching your list",
+    "failed": "The search did not work",
+    "failedDetail": "Try again. If it continues, close the app and open it again.",
+    "more": "Type more letters to find the others."
   },
   "player": {
     "play": "Play",
     "pause": "Pause",
-    "restart": "Restart",
+    "restart": "Start over",
     "audio": "Audio",
     "subtitles": "Subtitles",
     "channelList": "Channel list",
     "position": "Position",
     "dial": "Channel dial",
     "seekHint": "skip 10 seconds. Hold to go faster.",
-    "audioTracks": {
-      "portuguese": "Portuguese",
-      "original": "Original (English)"
-    },
-    "audioTrack": "Audio {{number}}"
+    "audioTrack": "Audio {{number}}",
+    "opening": "Opening {{name}}",
+    "startedOver": "The TV could not go back to where you were, so the video started from the beginning."
   },
   "subtitles": {
     "track": "Subtitle",
@@ -364,7 +388,7 @@
     },
     "movieFormat": {
       "title": "This TV cannot play this video",
-      "detail": "The file uses a format that the TV does not support."
+      "detail": "The file is damaged or uses a format that the TV does not support."
     },
     "pairingClosed": {
       "title": "Setup stopped for safety",
@@ -394,9 +418,6 @@
     "editList": "Edit list",
     "otherChannel": "Choose another channel",
     "changeFormat": "Change format"
-  },
-  "soon": {
-    "detail": "Live TV already works. Movies and series come in a future version."
   },
   "lists": {
     "none": "Add your first list",

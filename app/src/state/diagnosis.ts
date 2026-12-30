@@ -63,6 +63,7 @@ async function findCause(
   stream: Stream | null,
   signal: AbortSignal,
   { test, probe }: Tools,
+  isLive: boolean,
 ): Promise<Problem> {
   let account: AccountInfo | null = null;
   if (profile.type === 'xtream') {
@@ -75,7 +76,7 @@ async function findCause(
       // The server of the account is the one of the streams.
       if (code === 'timeout' || (code === 'unavailable' && status === null)) return 'timeout';
     }
-    if (isLeftOut(profile, account)) return 'format';
+    if (isLive && isLeftOut(profile, account)) return 'format';
   }
   if (!stream) return 'unavailable';
   const answer = await probe(stream.url, signal);
@@ -97,10 +98,11 @@ export async function diagnose(
   stream: Stream | null,
   signal: AbortSignal,
   tools: Tools,
+  isLive = true,
 ): Promise<Problem> {
   const network = await tools.readNetwork();
   if (!network.connected) return 'offline';
-  const cause = await findCause(profile, stream, signal, tools);
+  const cause = await findCause(profile, stream, signal, tools, isLive);
   // The TV may be wrong about the internet, so only silence confirms it. A
   // server at home answers without it.
   const isAlone = !network.internet && !isLocal(address);

@@ -1,9 +1,12 @@
 import { isLocal, mayReachHome, needsProxy, parseAddress } from '../domain/address';
 import { Failure, toFailure } from '../domain/failure';
 import type { Programme } from '../domain/guide';
+import { withoutAddress, type Mark } from '../domain/marks';
 import { isSameList, isSameSource, type Profile } from '../domain/profile';
+import type { Details, SeriesEpisode } from '../domain/xtream';
 import { CatalogReader, GuideReader } from './catalogReader';
 import {
+  marksOf,
   openDatabase,
   read,
   readAll,
@@ -14,8 +17,14 @@ import {
   type StoreName,
 } from './database';
 import type { CatalogManifest, GuideManifest, Progress } from './importCatalog';
-import type { ImportReply, ImportRequest } from './protocol';
-import { channelGuide, testConnection, type Connection } from './provider';
+import type { ImportReply, ImportRequest, SearchReply, SearchRequest } from './protocol';
+import {
+  channelGuide,
+  movieDetails,
+  seriesDetails,
+  testConnection,
+  type Connection,
+} from './provider';
 
 export interface LibraryOptions {
   name?: string;
@@ -37,7 +46,16 @@ export interface ImportOptions {
 }
 
 const DEFAULT_PROFILE = 'default-profile';
-const EVERYTHING: StoreName[] = ['profiles', 'settings', 'catalogs', 'guides'];
+const EVERYTHING: StoreName[] = ['profiles', 'settings', 'catalogs', 'guides', 'marks'];
+/** The list has another server, and its marks may be of other films. */
+const movedKey = (profile: string) => `moved:${profile}`;
+/** Marks looked at to tell whether two servers have the same list. */
+const SAMPLE = 8;
+
+export interface Search {
+  ask: (query: string) => void;
+  close: () => void;
+}
 
 /** The lists of the user and what was downloaded from them. */
 export class Library {
@@ -86,7 +104,9 @@ export class Library {
   /**
    * The first profile becomes the default one. A change of server or account
    * cancels the import in progress, which would save the list of the old one.
-   * What came from another server or user is deleted.
+   * What was downloaded from another server or user is deleted. The favorites
+   * and what was watched stay, since it is mostly the same person with a new
+   * account, but without the addresses of the old one.
    */
   async saveProfile(profile: Profile): Promise<void> {
     if (profile.type !== 'file' && !parseAddress(profile.address)) throw new Failure('format');
@@ -99,10 +119,25 @@ export class Library {
       old.onsuccess = () => {
         const { result } = old;
         moved = result !== undefined && !isSameSource(result, profile);
-        useless = result !== undefined && !isSameList(result, profile);
-        if (!useless) return;
+        if (!result || isSameList(result, profile)) return;
+        useless = true;
         transaction.objectStore('catalogs').delete(profile.id);
         transaction.objectStore('guides').delete(profile.id);
+        // In M3U, the identifiers have the server in them. In Xtream they are
+        // only numbers, which another provider also uses.
+        if (result.type !== profile.type) {
+          transaction.objectStore('marks').delete(marksOf(profile.id));
+        } else if (profile.type !== 'xtream') {
+          const marks = transaction.objectStore('marks').openCursor(marksOf(profile.id));
+          marks.onsuccess = () => {
+            const cursor = marks.result;
+            if (!cursor) return;
+            cursor.update(withoutAddress(cursor.value as Mark));
+            cursor.continue();
+          };
+        } else if (result.address !== profile.address) {
+          settings.put(true, movedKey(profile.id));
+        }
       };
       profiles.put(profile);
       const current = settings.get(DEFAULT_PROFILE);
@@ -128,6 +163,8 @@ export class Library {
       profiles.delete(id);
       transaction.objectStore('catalogs').delete(id);
       transaction.objectStore('guides').delete(id);
+      transaction.objectStore('marks').delete(marksOf(id));
+      settings.delete(movedKey(id));
       const current = settings.get(DEFAULT_PROFILE);
       current.onsuccess = () => {
         if (current.result !== id) return;
@@ -174,13 +211,98 @@ export class Library {
 
   /** What a panel says of one channel, for when the whole guide has none of it. */
   async channelGuide(profile: Profile, channel: string): Promise<Programme[]> {
-    const proxy = needsProxy(profile) ? (await this.openRelay(profile)).prefix : null;
-    return channelGuide(profile, channel, { proxy });
+    return channelGuide(profile, channel, { proxy: await this.prefixFor(profile) });
+  }
+
+  /** The proxy of the player, which is already open. */
+  private async prefixFor(profile: Profile): Promise<string | null> {
+    return needsProxy(profile) ? (await this.openRelay(profile)).prefix : null;
+  }
+
+  async movieDetails(profile: Profile, id: string): Promise<Details> {
+    return movieDetails(profile, id, { proxy: await this.prefixFor(profile) });
+  }
+
+  async seriesDetails(
+    profile: Profile,
+    id: string,
+  ): Promise<Details & { episodes: SeriesEpisode[] }> {
+    return seriesDetails(profile, id, { proxy: await this.prefixFor(profile) });
+  }
+
+  /** The favorites of a list, and what was watched of it. */
+  marks(profile: string): Promise<Mark[]> {
+    return transact<Mark[]>(this.database, 'marks', 'readonly', (transaction, done) => {
+      const all = transaction.objectStore('marks').getAll(marksOf(profile)) as IDBRequest<Mark[]>;
+      all.onsuccess = () => done(all.result);
+    });
+  }
+
+  /** Does nothing when the profile was deleted meanwhile. */
+  saveMarks(profile: string, marks: readonly Mark[]): Promise<void> {
+    return transact<undefined>(this.database, ['profiles', 'marks'], 'readwrite', (transaction) => {
+      const owner = transaction.objectStore('profiles').count(profile);
+      owner.onsuccess = () => {
+        if (owner.result === 0) return;
+        for (const mark of marks) transaction.objectStore('marks').put(mark);
+      };
+    });
+  }
+
+  removeMark({ profile, type, kind, id }: Mark): Promise<void> {
+    return transact<undefined>(this.database, 'marks', 'readwrite', (transaction) => {
+      transaction.objectStore('marks').delete([profile, type, kind, id]);
+    });
+  }
+
+  /**
+   * A provider that only changed its address goes on with the same list. If it
+   * is another one, the marks would open other films.
+   */
+  private async settleMarks(profile: string): Promise<void> {
+    const key = movedKey(profile);
+    if (!(await read<boolean>(this.database, 'settings', key))) return;
+    const marks = await this.marks(profile);
+    const reader = await this.catalog(profile);
+    if (!reader) return;
+    let isSame = marks.length === 0;
+    for (const { kind, id, item, origin } of marks.slice(0, SAMPLE)) {
+      const { category, index } = origin;
+      const place = await reader.find(kind, category, id, index);
+      const [found] = place === null ? [] : await reader.items(kind, category, place, 1);
+      isSame = isSame || found?.name === item.name;
+      if (isSame) break;
+    }
+    reader.close();
+    await transact<undefined>(this.database, ['settings', 'marks'], 'readwrite', (transaction) => {
+      transaction.objectStore('settings').delete(key);
+      if (!isSame) transaction.objectStore('marks').delete(marksOf(profile));
+    });
+  }
+
+  /** Looks for names in a list, away from the screen. One question at a time. */
+  openSearch(profile: string, onReply: (reply: SearchReply) => void): Search {
+    const worker = this.options.createWorker();
+    const send = (request: SearchRequest) => worker.postMessage(request);
+    worker.onmessage = ({ data }: MessageEvent<SearchReply>) => onReply(data);
+    worker.onerror = (event) => {
+      // Its text may have a name of the list, so it goes no further.
+      event.preventDefault();
+      onReply({ type: 'failed', code: 'unknown' });
+    };
+    send({ task: 'search', database: this.database.name, profile });
+    return {
+      ask: (query) => send({ task: 'ask', query }),
+      close: () => worker.terminate(),
+    };
   }
 
   /** Downloads the list again. The saved one stays valid until the end. */
-  importCatalog(profile: Profile, options: ImportOptions = {}): Promise<CatalogManifest> {
-    return this.enqueue('catalog', profile, options) as Promise<CatalogManifest>;
+  async importCatalog(profile: Profile, options: ImportOptions = {}): Promise<CatalogManifest> {
+    const manifest = (await this.enqueue('catalog', profile, options)) as CatalogManifest;
+    // If the TV ends the app now, the next update does it.
+    await this.settleMarks(profile.id).catch(() => undefined);
+    return manifest;
   }
 
   importGuide(profile: Profile, options: ImportOptions = {}): Promise<GuideManifest> {

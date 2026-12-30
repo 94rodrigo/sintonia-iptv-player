@@ -1,7 +1,7 @@
 import 'virtual:polyfills';
-import type { ImportRequest } from '../data/protocol';
-import { answer } from './answer';
+import type { ImportRequest, SearchRequest } from '../data/protocol';
+import { createReceiver } from './receive';
 
-self.onmessage = ({ data }: MessageEvent<ImportRequest>) => {
-  void answer(data, (message) => self.postMessage(message));
-};
+const receive = createReceiver((message) => self.postMessage(message));
+
+self.onmessage = ({ data }: MessageEvent<ImportRequest | SearchRequest>) => receive(data);

@@ -5,7 +5,7 @@ import type { Problem, Stream, Target } from './target';
 /** What a server would do with each address. */
 export type Behavior =
   /** Shows the picture after this many milliseconds. */
-  { picture: number } | 'refuses' | 'hangs';
+  { picture: number; duration?: number } | 'refuses' | 'hangs';
 
 /** The clock of a new stream is seen before it jumps. */
 const TICK_MS = 250;
@@ -28,6 +28,16 @@ export class FakeVideo extends EventTarget {
   step = 0;
   /** `play()` is refused, as without a key of the user. */
   refusesToPlay = false;
+  /** Of a film, in seconds. */
+  duration = NaN;
+  /** What the TV does when it is sent to another point. */
+  onSeek: 'goes' | 'ignores' | 'hangs' = 'goes';
+  /** How long before the asked point it stops, as with few whole pictures. */
+  early = 0;
+  seeks: number[] = [];
+  seeking = false;
+  private from = 0;
+  private pausedAt: number | null = null;
   private address = '';
   private startsAt = Infinity;
   private loadedAt = 0;
@@ -47,10 +57,24 @@ export class FakeVideo extends EventTarget {
     const now = performance.now();
     if (this.frozen) this.stoppedAt ??= now;
     else this.stoppedAt = null;
-    const until = this.stoppedAt ?? now;
+    const until = this.stoppedAt ?? this.pausedAt ?? now;
     const exact = Math.max(0, (until - this.startsAt) / 1000);
     const played = this.step > 0 ? Math.floor(exact / this.step) * this.step : exact;
-    return this.readyState > 0 && now > this.loadedAt ? this.offset + played : 0;
+    return this.readyState > 0 && now > this.loadedAt ? this.offset + this.from + played : 0;
+  }
+  set currentTime(position: number) {
+    this.seeks.push(position);
+    if (this.onSeek === 'ignores') return;
+    const now = performance.now();
+    this.from = Math.max(0, position - this.early);
+    this.startsAt = this.onSeek === 'hangs' ? Infinity : now + 100;
+    if (this.pausedAt !== null) this.pausedAt = this.startsAt;
+    this.seeking = true;
+    if (this.onSeek === 'goes') setTimeout(() => (this.seeking = false), 100);
+  }
+  /** The stream got to its end, wherever the clock is. */
+  end() {
+    this.dispatchEvent(new Event('ended'));
   }
   removeAttribute() {
     this.address = '';
@@ -59,6 +83,9 @@ export class FakeVideo extends EventTarget {
   load() {
     this.readyState = 0;
     this.startsAt = Infinity;
+    this.from = 0;
+    this.seeking = false;
+    this.pausedAt = null;
     if (this.address === '') return;
     const answer = this.behavior(this.address);
     const { address } = this;
@@ -74,11 +101,14 @@ export class FakeVideo extends EventTarget {
   }
   play() {
     if (this.refusesToPlay) return Promise.reject(new DOMException('no', 'NotAllowedError'));
+    if (this.pausedAt !== null) this.startsAt += Math.max(0, performance.now() - this.pausedAt);
+    this.pausedAt = null;
     this.paused = false;
     return Promise.resolve();
   }
   pause() {
     this.paused = true;
+    if (this.readyState > 0) this.pausedAt = performance.now();
   }
   asVideo(): VideoElement {
     return this as unknown as VideoElement;
@@ -117,26 +147,60 @@ export function fakeTarget(
  */
 export function stubMedia(behavior: (url: string) => Behavior): string[] {
   const opened: string[] = [];
-  const starts = new WeakMap<HTMLMediaElement, number>();
+  /** When the picture starts, where in the video, and since when it is paused. */
+  const clocks = new WeakMap<
+    HTMLMediaElement,
+    { start: number; from: number; held: number | null }
+  >();
+  const lengths = new WeakMap<HTMLMediaElement, number>();
   const { prototype } = HTMLMediaElement;
-  const isReady = (element: HTMLMediaElement) => (starts.get(element) ?? Infinity) < Infinity;
   vi.spyOn(prototype, 'load').mockImplementation(function (this: HTMLMediaElement) {
-    starts.delete(this);
+    clocks.delete(this);
     const url = this.getAttribute('src');
     if (!url) return;
     opened.push(url);
     const answer = behavior(url);
     if (answer === 'refuses') setTimeout(() => this.dispatchEvent(new Event('error')), 10);
-    else if (answer !== 'hangs') starts.set(this, performance.now() + answer.picture);
+    else if (answer !== 'hangs') {
+      clocks.set(this, { start: performance.now() + answer.picture, from: 0, held: null });
+      lengths.set(this, answer.duration ?? NaN);
+    }
   });
-  vi.spyOn(prototype, 'play').mockResolvedValue(undefined);
-  vi.spyOn(prototype, 'pause').mockReturnValue(undefined);
-  vi.spyOn(prototype, 'paused', 'get').mockReturnValue(false);
+  vi.spyOn(prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
+    const clock = clocks.get(this);
+    if (clock && clock.held !== null) {
+      clock.start += performance.now() - clock.held;
+      clock.held = null;
+    }
+    return Promise.resolve();
+  });
+  vi.spyOn(prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) {
+    const clock = clocks.get(this);
+    if (clock) clock.held ??= performance.now();
+  });
+  vi.spyOn(prototype, 'paused', 'get').mockImplementation(function (this: HTMLMediaElement) {
+    return (clocks.get(this)?.held ?? null) !== null;
+  });
   vi.spyOn(prototype, 'readyState', 'get').mockImplementation(function (this: HTMLMediaElement) {
-    return isReady(this) ? 4 : 0;
+    return clocks.has(this) ? 4 : 0;
+  });
+  vi.spyOn(prototype, 'duration', 'get').mockImplementation(function (this: HTMLMediaElement) {
+    return lengths.get(this) ?? NaN;
   });
   vi.spyOn(prototype, 'currentTime', 'get').mockImplementation(function (this: HTMLMediaElement) {
-    return Math.max(0, (performance.now() - (starts.get(this) ?? Infinity)) / 1000);
+    const clock = clocks.get(this);
+    if (!clock) return 0;
+    return clock.from + Math.max(0, ((clock.held ?? performance.now()) - clock.start) / 1000);
+  });
+  vi.spyOn(prototype, 'currentTime', 'set').mockImplementation(function (
+    this: HTMLMediaElement,
+    position: number,
+  ) {
+    const clock = clocks.get(this);
+    if (!clock) return;
+    clock.from = position;
+    clock.start = performance.now();
+    if (clock.held !== null) clock.held = clock.start;
   });
   return opened;
 }

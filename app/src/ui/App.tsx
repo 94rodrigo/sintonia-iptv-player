@@ -13,16 +13,19 @@ import { Rescue } from './components/Rescue';
 import { TuningEye } from './components/TuningEye';
 import { DemoApp } from './demo/DemoApp';
 import { useInput } from './focus/useInput';
-import { NavigationProvider, ScreenHost, type Route, type Section } from './navigation';
-import { SoonScreen, TitlesScreen } from './screens/Browse';
+import { NavigationProvider, ScreenHost, type Route } from './navigation';
+import { TitlesScreen } from './screens/Browse';
 import { GalleryScreen } from './screens/Gallery';
 import { HomeScreen } from './screens/Home';
 import { LiveScreen } from './screens/Live';
 import { PairScreen } from './screens/Pair';
 import { ProfileScreen, ProfilesScreen } from './screens/Profiles';
+import { SearchScreen } from './screens/Search';
 import { SettingsScreen } from './screens/Settings';
 import { ImportingScreen, LanguageScreen, MethodScreen } from './screens/Setup';
+import { TitleScreen } from './screens/Title';
 import { WatchLiveScreen } from './screens/Watch';
+import { WatchTitleScreen } from './screens/WatchTitle';
 import { PairingProvider } from './PairingContext';
 import { PlayerProvider, useScreen } from './PlayerContext';
 import { createSession, restoreSession, type SavedEntry, type Session } from './session';
@@ -42,9 +45,14 @@ function renderScreen(route: Route) {
     case 'watch-live':
       return <WatchLiveScreen {...route} />;
     case 'movies':
-      return <TitlesScreen kind="movie" />;
     case 'series':
-      return <TitlesScreen kind="series" />;
+      return <TitlesScreen kind={route.screen} />;
+    case 'search':
+      return <SearchScreen />;
+    case 'title':
+      return <TitleScreen {...route} />;
+    case 'watch':
+      return <WatchTitleScreen {...route} />;
     case 'settings':
       return <SettingsScreen />;
     case 'gallery':
@@ -55,15 +63,10 @@ function renderScreen(route: Route) {
       return <ProfilesScreen />;
     case 'profile':
       return <ProfileScreen id={route.id} />;
-    case 'soon':
-      return <SoonScreen {...route} />;
     default:
       return <HomeScreen />;
   }
 }
-
-/** The search comes with the pages of films and series. */
-const SECTIONS: readonly Section[] = ['home', 'live', 'movies', 'series', 'settings'];
 
 /** An update must not dispute the TV with the first screen. */
 const REFRESH_AFTER_MS = 3000;
@@ -103,7 +106,8 @@ function Updates({ session }: { session: Session }) {
       const now = performance.now();
       if (screen.isBusy()) {
         waitingSince ??= now;
-        if (now - waitingSince < MAX_WAIT_MS) return;
+        // A film ends, and live TV may stay on for the whole day.
+        if (screen.player.isRecorded || now - waitingSince < MAX_WAIT_MS) return;
       }
       waitingSince = null;
       if (pending) lists.refresh(pending);
@@ -151,7 +155,7 @@ function Screens({ start }: { start?: Route | undefined }) {
   return (
     <PlayerProvider>
       <Updates session={session} />
-      <NavigationProvider start={first} sections={SECTIONS} session={session}>
+      <NavigationProvider start={first} session={session}>
         <ScreenHost>{renderScreen}</ScreenHost>
       </NavigationProvider>
     </PlayerProvider>

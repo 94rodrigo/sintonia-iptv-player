@@ -50,7 +50,7 @@ const appSteps = (texts, language, provider, origin) => [
   ['movies', 'DO', texts.menu.movies],
   ['movies-down', 'DDR', texts.menu.movies],
   ['series', 'LLLDO', texts.menu.series],
-  ['settings', 'LLDO', texts.settings.lists],
+  ['settings', 'LLDDO', texts.settings.lists],
   ['language-panel', 'DO', texts.language['pt-BR']],
   ['lists', 'BUO', texts.profiles.add],
   ['list-panel', 'O', texts.profiles.update],
@@ -108,7 +108,8 @@ const liveSteps = (texts, language, origin) => [
   ['tv-format', 'BU', texts.live.otherFormat],
   ['tv-other', 'O', 'Formato inválido'],
   ['tv-next', 'BU', texts.player.channelList],
-  ['tv-back', 'B', texts.live.watch],
+  ['tv-back', 'BB', texts.live.watch],
+  ['tv-last', 'B', texts.home.lastChannel],
 ];
 
 /**
@@ -123,7 +124,7 @@ const pairSteps = (texts, language) => [
   ['pair-discarded', 'RO', texts.pair.waitingList],
   ['pair-corrected', '', texts.pair.received],
   ['pair-imported', 'O', texts.importing.done],
-  ['pair-settings', 'BLDDDDO', texts.settings.lists],
+  ['pair-settings', 'BLDDDDDO', texts.settings.lists],
   ['pair-add', 'O', texts.profiles.add],
   ['pair-second', 'DOO', texts.pair.step3],
   ['pair-second-file', '', texts.pair.received],
@@ -141,7 +142,7 @@ const pairSteps = (texts, language) => [
   ['pair-live', 'BBBO', texts.live.watch],
   ['pair-format', 'DDDDDDO', texts.errors.changeFormat],
   ['pair-format-other', 'O', texts.live.otherFormat],
-  ['pair-use', 'BBLDDDDOODOO', texts.profiles.default],
+  ['pair-use', 'BBLDDDDDOODOO', texts.profiles.default],
   ['pair-file-live', 'BBO', texts.live.pressOk],
   ['pair-ask', 'O', texts.live.watchAnyway],
   ['pair-allowed', 'O', texts.common.retry],
@@ -159,31 +160,51 @@ const focusAfter = (texts) => ({
 });
 
 /** What a step types into the search. */
-const QUERY = 'farol';
+const QUERY = 'ma';
 
-/** Then the mockup of the next versions, from the settings of the app. */
+/** Films, series, Home with history and the search, on the list of the first part. */
+const filmSteps = (texts, language, provider, origin) => {
+  const start = appSteps(texts, language, provider, origin);
+  return [
+    ...start.slice(0, start.findIndex(([name]) => name === 'home') + 1),
+    ['film-list', 'RO', texts.menu.movies],
+    ['film-page', 'O', texts.common.favorite],
+    ['film-player', 'O', texts.player.seekHint],
+    ['film-seek', 'RRRR', texts.player.seekHint],
+    ['film-hidden', '', ''],
+    ['film-paused', 'O', texts.player.play],
+    ['film-back', 'BB', texts.title.restart],
+    ['film-favorite', 'RRO', texts.common.unfavorite],
+    ['film-off', 'BRRO', texts.common.favorite],
+    ['film-error', 'O', texts.errors.movieUnavailable.title],
+    ['film-favorites', 'BBLLLU', texts.common.favorites],
+    ['film-series', 'LDO', texts.menu.series],
+    ['film-episodes', 'O', texts.title.season.replace('{{number}}', '2')],
+    ['film-about', 'RRODD', texts.common.close],
+    ['film-season', 'BDLD', texts.title.season.replace('{{number}}', '2')],
+    ['film-episode-list', 'RDDD', texts.title.season.replace('{{number}}', '2')],
+    ['film-episode', 'O', texts.player.seekHint],
+    ['film-episode-seek', 'RRRR', texts.player.seekHint],
+    ['film-episode-back', 'BB', texts.common.favorite],
+    ['film-home', 'BLLUUUO', texts.home.continue],
+    ['film-home-rows', 'DD', texts.home.savedTitles],
+    ['film-search', 'LDDDDO', texts.search.help],
+    ['film-search-typing', 'H', texts.search.help],
+    ['film-search-found', 'T', texts.search.series, QUERY],
+    ['film-search-rows', 'BDDD', texts.search.series],
+    ['film-search-page', 'O', texts.common.favorite],
+    ['film-search-again', 'B', texts.search.series],
+    ['film-search-none', 'UUUOTO', texts.search.noneDetail, 'xq'],
+  ];
+};
+
+/** The mockup of what the next version brings, from the settings of the app. */
 const demoSteps = (texts) => [
-  ['demo-home', 'DDO', texts.home.lastChannel],
-  ['demo-home-rows', 'DDD', texts.home.favorites],
-  ['demo-movies', 'LDO', texts.menu.movies],
-  ['demo-movie', 'DO', texts.title.watch],
-  ['demo-player', 'O', texts.player.audio],
-  ['demo-timeline', 'U', texts.player.seekHint],
-  ['demo-subtitles', 'DRRRO', texts.subtitles.credit],
+  ['demo-player', 'DDO', texts.mock.tag],
+  ['demo-timeline', 'DU', texts.player.seekHint],
+  ['demo-subtitles', 'DRRO', texts.subtitles.credit],
   ['demo-subtitles-look', 'DDDDDDDDD', texts.subtitles.background],
-  ['demo-movies-again', 'BBB', texts.menu.movies],
-  ['demo-series', 'LLDO', texts.menu.series],
-  ['demo-episodes', 'DO', texts.common.favorite],
-  ['demo-episode-player', 'O', texts.player.audio],
-  ['demo-episode-list', 'BDD', texts.title.season.replace(/{{.*}}/, '2')],
-  ['demo-search', 'BLLDO', texts.search.help],
-  ['demo-search-typing', 'H', texts.search.help],
-  ['demo-search-found', 'T', texts.search.movies, QUERY],
-  ['demo-search-rows', 'BDD', texts.search.series],
-  ['demo-settings', 'LDO', texts.settings.subtitles],
-  ['demo-appearance', 'O', texts.subtitles.size],
-  ['demo-first', 'BDOB', texts.home.firstTitle],
-  ['app-again', 'B', texts.settings.lists],
+  ['app-again', 'BBB', texts.settings.lists],
 ];
 
 for (const [file, hint] of [
@@ -209,8 +230,9 @@ function readScreen() {
   const middle = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
   // Names from the provider may end in an ellipsis. Texts of the app may not.
   const mayCut = (node) =>
-    node.closest('svg, .preview__title, .poster__title') ||
-    getComputedStyle(node).textOverflow === 'ellipsis';
+    node.closest(
+      'svg, .preview__title, .poster__title, .card__title, .title__name, .title__synopsis',
+    ) || getComputedStyle(node).textOverflow === 'ellipsis';
   return {
     agent: navigator.userAgent,
     language: document.documentElement.lang,
@@ -325,7 +347,7 @@ async function walk(browser, part, language, origin) {
       const { focused } = await read();
       expect(/button|timeline/.test(focused), `clique na imagem: foco em ${focused || 'nada'}`);
     },
-    'demo-search-typing': async () => {
+    'film-search-typing': async () => {
       const { focused } = await read();
       expect(focused === 'field__input', `OK segurado no campo: foco em ${focused}`);
     },
@@ -360,6 +382,25 @@ async function walk(browser, part, language, origin) {
         90,
       );
       expect(gone, 'tv-player: os controles não saíram');
+    },
+    'film-player': () => isPlaying('film-player'),
+    'film-seek': async () => {
+      const time = () => client.evaluate(`document.querySelector('video').currentTime`);
+      const at = await poll(time, (value) => value > 38, 30);
+      expect(at > 38, `film-seek: não avançou (${at})`);
+      await isPlaying('film-seek');
+    },
+    'film-hidden': async () => {
+      const gone = await poll(
+        () => client.evaluate(`!document.querySelector('.controls')`),
+        Boolean,
+        90,
+      );
+      expect(gone, 'film-hidden: os controles não saíram');
+    },
+    'film-episode': () => isPlaying('film-episode'),
+    'film-episode-seek': async () => {
+      await isPlaying('film-episode-seek');
     },
     'tv-zap': () => isPlaying('tv-zap'),
     'tv-next': () => isPlaying('tv-next'),
@@ -505,6 +546,7 @@ async function walk(browser, part, language, origin) {
   const provider = `${origin}/panel/900-600-120`;
   const steps = {
     app: () => appSteps(texts, language, provider, origin),
+    films: () => filmSteps(texts, language, provider, origin),
     demo: () => demoSteps(texts),
     slow: () => slowSteps(texts, language, origin),
     pair: () => pairSteps(texts, language),
@@ -515,6 +557,9 @@ async function walk(browser, part, language, origin) {
   const endings = {
     'live-category': texts.live.watch,
     'movies-down': texts.menu.movies,
+    'film-back': texts.title.restart,
+    'film-favorite': texts.common.unfavorite,
+    'film-episode-back': texts.common.favorite,
     'list-form-end': texts.profile.userAgentHelp,
     'list-draft': texts.profile.resumed,
   };
@@ -574,6 +619,7 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const origin = `http://127.0.0.1:${server.address().port}`;
 let timer;
 const browsers = [];
+let isOver = false;
 const timeout = new Promise((_, reject) => {
   timer = setTimeout(() => reject(new Error('Tempo esgotado.')), TIMEOUT_MS);
 });
@@ -581,7 +627,7 @@ try {
   // The parts do not depend on each other, and four browsers take around 1.5 GB.
   // `npm run smoke -- pair` runs only that one.
   const chosen = process.argv.slice(2);
-  const parts = ['app', 'demo', 'pair', 'live', 'slow'];
+  const parts = ['app', 'films', 'pair', 'live', 'slow', 'demo'];
   const queue = (chosen.length > 0 ? chosen : parts).flatMap((part) => [
     [part, 'en'],
     [part, 'pt-BR'],
@@ -595,12 +641,18 @@ try {
       // Nothing leaves this computer, not even for the pictures of the list.
       '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
     ]);
+    // Another part failed meanwhile, and nobody else would close this one.
+    if (isOver) {
+      await browser.close();
+      return [];
+    }
     browsers.push(browser);
     return walk(browser, part, language, origin);
   };
   const walks = Array.from({ length: availableMemory() < 3000 ? 2 : 4 }, async () => {
     const problems = [];
-    for (let task = queue.shift(); task; task = queue.shift()) problems.push(...(await run(task)));
+    for (let task = queue.shift(); task && !isOver; task = queue.shift())
+      problems.push(...(await run(task)));
     return problems;
   });
   const problems = (await Promise.race([Promise.all(walks), timeout])).flat();
@@ -616,6 +668,7 @@ try {
   console.error(error.message, error.cause?.message ?? '');
   process.exitCode = 1;
 } finally {
+  isOver = true;
   clearTimeout(timer);
   services.forEach((end) => end());
   await Promise.all(browsers.map((browser) => browser.close()));

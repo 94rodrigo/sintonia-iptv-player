@@ -4,7 +4,7 @@ Baseado no [guia da LG](https://webostv.developer.lge.com/develop/getting-starte
 
 **Rode todos os comandos dentro da pasta do projeto**, em cada terminal que abrir. As ferramentas da LG estão instaladas só nela. Fora dela, aparece `404 Not Found ... ares-setup-device`.
 
-Os passos 1 e 2 valem para todas as fases. Depois deles, vá ao roteiro da fase. O mais recente é o da [TV ao vivo (Fase 6)](#tv-ao-vivo-fase-6).
+Os passos 1 e 2 valem para todas as fases. Depois deles, vá ao roteiro da fase. O mais recente é o de [filmes, séries, Início e busca (Fase 7)](#filmes-séries-início-e-busca-fase-7).
 
 ## 1. Preparar a TV (uma vez)
 
@@ -34,6 +34,63 @@ npx ares-device --system-info --device tv
 
 Se o IP da TV mudar, corrija com `npx ares-setup-device -m tv -i "host=NOVO_IP"`.
 
+## Filmes, séries, Início e busca (Fase 7)
+
+O app agora reproduz filmes e séries, lembra onde você parou, guarda favoritos e busca na lista inteira. As partes 1 a 5 usam a sua lista e levam cerca de 20 minutos. A 6 usa o servidor de testes e leva mais 5.
+
+```bash
+npm run package
+```
+
+```bash
+npx ares-install --device tv build/com.sintonia.tv_0.0.1_all.ipk
+```
+
+```bash
+npx ares-launch --device tv com.sintonia.tv
+```
+
+| Parte | O que fazer | O que observar |
+|---|---|---|
+| **1. Atualização** | Se já havia uma versão instalada com a sua lista, abra o app depois de instalar | Sua lista e seus dados continuam lá, sem importar de novo? |
+| **2. Filmes** | Em **Filmes**, abra um título e aperte **Assistir** | Imagem e som aparecem? Em quantos segundos? |
+| | Aperte → algumas vezes, e depois segure | O tempo na linha muda na hora? Quantos segundos até a imagem do novo ponto? É o ponto certo? |
+| | Aperte OK para pausar, espere um minuto e aperte OK | Continua do mesmo ponto? |
+| | Com a barra na tela, aperte **Voltar** uma vez, também em pausa e com o Magic Remote na mão | Só a barra some? O segundo Voltar sai? |
+| | Pare o filme com **Voltar** depois do minuto 5 e escolha **Continuar** | Volta ao mesmo ponto? |
+| | Repita com alguns filmes diferentes | Algum abre sem som, não abre ou recomeça do início? Se souber, diga se é MP4 ou MKV |
+| | Se houver o botão **Áudio**, troque | O som muda? |
+| | Avance até perto do fim e deixe acabar | Volta à página do filme sozinho? |
+| **3. Séries** | Abra uma série, escolha outra temporada e um episódio | Os episódios aparecem? Em quanto tempo? |
+| | Se a sinopse estiver cortada, abra **Sobre a série** | O texto inteiro aparece? |
+| | Volte no meio do episódio | O episódio mostra o quanto foi visto, e o destaque continua nele? |
+| **4. Início e favoritos** | Favorite um canal (em **TV ao vivo**, à direita do canal), um filme e uma série | Aparecem no **Início** e na categoria **Favoritos**? |
+| | Assista a um pouco de um filme, segure **Voltar** até fechar e abra o app de novo | Do Início, dá para retomar em até 2 cliques, do ponto certo? |
+| **5. Busca** | Abra **Busca** e digite o nome de um canal, de um filme e de uma série | Quantos segundos até o primeiro resultado? E nas letras seguintes? O teclado da TV cobre os resultados? |
+| | Abra um resultado e volte | A busca continua como estava? |
+| | Se usar o Magic Remote, clique no › ao fim de uma fileira | Os outros cartões aparecem? |
+
+**Parte 6: servidor de testes.** Funciona como na [Fase 6](#tv-ao-vivo-fase-6): se o `ufw` estiver ativo, [libere a porta](#1-liberar-o-servidor-de-testes-no-firewall). Na primeira vez, gerar os vídeos leva cerca de 1 minuto.
+
+```bash
+npm run provider
+```
+
+Adicione a lista que ele mostra. Os primeiros filmes têm 10 minutos, com o tempo escrito na imagem, no canto de cima:
+
+| Filme | O que fazer e esperar |
+|---|---|
+| **Filme em MKV, com dois áudios** | Avance até uns 5 minutos. O tempo da imagem bate com o da linha? Troque o áudio: bipes ou som contínuo. Volte e continue: retoma no mesmo ponto? |
+| **Filme em MP4** | O mesmo, sem o segundo áudio |
+| **Filme fora do ar** | Mensagem em poucos segundos, com **Tentar de novo** |
+| **Filme em formato inválido** | Avisa que a TV não reproduz |
+
+No meio de um filme, aperte **Enter no terminal** para derrubar o servidor, espere 10 segundos e aperte de novo. O filme deve voltar sozinho, perto de onde estava.
+
+O MKV importa mais: no diagnóstico da Fase 1, o teste de salto falhou nesse formato, talvez só por demora. Se a TV não chegar ao ponto, o app tenta de novo e, se não der, começa do início com um aviso. Nesse caso, o ponto onde você estava continua salvo.
+
+Me diga o que não funcionou, os tempos das partes 2 e 5, e o que aconteceu com o MKV.
+
 ## TV ao vivo (Fase 6)
 
 O app agora reproduz canais. As partes 1 a 5 usam a sua lista e levam cerca de 15 minutos. A parte 6 usa um servidor de testes no computador e leva mais 10. A 7 é só deixar ligado.
@@ -57,7 +114,7 @@ Se for mandar fotos, evite as telas de lista e de formulário com dados da sua c
 | Parte | O que fazer | O que observar |
 |---|---|---|
 | **1. Canais** | Em **TV ao vivo**, pare em um canal por uns segundos | A imagem aparece no quadro ao lado, com som, no lugar certo? |
-| | Aperte OK e depois Voltar, umas 5 vezes | A imagem passa para a tela cheia e volta **sem recomeçar**, no lugar certo e sem piscar? |
+| | Aperte OK e depois Voltar (dois toques, se a barra estiver na tela), umas 5 vezes | A imagem passa para a tela cheia e volta **sem recomeçar**, no lugar certo e sem piscar? |
 | | Em tela cheia, troque de canal com ↑ e ↓ e com Canal + e − | Quantos segundos até a imagem? A meta é até 3 |
 | | Troque uns 10 canais bem rápido e pare | Abre só o último? A TV trava ou fecha o app? |
 | | Espere os controles sumirem e aperte **OK**. Se o controle tiver **pausa**, aperte também | Os controles voltam? A pausa faz alguma coisa? |
@@ -258,7 +315,7 @@ Guardado para repetir os testes, se for preciso.
 
 ### 1. Liberar o servidor de testes no firewall
 
-A TV busca os vídeos no computador, pela porta 8090. Se o `ufw` estiver ativo, libere só a TV:
+A TV busca os vídeos no computador, pela porta 8090. Se o `ufw` estiver ativo, ele a bloqueia, e o app diz "O servidor não enviou a lista". Libere só a TV:
 
 ```bash
 sudo ufw allow from IP_DA_TV to any port 8090 proto tcp
@@ -322,6 +379,7 @@ Abre o Web Inspector do app da TV. Como o motor é de 2018, ele pode não funcio
 
 ## Depois
 
-- **Sessão do Developer Mode:** tem prazo, mostrado em **Remain Session**. Renove com **EXTEND** antes de acabar. Quando acaba, os apps instalados por ele são removidos.
+- **Sessão do Developer Mode:** tem prazo, mostrado em **Remain Session**. Renove com **EXTEND** antes de acabar. Quando acaba, os apps instalados por ele são removidos, com os dados. O mesmo ocorre se o app sair da conta LG, o que já aconteceu sozinho na TV do usuário.
+- **`ECONNREFUSED` na porta 9922:** o Developer Mode está desligado ou saiu da conta. Entre de novo, ligue **Dev Mode Status**, espere a TV reiniciar e, se o erro passar a ser de chave, repita o `--getkey` do passo 2.
 - **Remover o diagnóstico:** `npx ares-install --device tv --remove com.sintonia.poc`
 - **Desfazer o pareamento**, quando não for mais usar: `npx ares-setup-device -r tv`, e apague a chave da TV em `~/.ssh`.

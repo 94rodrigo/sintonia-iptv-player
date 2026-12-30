@@ -121,8 +121,16 @@ export async function openBrowser(binary, extraArguments = []) {
       browser.once('error', reject);
       browser.once('close', () => reject(new Error(`O navegador não abriu:\n${output}`)));
     });
-    const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
-    const first = targets.find(({ type }) => type === 'page');
+    // The first page may come a little after the port.
+    const first = await poll(
+      async () => {
+        const targets = await (await fetch(`http://127.0.0.1:${port}/json`)).json();
+        return targets.find(({ type }) => type === 'page');
+      },
+      Boolean,
+      100,
+    );
+    if (!first) throw new Error('O navegador abriu sem nenhuma página.');
     const page = await connect(first.webSocketDebuggerUrl);
     const newPage = async () => {
       const { targetId } = await page.send('Target.createTarget', { url: 'about:blank' });

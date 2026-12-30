@@ -17,12 +17,12 @@ Desenho confirmado na TV pela [prova de conceito](POC_RESULTS.md).
 
 | Pasta | Papel | Entra na fase |
 |---|---|---|
-| `app/src/ui/demo` | Mockup das próximas fases, com conteúdo fictício. Cada tela sai quando a real chega | 2 a 7 |
+| `app/src/ui/demo` | Mockup das legendas, com conteúdo fictício. Sai quando a tela real chegar | 2 a 8 |
 | `app/src/platform` | Teclas, Voltar, idioma, Luna. Única camada que conhece o webOS | 0 |
 | `app/src/i18n` | Traduções e configuração | 0 |
 | `app/src/domain` | Regras puras: perfis, endereços, leitores de M3U, Xtream e XMLTV. Sem React nem webOS, e o lint garante | 3 |
-| `app/src/data`, `app/src/workers` | Rede, armazenamento e importação no Worker. A entrada é `data/library.ts` | 3 |
-| `app/src/state` | As listas como as telas as veem. `state/lists.ts` é o único que fala com a `Library` | 4 |
+| `app/src/data`, `app/src/workers` | Rede, armazenamento, e no Worker a importação e a busca. A entrada é `data/library.ts` | 3 e 7 |
+| `app/src/state` | As listas como as telas as veem. `state/lists.ts` é o único que fala com a `Library`; `state/titles.ts`, criado por ele, cuida de filmes, séries, favoritos e progresso | 4 e 7 |
 | `app/src/ui` | Componentes e telas. `App.tsx` abre o app; `session.ts` guarda onde o usuário estava | 2 a 4 |
 | `app/src/player` | Reprodução e reconexão. Sem React nem listas: recebe um alvo (`target.ts`) e publica um estado | 6 |
 | `app/src/subtitles` | Legendas | 8 |
@@ -64,6 +64,9 @@ Workspaces e bibliotecas entram quando houver código que os use.
 | D25 | Um só `<video>`, criado uma vez e nunca movido no documento. As telas só dizem onde ele aparece (`VideoSlot`) | A prévia e a tela cheia são a mesma transmissão: abrir e voltar não recomeça, nem gasta outra conexão da conta. Também garante PLY-6 |
 | D26 | O player confere se a imagem anda, em vez de confiar nos eventos do vídeo | Uma queda pode não gerar evento nenhum. A cada 250 ms, ele compara a posição |
 | D27 | A causa de uma falha é investigada depois que ela acontece | O `<video>` não diz se foi a senha, o limite de aparelhos ou o canal. O app pergunta à TV pela rede, ao painel pela conta e ao servidor pelo canal, nessa ordem |
+| D28 | Favoritos e progresso guardam uma cópia do item, e não só o identificador | O Início abre sem ler o catálogo, e um título que saiu da lista ainda aparece, com um aviso |
+| D29 | A busca lê todos os nomes para a memória do Worker | Com mais de 200 mil itens, procurar no IndexedDB a cada letra seria lento. São poucos textos longos, e não um objeto por item |
+| D30 | O salto só é pedido quando o usuário para de apertar | Cada salto é uma nova leitura no servidor, e levou 5,2 s na TV |
 | D24 | A página usa o código do app (`domain/` e i18n), sem pasta `shared/` | As validações são as mesmas nos dois lados, sem segunda versão para manter |
 
 ## Configuração pelo celular ou computador
@@ -103,7 +106,7 @@ Tela → CatalogReader → só os blocos do trecho visível
 - **Atualização automática.** Começa 3 s depois de abrir, e também na volta ao app se já passou da hora. Se a rede falhar, tenta de novo em 1 minuto e depois a cada 10, ou assim que a TV avisar que a rede voltou.
 - **Importação que a TV interrompeu.** Não se repete sozinha por 1 dia: se foi ela que fechou o app, fecharia de novo a cada abertura.
 - **Lista trocada com a tela aberta.** A leitura falha com `outdated`, e a tela reabre a versão nova no mesmo lugar.
-- **Imagens.** Só `http` e `https`, sem informar a origem. Endereço da rede local só vale se a lista também for local. Enquanto não chegam, ficam as iniciais do nome. Desistem após 15 s, e as que falharam não são pedidas de novo. Pôsteres do TMDB vêm em tamanho menor, para poupar memória.
+- **Imagens.** Só `http` e `https`, sem informar a origem. Endereço da rede local só vale se a lista também for local. Enquanto não chegam, ficam as iniciais do nome. Desistem após 15 s, e só as que o servidor recusou não são pedidas de novo. Pôsteres do TMDB vêm em tamanho menor, para poupar memória.
 - **Episódios de M3U.** Ficam em 64 grupos próprios, pelo hash da série, para abrir uma série sem ler as outras da categoria.
 - **Falta de espaço.** Os guias, que podem ser baixados de novo, são apagados, e a importação tenta mais uma vez.
 - **Painel com defeito.** Resposta vazia, texto de recusa com HTTP 200, ou seção que tinha itens e voltou vazia conta como falha e mantém a lista anterior. Se o provedor retirar mesmo uma seção inteira, é preciso excluir a lista e adicioná-la de novo.
@@ -135,6 +138,21 @@ tela ── lists.targetOf(canal) ──▶ Target { id, open, diagnose }
 - **Posição na lista.** Guardada pelo identificador do canal. Se uma atualização muda a ordem, o destaque e a tela cheia acompanham o canal.
 - **Guia.** Baixado 3 s depois de abrir, se tiver mais de 12 h; se falhar, nova tentativa após 3 h. Dá a vez à lista que o usuário manda atualizar. Lista e guia esperam enquanto um canal abre ou ocupa a tela inteira, por até 2 h. Sem programação de um canal Xtream em destaque, o app pede só a dele ao painel.
 
+## Filmes, séries e o que foi visto
+
+- **Página do título.** Em Xtream, detalhes e episódios vêm do painel a cada título e valem por 10 minutos. O filme pode ser assistido antes de eles chegarem. Painel que recusa a conta com HTTP 200 e `user_info` mostra o erro da conta, e não uma série vazia. Em M3U, a lista só dá os episódios.
+- **Marcas.** Favoritos e progresso ficam na tabela `marks` do banco principal, por lista. Excluir a lista apaga as dela. São guardados os 100 títulos vistos por último.
+- **Progresso.** Vale a partir de 30 s e é gravado a cada 30 s, na pausa, ao sair e quando o app deixa a tela. Com 95% visto, o título conta como concluído: o filme sai de "Continuar assistindo", e a série passa ao próximo episódio.
+- **Salto.** Vai para o tempo pedido 0,4 s depois da última tecla. Se a TV parar a mais de 15 s do ponto, tenta de novo uma vez.
+- **Quando a TV não volta ao ponto.** O vídeo recomeça, com aviso. O ponto antigo continua salvo até o usuário passar dele ou escolher "Do início".
+- **Filme parado.** Espera 30 s antes de reabrir, contra 12 s nos canais: na TV, houve pausas de 11 s que terminaram sozinhas, e reabrir custa mais que esperar.
+- **Fim ou corte?** O vídeo que termina a menos de 30 s do fim acabou, assim como o que para por 3 s no último segundo, mesmo sem aviso da TV. Antes disso, foi a conexão: reabre no mesmo ponto. Se parar de novo no mesmo lugar, a tela fecha, com o ponto salvo.
+- **Atualização durante o filme.** Se o endereço mudar, continua do mesmo ponto, inclusive pausado. Se o título sair da lista, segue com o endereço que tinha. Listas e guia só atualizam quando o filme acaba.
+- **Provedor que muda de endereço.** As marcas são conferidas depois da importação: se os títulos não baterem, o provedor é outro, e elas são apagadas. Trocar só o usuário mantém tudo, porque costuma ser a mesma pessoa com conta nova.
+- **Favorito retirado** continua à vista até sair da categoria. Assim, um segundo OK desfaz, em vez de retirar o vizinho.
+- **Busca.** Sem acento nem maiúsculas, palavras em qualquer ordem, 0,3 s depois da última letra e a partir de duas. Mostra 20 de cada tipo. Ao sair da tela, os nomes ficam na memória por 90 s, para Voltar não os ler de novo. Ocultar o app ou importar uma lista os libera.
+- **Capas.** Só são pedidas quando aparecem na tela.
+
 ## Barreiras contra regressão
 
 | Barreira | O que pega |
@@ -145,7 +163,7 @@ tela ── lists.targetOf(canal) ──▶ Target { id, open, diagnose }
 | `scripts/smoke-chromium68.mjs` | Percorre as telas nos dois idiomas, só com teclas, em um Chromium 68 real: erros, texto ausente ou cortado e foco perdido ou fora da tela |
 | `scripts/check-secrets.mjs` | Formatos comuns de credencial, no disco e no que será commitado. Roda também no hook de pre-commit |
 
-**Limites conhecidos:** as listas não são completas. Uma API web nova usada por uma dependência só é pega se o teste de fumaça passar por ela. O percurso `pair` usa o serviço real no Node 8.12, com a página em outra aba. O Chromium 68 de desktop não tem H.264, nem a memória e a Luna da TV: o percurso `live` toca um WebM no lugar dos canais. `npm run live:rehearse` usa H.264 em HLS e TS no Chrome atual, com queda do servidor e User-Agent.
+**Limites conhecidos:** as listas não são completas. Uma API web nova usada por uma dependência só é pega se o teste de fumaça passar por ela. O percurso `pair` usa o serviço real no Node 8.12, com a página em outra aba. O Chromium 68 de desktop não tem H.264, nem a memória e a Luna da TV: os percursos `live` e `films` tocam um WebM no lugar do vídeo real. `npm run live:rehearse` usa H.264 em HLS, TS, MP4 e MKV no Chrome atual, com queda do servidor e User-Agent.
 
 ## Fatos da plataforma
 
@@ -178,15 +196,21 @@ tela ── lists.targetOf(canal) ──▶ Target { id, open, diagnose }
 | Se a proteção de tela da TV fecha o pareamento enquanto o usuário preenche no celular | Não apareceu em 5 minutos na TV do usuário. Se acontecer em esperas maiores, a página guarda o que foi digitado e pede o novo PIN |
 | Se a TV tiver mais de uma rede ativa, o QR usa o primeiro endereço. Os outros aparecem escritos | Rever se alguém relatar |
 | Velocidade para decifrar um arquivo grande no processador da TV | Ainda não medido na TV: falta o envio de um arquivo M3U |
+| Conta com uma só conexão: cada salto abre outra leitura, e o provedor pode recusar se a TV não fechar a anterior | Sem relato de problema na Fase 7, mas não se sabe quantas conexões a conta permite |
+| Arquivo só com áudio DTS toca sem som, e o app não avisa. Falta saber o que `audioTracks` mostra na TV nesse caso | Não apareceu na Fase 7. Se aparecer, o aviso entra depois |
+| O áudio escolhido vale até sair do filme: na volta, começa o áudio padrão | Sugestão em [ROADMAP.md](ROADMAP.md) |
+| Abrir um filme da lista do usuário leva de 10 a 15 s na TV, e um da rede local, de 1 a 2 s | A causa está no provedor, na internet ou nos arquivos. Rever na Fase 9 se algo no app pode ajudar |
+| Memória usada pela busca com a conta real, de 228 mil itens. O primeiro resultado veio em menos de 1 s | Foi só estimada, de 8 a 16 MB. Medir na Fase 9 |
+| Uma versão anterior do app não abre o banco depois desta | Não instale um .ipk antigo por cima. Os dados ficam, mas o app mostra erro de armazenamento |
 | Uso prolongado | Pendente da Fase 6, parte 7 do roteiro. Rever na Fase 9 |
 
 ## Pendências por fase
 
-Achadas nas revisões. O mockup não guarda dados nem toca vídeo, então elas só fazem sentido com o código real.
+Achadas nas revisões.
 
 | Fase | Pendência |
 |---|---|
-| 7 | Salvar o progresso de tempos em tempos. Busca em Worker, com espera entre letras. Limitar os favoritos do Início. A posição em filmes e séries ainda é um número: guardar pelo identificador, como nos canais. Medir `will-change` na TV |
+| 9 | Medir `will-change` na TV |
 
 ## Segurança
 
@@ -197,7 +221,7 @@ Achadas nas revisões. O mockup não guarda dados nem toca vídeo, então elas s
 - Sem o proxy, o app só vê o endereço final: não avisa se o servidor passou por um endereço sem criptografia e voltou a um protegido.
 - O pacote do app registra `proxy`, `pairing` e `answer`. `diagnostics` e `fetch` ficam no app de diagnóstico.
 - **Não verificado:** se a TV grava em log os endereços das requisições que falham, ou as mensagens entre o app e o serviço. Estas levam o PIN e, na lista recebida, a senha.
-- URLs de stream são segredos. Em Xtream, o catálogo guarda só o identificador, e a URL é montada na hora. Uma função única mascara todo log e erro.
+- URLs de stream são segredos. Em Xtream, o catálogo e as marcas guardam só o identificador, e a URL é montada na hora. Em M3U, os dois guardam o endereço, que costuma ter a conta. Quando o endereço da lista muda, as marcas perdem o antigo na mesma gravação e só recebem outro da lista nova. Um título que saiu da lista também fica sem endereço. Uma função única mascara todo log e erro.
 - O pareamento usa HTTP na rede local. Os dados são cifrados para uma chave temporária da TV, com o PIN **dentro** do conteúdo cifrado e um identificador de sessão de uso único. Isso protege contra escuta passiva, mas não contra quem altere a página na rede.
 - `crypto.subtle` não existe em página HTTP comum. A cifragem usa uma biblioteca JavaScript pequena, tweetnacl, provada no Node 8.12 e no Chromium 68.
 - O serviço JS só acessa `http` e `https`, com limites de tamanho, tempo e redirecionamento.
@@ -223,6 +247,6 @@ Achadas nas revisões. O mockup não guarda dados nem toca vídeo, então elas s
 | 4 | Base do app: foco, i18n, onboarding, perfis | Concluída: [aprovada pelo usuário na TV](POC_RESULTS.md#base-do-app-na-tv-fase-4) em 28/12/2026 |
 | 5 | Configuração pelo computador | Concluída: [validada pelo usuário na TV](POC_RESULTS.md#configuração-pelo-celular-ou-computador-na-tv-fase-5) em 29/12/2026. Ele decidiu fechar sem testar lá o envio de arquivo M3U, que fica pendente |
 | 6 | TV ao vivo | Concluída: [validada pelo usuário na TV](POC_RESULTS.md#tv-ao-vivo-na-tv-fase-6) em 29/12/2026. Ele decidiu fechar com alguns testes [pendentes](POC_RESULTS.md#tv-ao-vivo-na-tv-fase-6) |
-| 7 | Filmes, séries, início e busca | |
+| 7 | Filmes, séries, início e busca | Concluída: [validada pelo usuário na TV](POC_RESULTS.md#filmes-séries-início-e-busca-na-tv-fase-7) em 29/12/2026 |
 | 8 | Legendas | |
 | 9 | Fechamento: desempenho, Simulators, guia e aceitação | |

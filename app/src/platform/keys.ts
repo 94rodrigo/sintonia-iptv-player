@@ -15,4 +15,12 @@ export const KEY = {
   channelUp: 33,
   channelDown: 34,
   escape: 27,
+  /** Not keys: the pointer of the Magic Remote appeared, or went away. */
+  pointerShown: 1536,
+  pointerHidden: 1537,
 } as const;
+
+const SILENT: readonly number[] = [KEY.back, KEY.escape, KEY.pointerShown, KEY.pointerHidden];
+
+/** Whether it says that the user wants the controls of the video. */
+export const wakesControls = (keyCode: number): boolean => !SILENT.includes(keyCode);

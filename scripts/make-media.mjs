@@ -51,9 +51,28 @@ async function makeTwoAudios() {
   writeFileSync(path.join(mediaDir, 'two-audios-1'), '');
 }
 
+/** Ten minutes with the time on the picture, to go forward, stop and come back. */
+async function makeFilms() {
+  if (existsSync(path.join(mediaDir, 'film.mkv'))) return;
+  await encode(
+    ...['-f', 'lavfi', '-i', 'testsrc2=size=1280x720:rate=25:duration=600'],
+    ...['-f', 'lavfi', '-i', 'sine=frequency=440:beep_factor=4:duration=600'],
+    ...['-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-g', '50'],
+    ...['-b:v', '1500k', '-maxrate', '1500k', '-bufsize', '3M'],
+    ...['-c:a', 'aac', '-b:a', '96k', '-ac', '2', '-movflags', '+faststart', 'film.mp4'],
+  );
+  await encode(
+    ...['-i', 'film.mp4', '-f', 'lavfi', '-i', 'sine=frequency=1200:duration=600'],
+    ...['-map', '0:v', '-map', '0:a', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-ac', '2'],
+    ...['-metadata:s:a:0', 'language=por', '-metadata:s:a:1', 'language=eng', 'film-new.mkv'],
+  );
+  // Only a whole pair counts for the next run.
+  renameSync(path.join(mediaDir, 'film-new.mkv'), path.join(mediaDir, 'film.mkv'));
+}
+
 export async function makeMedia() {
   await makeBase();
-  await makeTwoAudios();
+  await Promise.all([makeTwoAudios(), makeFilms()]);
 }
 
 async function makeBase() {

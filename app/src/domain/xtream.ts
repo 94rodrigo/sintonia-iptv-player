@@ -186,7 +186,7 @@ export interface Details {
 
 const minutesOf = (info: Raw): number | null => {
   const seconds = number(info['duration_secs']);
-  return seconds ? Math.round(seconds / 60) : null;
+  return seconds && seconds > 0 ? Math.round(seconds / 60) : null;
 };
 
 function readDetails(info: Raw): Details {
@@ -216,7 +216,27 @@ export interface SeriesEpisode {
   logo: string;
   minutes: number | null;
   extension: string;
+  /** Empty in Xtream: that address is built when it is needed. */
+  url: string;
 }
+
+/** Far beyond any real series. */
+const MAX_EPISODES = 10_000;
+
+/** Some panels send numbers that make no sense. */
+const order = (value: unknown): number | null => {
+  const found = number(value);
+  return found === null ? null : Math.max(0, Math.trunc(found));
+};
+
+/** Half of a pair of characters cannot go in an address. */
+const fitsAddress = (id: string): boolean => {
+  try {
+    return encodeURIComponent(id) !== '';
+  } catch {
+    return false;
+  }
+};
 
 /** Seasons come as an object of lists or as a list of lists. */
 export function readSeriesDetails(value: unknown): Details & { episodes: SeriesEpisode[] } {
@@ -224,24 +244,28 @@ export function readSeriesDetails(value: unknown): Details & { episodes: SeriesE
   const found = answer['episodes'] ?? {};
   const seasons = Object.entries(found).flatMap(([key, list]) => {
     // The position in a list says nothing: it may begin with the specials.
-    const season = Array.isArray(found) ? null : number(key);
+    const season = Array.isArray(found) ? null : order(key);
     return [list].flat().map((raw: unknown) => ({ raw, season }));
   });
-  const episodes = seasons.flatMap(({ raw, season }) => {
+  // A repeated one would come after itself, and the series would never go on.
+  const known = new Set<string>();
+  const episodes = seasons.slice(0, MAX_EPISODES).flatMap(({ raw, season }) => {
     if (!isRecord(raw)) return [];
     const id = short(raw['id']);
     const info = isRecord(raw['info']) ? raw['info'] : {};
-    if (!id) return [];
+    if (!fitsAddress(id) || known.has(id)) return [];
+    known.add(id);
     return [
       {
         id,
-        season: number(raw['season']) ?? season ?? 1,
-        episode: number(raw['episode_num']) ?? 0,
+        season: order(raw['season']) ?? season ?? 1,
+        episode: order(raw['episode_num']) ?? 0,
         name: short(raw['title']),
         plot: text(info['plot']),
         logo: image(info['movie_image']),
         minutes: minutesOf(info),
         extension: extension(raw['container_extension']),
+        url: '',
       },
     ];
   });

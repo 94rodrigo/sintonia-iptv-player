@@ -93,6 +93,15 @@ export const decode: { [K in Kind]: (line: string) => Items[K] } = {
   },
 };
 
+/** A copy that does not hold the block it was read from. For what is kept. */
+export const ownItem = <T extends Items[Kind]>(item: T): T =>
+  Object.fromEntries(
+    Object.entries(item).map(([field, value]: [string, unknown]) => [
+      field,
+      typeof value === 'string' ? own(value) : value,
+    ]),
+  ) as unknown as T;
+
 /** The largest real lists have around 200 thousand items and 5 thousand groups. */
 const MAX_ITEMS = 400_000;
 const MAX_CATEGORIES = 20_000;

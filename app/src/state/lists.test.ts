@@ -42,6 +42,7 @@ function setup(profiles: Profile[] = [sala, casa], updatedAt: number | null = Da
   const fake = {
     close: vi.fn(),
     prepareStreams: vi.fn(),
+    marks: () => Promise.resolve([]),
     guide: () => Promise.resolve(null),
     manifests: () =>
       Promise.resolve([...generations].map(([id, n]) => manifest(id, n, updatedAt ?? 0))),

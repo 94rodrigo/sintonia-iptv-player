@@ -204,10 +204,22 @@ export function createMockServer({
     }
   };
 
+  /** A film or an episode, by its identifier. Some of them are SPECIAL_MOVIES. */
+  const film = (request, response, { id, type }) => {
+    if (id === 500_002) response.writeHead(404).end();
+    else if (id === 500_004) {
+      response.writeHead(200, { 'Content-Type': TYPES['.mp4'] }).end(Buffer.alloc(200_000, 0x47));
+    } else sendFile(request, response, path.join(mediaDir, liveFile || `film.${type}`));
+  };
+
   const media = (request, response, route) => {
     const live = /^\/hls\/live(-(video|por|eng))?\.m3u8$/.exec(route);
     const stream = /^(?:\/panel\/[\d-]+)?\/live\/(\w+)\/demo\/(\d+)\.(ts|m3u8)$/.exec(route);
-    if (stream) {
+    const title = /^(?:\/panel\/[\d-]+)?\/(?:movie|series)\/\w+\/demo\/(\d+)\.(mp4|mkv)$/.exec(
+      route,
+    );
+    if (title) film(request, response, { id: Number(title[1]), type: title[2] });
+    else if (stream) {
       channel(request, response, { username: stream[1], id: Number(stream[2]), type: stream[3] });
     } else if (live || route === '/hls/two-audios.m3u8') {
       response.writeHead(200, { 'Content-Type': TYPES['.m3u8'], 'Cache-Control': 'no-store' });

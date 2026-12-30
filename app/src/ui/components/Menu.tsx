@@ -7,9 +7,11 @@ import { useListsState } from '../../state/ListsContext';
 import { useBack, useNavigation, type Section } from '../navigation';
 import { Icon } from './Icon';
 
+const SECTIONS: readonly Section[] = ['home', 'live', 'movies', 'series', 'search', 'settings'];
+
 function Menu({ active }: { active: Section }) {
   const { t } = useTranslation();
-  const { openSection, sections } = useNavigation();
+  const { openSection } = useNavigation();
   const menu = useRef<HTMLElement>(null);
   const cameFrom = useRef<HTMLElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -49,7 +51,7 @@ function Menu({ active }: { active: Section }) {
         leave();
       }}
     >
-      {sections.map((section) => (
+      {SECTIONS.map((section) => (
         <button
           key={section}
           type="button"
@@ -74,12 +76,11 @@ function Clock() {
 /** What is going on in the background, beside the clock. */
 function Activity() {
   const { t } = useTranslation();
-  const { mock } = useNavigation();
   const isUpdating = useListsState(
     // The first download has the whole screen for itself.
     ({ current, importing, catalog }) => catalog !== null && importing?.profile === current,
   );
-  if (mock || !isUpdating) return null;
+  if (!isUpdating) return null;
   return <span className="page__activity">{t('lists.updating')}</span>;
 }
 

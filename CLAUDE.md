@@ -2,7 +2,7 @@
 
 App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui, distribui nem sugere conteúdo, listas ou provedores.
 
-**Fase 6 (TV ao vivo) concluída. A Fase 7 (filmes, séries, início e busca) só começa com o ok dele. Testes pendentes na TV: envio de arquivo M3U (Fase 5) e os da Fase 6, listados em `docs/POC_RESULTS.md`.** Fases e estado em `docs/ARCHITECTURE.md`.
+**Fase 7 (filmes, séries, Início e busca) concluída e validada pelo usuário na TV. A Fase 8 (legendas) só começa com o ok dele. Testes pendentes na TV: envio de arquivo M3U (Fase 5) e os das Fases 6 e 7, listados em `docs/POC_RESULTS.md`.** Fases e estado em `docs/ARCHITECTURE.md`.
 
 ## Comandos
 
@@ -13,7 +13,7 @@ App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui,
 | Testes / lint / CSS / tipos | `npm test`, `npm run lint`, `npm run lint:css`, `npm run typecheck` |
 | Baixar Chromium 68 e Node 8.12 (uma vez) | `npm run tools` |
 | Teste de fumaça no Chromium 68 (só uma parte: `-- pair`) | `npm run build && npm run smoke` |
-| Ensaiar a TV ao vivo com H.264 no Chrome (só uma parte: `-- hls`) | `npm run live:rehearse` |
+| Ensaiar canais e filmes com H.264 no Chrome (só uma parte: `-- hls`) | `npm run live:rehearse` |
 | Servidor de canais de teste para a TV | `npm run provider` |
 | Gerar o .ipk em `build/` | `npm run package` |
 | Diagnóstico na TV e servidor de testes | `npm run poc` |

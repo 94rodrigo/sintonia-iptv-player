@@ -59,7 +59,25 @@ const isEntry = (value: unknown): value is SavedEntry =>
   Array.isArray(value['memory']);
 
 /** Screens that can be shown again just from what was written. */
-const LASTING = 'home live movies series settings profiles gallery language method'.split(' ');
+const LASTING = 'home live movies series search settings profiles gallery language method'.split(
+  ' ',
+);
+
+/** A film or series, with all that is needed to find it again. */
+function isTitle(route: Record<string, unknown>): boolean {
+  const { screen, kind, id, origin, episode = null } = route;
+  return (
+    (kind === 'movies' || kind === 'series') &&
+    typeof id === 'string' &&
+    // A series only plays by its episodes.
+    (typeof episode === 'string' ||
+      (episode === null && !(screen === 'watch' && kind === 'series'))) &&
+    isRecord(origin) &&
+    (origin['category'] === null || typeof origin['category'] === 'string') &&
+    Number.isInteger(origin['index']) &&
+    typeof origin['generation'] === 'number'
+  );
+}
 
 /**
  * Where the user was, or null to start from the beginning. Stops at the first
@@ -83,6 +101,9 @@ export function restoreSession(lists: readonly string[], now = Date.now()): Save
     const isValid =
       LASTING.includes(route.screen) ||
       (route.screen === 'watch-live' && lists.includes(route.list)) ||
+      ((route.screen === 'title' || route.screen === 'watch') &&
+        lists.includes(route.list) &&
+        isTitle(route)) ||
       (route.screen === 'profile' && (route.id === null || lists.includes(route.id)));
     if (!isValid) break;
     stack.push(entry);

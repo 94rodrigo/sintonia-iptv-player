@@ -18,13 +18,32 @@ async function ask(
   }
 }
 
+/** The user is looking at the page, so they do not wait for minutes either. */
+const MOVIE_PAGE: RequestOptions = { limit: 512 * 1024, connect: 15_000, patience: 15_000 };
+/** Some series have thousands of episodes. */
+const SERIES_PAGE: RequestOptions = { ...MOVIE_PAGE, limit: 8 * 1024 * 1024 };
+
 /** Page of a film of an Xtream list. */
 export const movieDetails = async (profile: Profile, id: string, options?: RequestOptions) =>
-  xtream.readMovieDetails(await ask(profile, 'get_vod_info', { vod_id: id }, options));
+  xtream.readMovieDetails(
+    await ask(profile, 'get_vod_info', { vod_id: id }, { ...MOVIE_PAGE, ...options }),
+  );
 
 /** Page of a series of an Xtream list, with its episodes in order. */
-export const seriesDetails = async (profile: Profile, id: string, options?: RequestOptions) =>
-  xtream.readSeriesDetails(await ask(profile, 'get_series_info', { series_id: id }, options));
+export async function seriesDetails(profile: Profile, id: string, options?: RequestOptions) {
+  const answer = await ask(
+    profile,
+    'get_series_info',
+    { series_id: id },
+    { ...SERIES_PAGE, ...options },
+  );
+  // Many panels refuse an account like this, and not with the status of HTTP.
+  if (typeof answer === 'object' && answer !== null && 'user_info' in answer) {
+    const account = xtream.readAccount(answer, Date.now());
+    if (typeof account === 'string') throw new Failure(account);
+  }
+  return xtream.readSeriesDetails(answer);
+}
 
 const MAX_SHORT_GUIDE = 256 * 1024;
 

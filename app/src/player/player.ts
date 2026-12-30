@@ -9,6 +9,7 @@ import {
   type Engine,
   type VideoElement,
 } from './media';
+import { NEAR_SECONDS, Place } from './place';
 import type { Problem, Stream, Target } from './target';
 
 export type Status =
@@ -20,6 +21,10 @@ export type Status =
   | 'buffering'
   /** It was playing, stopped, and is being opened again. */
   | 'reconnecting'
+  /** By the user, in a film. */
+  | 'paused'
+  /** The film got to its end. */
+  | 'ended'
   | 'failed';
 
 export interface PlayerState {
@@ -46,6 +51,13 @@ const LONGEST_STEP = 1.5;
 /** Without the picture moving. The Wi-Fi alone may stop for a second or two. */
 const BUFFERING_MS = 1000;
 const STALL_MS = 12_000;
+/**
+ * The same in a film, also on the way to another point of it. The TV stopped
+ * for 11 s and went on by itself, and opening it again costs more than waiting.
+ */
+const FILM_STALL_MS = 30_000;
+/** A film that stands still in its last second. */
+const END_MS = 3000;
 /** Measured on the TV: before this, the decoder may still be taken. */
 const FREE_MS = 500;
 /** Going fast through the channels only opens the last one. */
@@ -78,7 +90,9 @@ type Outcome =
   | 'refused'
   | 'late'
   /** Showed one, and stopped. */
-  | 'broken';
+  | 'broken'
+  /** Of a film. */
+  | 'over';
 
 interface Result {
   outcome: Outcome;
@@ -104,6 +118,8 @@ const isSameAudio = (a: readonly AudioTrack[], b: readonly AudioTrack[]): boolea
  * it again by itself when it stops.
  */
 export class Player {
+  /** Null in live TV, which is always in the present. */
+  private place: Place | null = null;
   private state: PlayerState = IDLE;
   private readonly listeners = new Set<() => void>();
   private target: Target | null = null;
@@ -143,13 +159,54 @@ export class Player {
     this.listeners.forEach((listener) => listener());
   }
 
-  /** Goes on with the same target, unless it failed. */
-  play(target: Target): void {
+  /** Where a film is, in seconds. */
+  readonly getTime = () => ({
+    position: this.place?.shown ?? 0,
+    duration: this.place?.duration ?? null,
+    startedOver: this.place?.startedOver ?? false,
+    /** How far the user was, while the film did not get there again. */
+    lostAt: this.place?.lostAt ?? null,
+  });
+
+  /** A film or an episode, and not live TV. */
+  get isRecorded(): boolean {
+    return this.place !== null;
+  }
+
+  /** Goes to another point of a film. Several calls in a row count as one. */
+  seek(position: number): void {
+    this.place?.seek(position, performance.now());
+  }
+
+  pause(): void {
+    if (!this.place || this.place.isPaused) return;
+    this.place.isPaused = true;
+    this.video.pause();
+    if (!['idle', 'failed', 'ended'].includes(this.state.status)) this.set({ status: 'paused' });
+  }
+
+  unpause(): void {
+    if (!this.place?.isPaused) return;
+    this.place.isPaused = false;
+    if (this.state.status === 'paused') {
+      this.set({ status: this.video.readyState >= 2 ? 'playing' : 'buffering' });
+    }
+    if (this.detach) this.begin();
+  }
+
+  /**
+   * Goes on with the same target, unless it failed. `from` is where a film
+   * begins, in seconds. With `isSameFilm` it only has another address, and goes
+   * on as it is.
+   */
+  play(target: Target, from = 0, isSameFilm = false): void {
     clearTimeout(this.leaving);
     const isSame = target.id === this.target?.id;
     this.target = target;
-    if (isSame && (this.suspended || !['idle', 'failed'].includes(this.state.status))) return;
-    if (!isSame) this.chosenAudio = null;
+    const isOver = ['idle', 'failed', 'ended'].includes(this.state.status);
+    if (isSame && (this.suspended || !isOver)) return;
+    if (!isSame && !isSameFilm) this.chosenAudio = null;
+    if (!isSameFilm || !this.place) this.place = target.recorded ? new Place(from) : null;
     if (this.suspended) this.set({ ...IDLE, target: target.id });
     else this.start(target);
   }
@@ -173,6 +230,7 @@ export class Player {
     clearTimeout(this.leaving);
     this.target = null;
     this.halt();
+    this.place = null;
     this.set(IDLE);
   }
 
@@ -183,7 +241,7 @@ export class Player {
     this.set({ status: 'idle', problem: null, audio: [] });
   }
 
-  /** Back to the front: live TV goes on from the present. */
+  /** Back to the front: live TV goes on from the present, and a film from its place. */
   resume(): void {
     if (!this.suspended) return;
     this.suspended = false;
@@ -238,7 +296,9 @@ export class Player {
     this.startedAt = now;
     const controller = new AbortController();
     this.running = controller;
-    this.set({ status: 'tuning', target: target.id, problem: null, audio: [] });
+    // It only opens again when the user goes on.
+    const status = this.place?.isPaused ? 'paused' : 'tuning';
+    this.set({ status, target: target.id, problem: null, audio: [] });
     void this.run(target, controller.signal, isHurried ? SETTLE_MS : 0);
   }
 
@@ -295,6 +355,9 @@ export class Player {
     let delays = 0;
     let engine: Engine | null = null;
     let hasTriedBoth = false;
+    /** Some files say that they are longer than they are: they end twice there. */
+    let cutAt: number | null = null;
+    const { place } = this;
     /** The other player may open what this one did not. */
     const change = (stream: Stream): boolean => {
       if (hasTriedBoth || !engine || !stream.hasReserve) return false;
@@ -307,8 +370,14 @@ export class Player {
     for (;;) {
       const taken = this.freeAt - performance.now();
       if (taken > 0) await this.wait(taken, signal);
+      // The TV may not load what does not play, and a pause is not a failure.
+      while (place?.isPaused && !signal.aborted) {
+        this.set({ status: 'paused', problem: null });
+        await this.wait(TICK_MS, signal);
+      }
       if (signal.aborted) return;
       this.set({ status: seen ? 'reconnecting' : 'tuning', problem: null });
+      place?.reopen(isAgain);
       let stream: Stream | null = null;
       let known: Problem | null = null;
       let result: Result | null = null;
@@ -332,6 +401,18 @@ export class Player {
         });
         if (signal.aborted) return;
         this.free();
+        if (result.outcome === 'over') {
+          const at = place?.shown ?? 0;
+          const isSame = cutAt !== null && Math.abs(at - cutAt) <= NEAR_SECONDS;
+          if (isSame || place?.isOver()) {
+            this.set({ status: 'ended', audio: [] });
+            return;
+          }
+          cutAt = at;
+        }
+        // The film may be fine, and only that point of it out of reach. After
+        // some tries, it opens from the beginning.
+        if (!seen && place?.isGoing) continue;
         // The search for the cause takes a while, and the picture is gone.
         if (seen) this.set({ status: 'reconnecting', audio: [] });
         if (!seen && result.outcome === 'refused') {
@@ -396,9 +477,9 @@ export class Player {
     signal: AbortSignal,
     { onPicture, onStable }: { onPicture: () => void; onStable: () => void },
   ): Promise<Result> {
-    const { video } = this;
+    const { video, place } = this;
     return new Promise((resolve) => {
-      const opened = performance.now();
+      let opened = performance.now();
       let picture: number | null = null;
       let position: number | null = null;
       let played = 0;
@@ -409,53 +490,82 @@ export class Player {
         clearInterval(timer);
         signal.removeEventListener('abort', onStop);
         video.removeEventListener('error', onStop);
-        video.removeEventListener('ended', onStop);
+        video.removeEventListener('ended', onEnd);
         resolve({ outcome, hasSigns });
       };
       const onStop = () => finish(picture === null ? 'refused' : 'broken');
+      const onEnd = () => (place && picture !== null ? finish('over') : onStop());
+      const showPicture = (now: number) => {
+        picture = now;
+        clearInterval(timer);
+        timer = setInterval(tick, TICK_MS);
+        onPicture();
+      };
       // Waiting for events is not enough: they differ between players.
       const tick = () => {
         const now = performance.now();
         hasSigns = hasSigns || video.readyState > 0;
+        if (place?.go(video, now)) {
+          movedAt = now;
+          played = 0;
+          position = null;
+          if (picture !== null && !place.isPaused) this.set({ status: 'buffering' });
+          return;
+        }
+        const isReady = video.readyState >= 2 && !(place && video.seeking);
+        if (place?.isPaused && isReady) {
+          if (picture === null) showPicture(now);
+          place.note(video.currentTime, now);
+          movedAt = now;
+          this.set({ status: 'paused' });
+          this.readAudio();
+          return;
+        }
         // A refusal to play, or something else of the TV, may have paused it.
-        const isHeld = video.readyState >= 2 && video.paused;
-        if (video.readyState >= 2 && !isHeld && video.currentTime !== position) {
+        const isHeld = isReady && video.paused;
+        if (isReady && !isHeld && video.currentTime !== position) {
           const step = video.currentTime - (position ?? video.currentTime);
           played = step >= 0 && step <= LONGEST_STEP ? played + step : 0;
           position = video.currentTime;
           movedAt = now;
-          if (picture === null) {
+          if (picture === null || place?.isGoing) {
             if (played < FIRST_SECONDS) return;
-            picture = now;
-            clearInterval(timer);
-            timer = setInterval(tick, TICK_MS);
-            onPicture();
+            if (picture === null) showPicture(now);
           }
-          if (now - picture > STABLE_MS) onStable();
+          place?.note(position, now);
+          if (now - (picture ?? now) > STABLE_MS) onStable();
           this.set({ status: 'playing' });
           this.readAudio();
           return;
         }
         if (picture === null) {
+          if (place?.isPaused) {
+            opened = now;
+            movedAt = now;
+            return;
+          }
           if (isHeld) this.begin();
-          if (now - opened > (hasSigns ? SLOW_MS : START_MS)) finish('late');
+          if (place?.isGoing && now - movedAt > FILM_STALL_MS) finish('late');
+          else if (now - opened > (hasSigns ? SLOW_MS : START_MS)) finish('late');
           return;
         }
         const still = now - movedAt;
-        if (still > STALL_MS) finish('broken');
+        // The TV may stop at the last picture without a word.
+        if (place && !place.isPaused && place.isAtEnd() && still > END_MS) finish('over');
+        else if (still > (place ? FILM_STALL_MS : STALL_MS)) finish('broken');
         else if (still > BUFFERING_MS) {
-          this.set({ status: 'buffering' });
+          this.set({ status: place?.isPaused ? 'paused' : 'buffering' });
           if (isHeld) this.begin();
         }
       };
       timer = setInterval(tick, FIRST_TICK_MS);
       signal.addEventListener('abort', onStop);
       video.addEventListener('error', onStop);
-      video.addEventListener('ended', onStop);
+      video.addEventListener('ended', onEnd);
       this.isAudioSet = false;
       try {
         this.detach = attach(video, engine, stream, onStop);
-        this.begin();
+        if (!place?.isPaused) this.begin();
       } catch {
         this.detach ??= () => undefined;
         finish('refused');

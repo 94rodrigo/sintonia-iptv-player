@@ -9,13 +9,9 @@
     "group": "Em construção",
     "gallery": "Componentes e mensagens",
     "galleryDetail": "Carregamento, telas vazias e todos os erros",
-    "used": "Mostrar como se já estivesse em uso",
-    "usedDetail": "Preenche o Início com histórico e favoritos",
     "tag": "Demonstração, com conteúdo fictício",
     "open": "Ver o que vem por aí",
-    "openDetail": "Filmes, séries, busca, favoritos e legendas, com conteúdo fictício",
-    "liveReady": "A TV ao vivo já não é demonstração",
-    "liveReadyDetail": "Saia da demonstração e abra pelo menu para ver os canais da sua lista."
+    "openDetail": "Legendas, com conteúdo fictício"
   },
   "language": {
     "current": "Português",
@@ -110,19 +106,21 @@
     "percent": "{{number}}% assistido",
     "loading": "Carregando",
     "uncategorized": "Sem categoria",
-    "moment": "{{date}} às {{time}}"
+    "moment": "{{date}} às {{time}}",
+    "close": "Fechar"
   },
   "home": {
     "watchChannel": "Assistir agora",
     "lastChannel": "Seu último canal",
-    "openGuide": "Ver todos os canais",
+    "openGuide": "Abrir a TV ao vivo",
     "continue": "Continuar assistindo",
     "favorites": "Canais favoritos",
     "minutesLeft_one": "Falta {{number}} min",
     "minutesLeft_other": "Faltam {{number}} min",
     "firstTitle": "Explore sua lista",
     "openMovies": "Ver os filmes",
-    "openSeries": "Ver as séries"
+    "openSeries": "Ver as séries",
+    "savedTitles": "Filmes e séries favoritos"
   },
   "live": {
     "channels": "Canais",
@@ -140,21 +138,45 @@
     "reconnecting": "Reconectando",
     "reconnectingTo": "Reconectando {{name}}",
     "waiting": "Esperando a imagem",
-    "otherFormat": "Outro canal desta lista pode funcionar.",
-    "emptyFavorites": "Nenhum canal favorito ainda",
-    "emptyFavoritesDetail": "Escolha um canal e selecione “Favoritar”."
+    "otherFormat": "Outro canal desta lista pode funcionar."
   },
   "title": {
     "watch": "Assistir",
     "watchEpisode": "Assistir {{episode}}",
     "resumeEpisode": "Continuar {{episode}}",
     "resume": "Continuar de {{time}}",
-    "restart": "Assistir do início",
+    "restart": "Do início",
     "seasons": "Temporadas",
     "season": "Temporada {{number}}",
     "episode": "T{{season}} E{{number}}",
-    "emptyFavorites": "Ainda não há nada aqui",
-    "emptyFavoritesDetail": "Abra um título e selecione “Favoritar”."
+    "rating": "Nota {{number}}",
+    "director": "Direção: {{names}}",
+    "cast": "Elenco: {{names}}",
+    "special": "Especial {{number}}",
+    "specials": "Especiais",
+    "episodes": "Episódios",
+    "untitled": "Episódio {{number}}",
+    "noEpisodes": "Esta série ainda não tem episódios.",
+    "noAnswer": "Os episódios não chegaram",
+    "noAnswerDetail": "O servidor pode estar sobrecarregado. Tente de novo em instantes.",
+    "gone": "Isto não está mais na sua lista",
+    "goneDetail": "Seu provedor pode ter removido este título.",
+    "opening": "Abrindo",
+    "about": "Sobre a série"
+  },
+  "favorites": {
+    "channels": {
+      "none": "Nenhum canal favorito ainda",
+      "noneDetail": "Escolha um canal e selecione “Favoritar”."
+    },
+    "movies": {
+      "none": "Nenhum filme favorito ainda",
+      "noneDetail": "Abra um filme e selecione “Favoritar”."
+    },
+    "series": {
+      "none": "Nenhuma série favorita ainda",
+      "noneDetail": "Abra uma série e selecione “Favoritar”."
+    }
   },
   "search": {
     "field": "Busque canais, filmes e séries",
@@ -164,7 +186,11 @@
     "partial": "{{heading}}: {{shown}} de {{total}}",
     "channels": "Canais",
     "movies": "Filmes",
-    "series": "Séries"
+    "series": "Séries",
+    "searching": "Procurando na sua lista",
+    "failed": "A busca não funcionou",
+    "failedDetail": "Tente de novo. Se continuar, feche o app e abra outra vez.",
+    "more": "Digite mais letras para encontrar os outros."
   },
   "player": {
     "play": "Reproduzir",
@@ -176,11 +202,9 @@
     "position": "Posição",
     "dial": "Dial de canais",
     "seekHint": "pulam 10 segundos. Segure para ir mais rápido.",
-    "audioTracks": {
-      "portuguese": "Português",
-      "original": "Original (inglês)"
-    },
-    "audioTrack": "Áudio {{number}}"
+    "audioTrack": "Áudio {{number}}",
+    "opening": "Abrindo {{name}}",
+    "startedOver": "A TV não conseguiu voltar ao ponto em que você parou, e o vídeo começou do início."
   },
   "subtitles": {
     "track": "Legenda",
@@ -364,7 +388,7 @@
     },
     "movieFormat": {
       "title": "Esta TV não reproduz este vídeo",
-      "detail": "O arquivo usa um formato que a TV não aceita."
+      "detail": "O arquivo está com defeito ou usa um formato que a TV não aceita."
     },
     "pairingClosed": {
       "title": "Configuração interrompida por segurança",
@@ -394,9 +418,6 @@
     "editList": "Editar lista",
     "otherChannel": "Escolher outro canal",
     "changeFormat": "Trocar formato"
-  },
-  "soon": {
-    "detail": "A TV ao vivo já funciona. Filmes e séries chegam em uma próxima versão."
   },
   "lists": {
     "none": "Adicione sua primeira lista",

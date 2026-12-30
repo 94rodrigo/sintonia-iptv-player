@@ -91,8 +91,8 @@ export function GalleryScreen() {
         {sample === 'empty' && (
           <Message
             icon="star"
-            title={t('live.emptyFavorites')}
-            detail={t('live.emptyFavoritesDetail')}
+            title={t('favorites.channels.none')}
+            detail={t('favorites.channels.noneDetail')}
           />
         )}
         {listError && <ListError code={listError} sample onAction={() => moveFocus('left')} />}

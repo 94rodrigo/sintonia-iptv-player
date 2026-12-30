@@ -29,10 +29,19 @@ class Blocks {
     return pieces.flat();
   }
 
+  /** For who goes through everything once: nothing of it is kept. */
+  async pass(parts: readonly Part[]): Promise<string[]> {
+    const numbers = [...new Set(parts.map(([number]) => number))];
+    const blocks = await this.source.rows(numbers);
+    return parts.flatMap(([number, start, count]) =>
+      (blocks[numbers.indexOf(number)] ?? []).slice(start, start + count),
+    );
+  }
+
   private block(number: number): Promise<string[]> {
     let block = this.kept.get(number);
     if (!block) {
-      block = this.source.rows(number);
+      block = this.source.rows([number]).then(([rows = []]) => rows);
       block.catch(() => this.kept.delete(number));
     }
     // The last one used goes to the end of the line.
@@ -48,6 +57,14 @@ class Blocks {
 const STRETCH = 200;
 /** How far an update may take an item and still find it. */
 const REACH = 4000;
+/** Blocks read in one step by who goes through the whole list. */
+const AT_ONCE = 16;
+
+/** The second cell of the channels, films and series. */
+function nameIn(line: string): string {
+  const start = line.indexOf('\t') + 1;
+  return line.slice(start, line.indexOf('\t', start));
+}
 
 /** A saved list. After an update it fails as `outdated`: open it again. Reads only the stretch that a screen asks for. */
 export class CatalogReader<M extends Manifest & { categories: Categories }> {
@@ -75,6 +92,12 @@ export class CatalogReader<M extends Manifest & { categories: Categories }> {
     return rows.map((line) => decode[kind](line));
   }
 
+  /** Items from here and there of the whole list, read all at once. */
+  async pick<K extends Kind>(kind: K, places: readonly number[]): Promise<Items[K][]> {
+    const parts = places.flatMap((place) => slice(this.in(kind, null), place, 1));
+    return (await this.blocks.pass(parts)).map((line) => decode[kind](line));
+  }
+
   /**
    * Where an item is now, starting to look around the place where it was. Null
    * when it is not near, to not read the whole list.
@@ -97,6 +120,25 @@ export class CatalogReader<M extends Manifest & { categories: Categories }> {
       }
     }
     return null;
+  }
+
+  /** All the names of a kind, in the order of the whole list, piece by piece. */
+  async *names(kind: 'channels' | 'movies' | 'series'): AsyncGenerator<string[]> {
+    let parts: Part[] = [];
+    const numbers = new Set<number>();
+    const take = async () => {
+      const rows = await this.blocks.pass(parts);
+      parts = [];
+      numbers.clear();
+      return rows.map(nameIn);
+    };
+    for (const category of this.manifest.categories[kind]) {
+      for (const part of category.parts) {
+        parts.push(part);
+        if (numbers.add(part[0]).size >= AT_ONCE) yield await take();
+      }
+    }
+    if (parts.length > 0) yield await take();
   }
 
   /** Episodes of a series of an M3U list, in order. */

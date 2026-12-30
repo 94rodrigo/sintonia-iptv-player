@@ -180,7 +180,7 @@ it('shows films, and says when there are no series', async () => {
   await screen.findByText('Filme 2');
   press(KEY.ok);
   screen.getByRole('heading', { name: 'Filme 1' });
-  fireEvent.click(button(en.common.back));
+  press(KEY.back);
   fireEvent.click(button(en.menu.series));
   screen.getByText(en.lists.empty.series);
   // There is no other list to look for them in.
@@ -606,7 +606,7 @@ it('shows every message in the gallery', async () => {
   choose(button(new RegExp(en.mock.gallery)));
   for (const [title, detail] of [
     [en.gallery.loading, en.common.loading],
-    [en.gallery.empty, en.live.emptyFavoritesDetail],
+    [en.gallery.empty, en.favorites.channels.noneDetail],
     [en.listErrors['too-large'].title, en.listErrors['too-large'].detail],
     [en.errors.format.title, en.errors.format.detail],
   ] as const) {
@@ -618,14 +618,14 @@ it('shows every message in the gallery', async () => {
 it('opens the mockup and comes back from it', async () => {
   await openApp({ downloaded: [sala], start: { screen: 'settings' } });
   choose(button(new RegExp(en.mock.open)));
-  button(en.home.watchChannel);
-  choose(button(en.menu.search));
+  screen.getByText(en.mock.tag);
+  button(en.player.subtitles);
   press(KEY.back);
-  button(en.home.watchChannel);
+  expect(screen.queryByRole('button', { name: en.player.subtitles })).toBeNull();
   press(KEY.back);
   screen.getByRole('heading', { name: en.menu.settings });
   expect(focused()).toBe(button(new RegExp(en.mock.open)));
-  expect(screen.queryByRole('button', { name: en.menu.search })).toBeNull();
+  expect(screen.queryByText(en.mock.tag)).toBeNull();
 });
 
 it('hides an address that may have a password until the user asks', async () => {
@@ -752,7 +752,7 @@ it('starts over at Home when a screen breaks, and offers a way out if it goes on
 it('shows a logo when it arrives, and does not ask again for one that failed', async () => {
   await openApp({ downloaded: [sala], start: { screen: 'live' } });
   await screen.findAllByText('Canal 1');
-  const images = () => [...document.querySelectorAll<HTMLImageElement>('.channel img')];
+  const images = () => [...document.querySelectorAll<HTMLImageElement>('.channel img[src]')];
   await waitFor(() => expect(images().length).toBeGreaterThan(1));
   const [first, second] = images();
   if (!first || !second) throw new Error('no images');

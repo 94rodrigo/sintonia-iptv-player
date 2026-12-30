@@ -35,6 +35,11 @@
   padding: 200px var(--safe-x) 0;
 }
 
+/* A film shows its first picture while it goes to where the user stopped. */
+.stage--opening {
+  background: var(--color-bg);
+}
+
 /* The picture stopped, and stays in sight. */
 .stage__wait {
   position: absolute;
@@ -64,6 +69,11 @@
   padding: 0 var(--safe-x);
 }
 
+/* Without a dial below it. */
+.stage__message--whole {
+  height: 100%;
+}
+
 .controls {
   padding: var(--space-5) var(--safe-x) var(--safe-y);
   background: rgb(15 34 39 / 94%);
@@ -85,6 +95,19 @@
 
 .controls__detail > span + span {
   margin-left: var(--space-3);
+}
+
+.controls__notice {
+  display: flex;
+  align-items: center;
+  margin-top: var(--space-1);
+}
+
+.controls__notice > .icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin-right: 12px;
 }
 
 .controls__bar {
