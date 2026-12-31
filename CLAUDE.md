@@ -2,7 +2,7 @@
 
 App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui, distribui nem sugere conteúdo, listas ou provedores.
 
-**Fase 7 (filmes, séries, Início e busca) concluída e validada pelo usuário na TV. A Fase 8 (legendas) só começa com o ok dele. Testes pendentes na TV: envio de arquivo M3U (Fase 5) e os das Fases 6 e 7, listados em `docs/POC_RESULTS.md`.** Fases e estado em `docs/ARCHITECTURE.md`.
+**Fase 8 (legendas) concluída e validada pelo usuário na TV em 30/12/2026. A Fase 9 (fechamento) espera o ok dele. Testes pendentes na TV: envio de arquivo M3U (Fase 5) e os das Fases 6 e 7, listados em `docs/POC_RESULTS.md`.** Fases e estado em `docs/ARCHITECTURE.md`.
 
 ## Comandos
 
@@ -36,10 +36,10 @@ App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui,
 
 ## Código
 
-- TypeScript estrito, sem `any`. `domain/` não importa React nem webOS; plataforma só em `platform/`. Só `state/lists.ts` fala com a `Library`.
+- TypeScript estrito, sem `any`. `domain/` não importa React nem webOS; plataforma só em `platform/`. Só `state/lists.ts` fala com a `Library`, e só `state/subtitles.ts` com os provedores de legendas.
 - `app/src/page` abre em celulares e computadores, não na TV: sem React, com `domain/` e i18n do app. O protocolo tem dois lados: `page/tv.ts` e `service/src/pairing.js`.
 - `player/` não importa React nem conhece listas: recebe um `Target`. Só `player/screen.ts` cria o `<video>`; as telas usam `VideoSlot`.
-- Foco, Voltar e rolagem: use as marcas de `docs/DESIGN_SYSTEM.md`; não trate setas em cada tela. Conteúdo fictício só em `app/src/ui/demo/`, sempre com o aviso de mockup.
+- Foco, Voltar e rolagem: use as marcas de `docs/DESIGN_SYSTEM.md`; não trate setas em cada tela.
 - Todo texto visível vem de `app/src/i18n/{en,pt-BR}.json`. Inglês é o fallback.
 - Código completo: sem TODO nem trechos omitidos. Código em inglês; docs e commits em português.
 

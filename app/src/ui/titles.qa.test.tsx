@@ -17,7 +17,7 @@ import { forgetChannel } from '../state/lastChannel';
 import { Lists } from '../state/lists';
 import { App } from './App';
 import type { Route } from './navigation';
-import { button, choose, focused, open, press, showEverything, type } from './testing';
+import { button, choose, focused, open, press, showEverything, type, noSubtitles } from './testing';
 
 const LIST = 'https://tv.example.com/list.m3u';
 const PANEL = 'https://panel.example.com';
@@ -649,6 +649,7 @@ it('speaks Portuguese from the page to the player', async () => {
     <I18nextProvider i18n={await createI18n('pt-BR')}>
       <App
         lists={lists}
+        subtitles={noSubtitles()}
         start={route}
         openPairing={() => {
           throw new Error('nothing to pair with here');

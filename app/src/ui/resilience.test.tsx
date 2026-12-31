@@ -296,16 +296,15 @@ it('changes the language in the middle of an update', async () => {
   expect(lists.getState().summaries['sala']?.channels).toBe(6);
 });
 
-it('updates the list behind the mockup without touching it', async () => {
+it('updates the list behind another screen without touching it', async () => {
   const { lists } = await openApp({ downloaded: [sala], start: { screen: 'settings' } });
-  choose(button(new RegExp(en.mock.open)));
+  choose(button(new RegExp(`^${en.settings.subtitles}`)));
   const before = focused();
   answers[LIST] = m3u(channels(6));
   updateNow(lists);
   await waitFor(() => expect(lists.getState().summaries['sala']?.channels).toBe(6));
   await settle();
   expect(focused()).toBe(before);
-  press(KEY.back);
   press(KEY.back);
   screen.getByRole('heading', { name: en.menu.settings });
 });

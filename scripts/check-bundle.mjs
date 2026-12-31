@@ -49,7 +49,10 @@ export function checkHtml(source) {
   }
   if (/type\s*=\s*["']?module/i.test(html)) problems.push('type="module" não carrega em file://');
   if (/\bcrossorigin\b/i.test(html)) problems.push('crossorigin falha em file://');
-  if (/(src|href)=["']?(\/|https?:)/i.test(html)) problems.push('recurso com caminho absoluto');
+  // A link to another site is not something that the page needs to open.
+  const resources = html.replace(/<a\s[^>]*>/gi, '');
+  if (/(src|href)=["']?(\/|https?:)/i.test(resources))
+    problems.push('recurso com caminho absoluto');
   if (!/<script\b[^>]*\ssrc\s*=/i.test(html)) problems.push('nenhum script encontrado');
   return problems;
 }

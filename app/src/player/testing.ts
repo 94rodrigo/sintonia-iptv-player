@@ -20,6 +20,7 @@ export class FakeVideo extends EventTarget {
   audioTracks: Record<number, { enabled: boolean; language: string; label: string }> & {
     length: number;
   } = { length: 0 };
+  textTracks: { kind: string; mode: string; language: string; label: string }[] = [];
   /** The picture stands still, as when the network falls. */
   frozen = false;
   /** Where the clock begins. It jumps there as soon as the stream opens. */

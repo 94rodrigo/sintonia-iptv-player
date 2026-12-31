@@ -7,7 +7,16 @@ import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate';
 const VERSION = 2;
 const BLOCKS_VERSION = 1;
 export type StoreName =
-  'profiles' | 'settings' | 'catalogs' | 'guides' | 'spaces' | 'marks' | 'blocks';
+  | 'profiles'
+  | 'settings'
+  | 'catalogs'
+  | 'guides'
+  | 'spaces'
+  | 'marks'
+  | 'blocks'
+  | 'files'
+  | 'choices'
+  | 'accounts';
 /** What a set of blocks belongs to, with the store of its manifest. */
 export type BlockSet = 'catalogs' | 'guides';
 
@@ -71,6 +80,14 @@ export const openDatabase = (name = 'sintonia'): Promise<IDBDatabase> =>
       database.createObjectStore('spaces');
     }
     database.createObjectStore('marks', { keyPath: ['profile', 'type', 'kind', 'id'] });
+  });
+
+/** Subtitles, away from the lists: nothing that goes wrong here may reach them. */
+export const openSubtitles = (name = 'sintonia-subtitles'): Promise<IDBDatabase> =>
+  open(name, 1, (database) => {
+    database.createObjectStore('files', { keyPath: 'key' }).createIndex('at', 'at');
+    database.createObjectStore('choices', { keyPath: 'title' }).createIndex('at', 'at');
+    database.createObjectStore('accounts');
   });
 
 /** Every mark of a profile: a list comes after any text in the order of the keys. */

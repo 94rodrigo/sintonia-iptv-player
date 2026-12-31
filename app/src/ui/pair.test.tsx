@@ -113,7 +113,7 @@ it('is the first way to add a list, and leads to the remote too', async () => {
 it('shows the code, the address and the PIN, and a new one when asked', async () => {
   await openPair();
   screen.getByText(en.pair.opening);
-  expect(service().options).toEqual({ language: 'en', onlyFile: false });
+  expect(service().options).toEqual({ language: 'en', asks: 'list' });
   service().tell(...READY);
   screen.getByRole('img', { name: en.pair.qr });
   screen.getByText('192.168.0.2:8765');
@@ -303,7 +303,7 @@ it('asks for the file again when it stopped halfway', async () => {
   expect(screen.queryByRole('button', { name: en.errors.editList })).toBeNull();
   choose(button(en.lists.resend));
   await heading(en.pair.fileTitle.replace('{{name}}', 'Arquivo'));
-  expect(service().options.onlyFile).toBe(true);
+  expect(service().options.asks).toBe('file');
   // The list keeps its place and its name, whatever the page says.
   vi.stubGlobal('fetch', () => Promise.resolve(new Response(M3U)));
   service().accept.mockResolvedValue(FILE_ADDRESS);

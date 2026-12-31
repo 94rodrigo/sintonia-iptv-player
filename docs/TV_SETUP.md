@@ -4,7 +4,7 @@ Baseado no [guia da LG](https://webostv.developer.lge.com/develop/getting-starte
 
 **Rode todos os comandos dentro da pasta do projeto**, em cada terminal que abrir. As ferramentas da LG estão instaladas só nela. Fora dela, aparece `404 Not Found ... ares-setup-device`.
 
-Os passos 1 e 2 valem para todas as fases. Depois deles, vá ao roteiro da fase. O mais recente é o de [filmes, séries, Início e busca (Fase 7)](#filmes-séries-início-e-busca-fase-7).
+Os passos 1 e 2 valem para todas as fases. Depois deles, vá ao roteiro da fase. O mais recente é o de [legendas (Fase 8)](#legendas-fase-8).
 
 ## 1. Preparar a TV (uma vez)
 
@@ -33,6 +33,52 @@ npx ares-device --system-info --device tv
 ```
 
 Se o IP da TV mudar, corrija com `npx ares-setup-device -m tv -i "host=NOVO_IP"`.
+
+## Legendas (Fase 8)
+
+Usa a sua lista e a cota real do OpenSubtitles.com: **5 downloads por dia sem conta**. O roteiro gasta 3. Leva cerca de 15 minutos. Antes, guarde a chave do app como explica o [README](../README.md#legendas).
+
+```bash
+npm run package
+```
+
+```bash
+npx ares-install --device tv build/com.sintonia.tv_0.0.1_all.ipk
+```
+
+```bash
+npx ares-launch --device tv com.sintonia.tv
+```
+
+| Parte | O que fazer | O que observar |
+|---|---|---|
+| **1. Busca** | Abra um filme conhecido e, com ele tocando, abra **Legendas** | A lista aparece? Em quantos segundos? As legendas são desse filme? **O filme continua tocando?** |
+| **2. Acentos** | Escolha uma em português | Aparece sobre a imagem? "ã", "ç" e "é" estão certos? O painel diz quantos downloads restam? |
+| **3. Sincronia** | Compare com a fala e use **Adiantar 0,5 s** e **Atrasar 0,5 s** | O texto muda na hora? Dá para acertar? |
+| | Avance e volte no filme, e pause | O texto acompanha? |
+| **4. Aparência** | Mude tamanho, cor e fundo, e feche o painel | Dá para ler do sofá, em cena clara e escura? |
+| **5. Retomada** | Saia do filme, abra outra coisa e continue o filme | A legenda e o ajuste voltam sozinhos? |
+| | Escolha **Sem legenda** e depois a mesma legenda de novo | Some e volta? O número de downloads fica igual? |
+| | Pause, aperte Home, espere um pouco e volte | A mesma fala continua na tela? |
+| **6. Série** | Abra um episódio e busque a legenda | É do episódio certo? |
+| **7. Conta** (opcional) | Em **Configurações → Legendas**, entre com uma conta sua do OpenSubtitles.com | Entra? O limite aumenta? Digitar com o controle é aceitável? |
+
+**Comece pela parte 1:** só a TV mostra se o OpenSubtitles.com aceita o app. Se a lista não aparecer, copie a mensagem e pare ali. Me diga o que não funcionou e o tempo da parte 1.
+
+**Resultado em 30/12/2026:** tudo certo na TV.
+
+### SubDL
+
+Leva cerca de 5 minutos. Antes, crie uma chave gratuita em [subdl.com/panel/api](https://subdl.com/panel/api). Não a cole nesta conversa.
+
+| Parte | O que fazer | O que observar |
+|---|---|---|
+| **1. Chave** | Em **Configurações → Legendas**, escolha **Enviar a chave pelo celular ou computador** e envie a chave | A TV mostra só o final dela? Depois de **Salvar**, aparece "Chave salva"? |
+| **2. Filme** | Abra um filme conhecido e **Legendas**. Escolha uma linha marcada "SubDL" | **Ela baixa e aparece na tela?** Se não, copie a mensagem |
+| **3. Série** | Faça o mesmo em um episódio | É do episódio certo? |
+| **4. Remover** (opcional) | **Remover a chave** e volte ao filme da parte 2 | A legenda já baixada continua funcionando? |
+
+**Resultado em 30/12/2026:** tudo certo na TV.
 
 ## Filmes, séries, Início e busca (Fase 7)
 

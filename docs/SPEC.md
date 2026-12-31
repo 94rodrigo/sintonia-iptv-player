@@ -78,12 +78,17 @@ Fonte: [termos para integradores](https://opensubtitles.stoplight.io/docs/opensu
 - **OSB-5** Limite de 5 requisições por segundo por IP. Login: 1 por segundo; após erro 401, não repetir com as mesmas credenciais.
 - **OSB-6** Identifica o app por `User-Agent` ou `X-User-Agent`, com nome e versão.
 - **OSB-8** Se o provedor recusar a chave do app, o app mostra legendas como indisponíveis e não repete a chamada.
+- **OSB-9** Não baixar em massa nem o que ninguém pediu, não contornar a cota e não embutir legendas. Ao publicar o app, avisar o suporte do provedor do nome usado no User-Agent.
 - **OSB-7** Guardar o arquivo no aparelho é permitido; guardar o link temporário, não.
 
 ### Regras do SubDL
 
-- **SDL-1** Chave do próprio usuário, preenchida na TV ou no computador.
-- **SDL-2** Termos, limites e idiomas serão confirmados na documentação oficial antes da implementação (Fase 8).
+- **SDL-1** Chave do próprio usuário, preenchida na TV ou no computador. A TV só a salva depois de conferi-la com o SubDL, e só mostra o final dela. Exceção: inteira no campo, enquanto a pessoa digita com o controle.
+- **SDL-2** Segue a [documentação oficial](https://subdl.com/api-doc), trazida pelo usuário em 30/12/2026, porque o site recusa leitura automática. **Pendente:** os termos de uso não foram lidos.
+- **SDL-3** Chave gratuita: 2.000 pedidos por dia. O SubDL não informa quantos restam, só quando acabam.
+- **SDL-4** Sem chave, o SubDL não é chamado. Chave recusada não é usada de novo; uma recusa por outro motivo não a descarta.
+- **SDL-5** Nome do provedor visível em cada legenda do SubDL e, com uma chave salva, em todas.
+- **SDL-6** Se só um provedor falha, o app mostra o que o outro trouxe e avisa. Depois do primeiro resultado, o mais lento tem 5 segundos.
 
 ## 6. Configuração pelo computador
 

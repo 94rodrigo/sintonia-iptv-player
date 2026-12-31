@@ -92,12 +92,24 @@ function problemsIn(line) {
   return [...found];
 }
 
-/** Reports the line and rule only. Never the value, which could be a secret. */
-export function findSecrets(content) {
-  return content
-    .split('\n')
-    .flatMap((line, index) => problemsIn(line).map((rule) => ({ line: index + 1, rule })));
+/**
+ * Reports the line and rule only. Never the value, which could be a secret.
+ * `known` are the real ones of this computer, which may be anywhere.
+ */
+export function findSecrets(content, known = []) {
+  return content.split('\n').flatMap((line, index) => {
+    const rules = problemsIn(line);
+    if (known.some((secret) => line.includes(secret))) rules.push('chave de app/.env.local');
+    return rules.map((rule) => ({ line: index + 1, rule }));
+  });
 }
+
+/** The values of a file of variables. Short ones would be found everywhere. */
+export const valuesOf = (variables) =>
+  variables
+    .split('\n')
+    .map((line) => /^\s*[\w.]+\s*=\s*["']?([^"'\s#]{8,})/.exec(line)?.[1])
+    .filter(Boolean);
 
 const git = (...args) =>
   execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
@@ -110,7 +122,7 @@ function workingCopy(file) {
   try {
     return readFileSync(path.join(root, file), 'utf8');
   } catch (error) {
-    // Deleted in the working tree but still in the index.
+    // Deleted in the working tree but still in the index, or never created.
     if (error.code === 'ENOENT') return '';
     throw error;
   }
@@ -122,12 +134,14 @@ function main() {
   );
   // What will be committed can differ from what is on disk.
   const stagedDiffers = new Set(list('diff', '--name-only'));
+  const known = valuesOf(workingCopy('app/.env.local'));
   const problems = new Set();
   for (const file of files) {
     const versions = [workingCopy(file)];
     if (stagedDiffers.has(file)) versions.push(git('show', `:${file}`));
     for (const content of versions) {
-      for (const { line, rule } of findSecrets(content)) problems.add(`${file}:${line}: ${rule}`);
+      for (const { line, rule } of findSecrets(content, known))
+        problems.add(`${file}:${line}: ${rule}`);
     }
   }
   for (const problem of problems) console.error(problem);

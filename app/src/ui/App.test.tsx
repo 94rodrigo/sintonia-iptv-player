@@ -603,7 +603,7 @@ it('says when the storage does not open, and tries again', async () => {
 
 it('shows every message in the gallery', async () => {
   await openApp({ downloaded: [sala], start: { screen: 'settings' } });
-  choose(button(new RegExp(en.mock.gallery)));
+  choose(button(new RegExp(en.settings.gallery)));
   for (const [title, detail] of [
     [en.gallery.loading, en.common.loading],
     [en.gallery.empty, en.favorites.channels.noneDetail],
@@ -613,19 +613,6 @@ it('shows every message in the gallery', async () => {
     fireEvent.focus(screen.getByRole('radio', { name: title }));
     screen.getAllByText(detail);
   }
-});
-
-it('opens the mockup and comes back from it', async () => {
-  await openApp({ downloaded: [sala], start: { screen: 'settings' } });
-  choose(button(new RegExp(en.mock.open)));
-  screen.getByText(en.mock.tag);
-  button(en.player.subtitles);
-  press(KEY.back);
-  expect(screen.queryByRole('button', { name: en.player.subtitles })).toBeNull();
-  press(KEY.back);
-  screen.getByRole('heading', { name: en.menu.settings });
-  expect(focused()).toBe(button(new RegExp(en.mock.open)));
-  expect(screen.queryByText(en.mock.tag)).toBeNull();
 });
 
 it('hides an address that may have a password until the user asks', async () => {

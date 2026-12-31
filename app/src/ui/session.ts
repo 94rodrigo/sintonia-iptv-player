@@ -59,9 +59,8 @@ const isEntry = (value: unknown): value is SavedEntry =>
   Array.isArray(value['memory']);
 
 /** Screens that can be shown again just from what was written. */
-const LASTING = 'home live movies series search settings profiles gallery language method'.split(
-  ' ',
-);
+const LASTING =
+  'home live movies series search settings profiles subtitles gallery language method'.split(' ');
 
 /** A film or series, with all that is needed to find it again. */
 function isTitle(route: Record<string, unknown>): boolean {

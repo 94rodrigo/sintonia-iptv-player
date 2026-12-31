@@ -38,6 +38,11 @@ export class Place {
     return this.wanted ?? this.position;
   }
 
+  /** The user, or the app, asked for another point, and it is not there yet. */
+  get isMoving(): boolean {
+    return this.wanted !== null;
+  }
+
   /** The TV is on the way, so the picture may stand still for longer. */
   get isGoing(): boolean {
     return this.wanted !== null && this.isSent;

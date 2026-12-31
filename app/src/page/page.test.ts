@@ -41,6 +41,10 @@ function fakeTv(state: TvState | TvErrorCode = 'code') {
       now.state = 'waiting';
       return Promise.resolve();
     }),
+    sendKey: vi.fn<Tv['sendKey']>(() => {
+      now.state = 'waiting';
+      return Promise.resolve();
+    }),
     state: vi.fn(() =>
       ['code', 'filling', 'waiting', 'sending', 'done'].includes(now.state)
         ? Promise.resolve(now.state as TvState)
@@ -62,7 +66,7 @@ function open(tv: Tv, { pin = '' } = {}) {
 beforeEach(() => {
   document.documentElement.innerHTML = html.replace(/^[\s\S]*?<html[^>]*>|<\/html>[\s\S]*$/g, '');
   document.documentElement.lang = 'en';
-  document.documentElement.removeAttribute('data-only-file');
+  document.documentElement.removeAttribute('data-asks');
   vi.spyOn(window, 'scrollTo').mockReturnValue();
   // What the browser has, and jsdom does not.
   vi.stubGlobal(
@@ -307,6 +311,24 @@ it('forgets the list when nobody comes back to see whether the TV kept it', asyn
   clock.mockRestore();
 });
 
+it('does not keep the password for long when the setup of the TV closed', async () => {
+  const { tv } = fakeTv('filling');
+  open(tv);
+  await shows('list');
+  fill(ACCOUNT);
+  let time = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockImplementation(() => time);
+  tv.sendList.mockRejectedValueOnce(new TvError('closed'));
+  submit();
+  await waitFor(() => expect(view()).toBe('pin'));
+  // A new PIN goes on with what was typed.
+  expect(input('password').value).toBe(ACCOUNT.password);
+  time += 15 * 60_000;
+  fireEvent(document, new Event('visibilitychange'));
+  expect(input('password').value).toBe('');
+  clock.mockRestore();
+});
+
 it('keeps neither the key nor the password after the end', async () => {
   const { tv, now } = fakeTv('filling');
   open(tv);
@@ -470,7 +492,7 @@ it('sends a file only after the TV accepts it', async () => {
 
 it('says that the file stopped halfway', async () => {
   const { tv, now } = fakeTv('filling');
-  document.documentElement.setAttribute('data-only-file', '');
+  document.documentElement.setAttribute('data-asks', 'file');
   open(tv);
   await shows('list');
   expect(input('list-title').textContent).toBe(en.page.fileAgain);
@@ -487,4 +509,36 @@ it('says that the file stopped halfway', async () => {
 it('has nothing to send after the page was loaded again', async () => {
   open(fakeTv('sending').tv);
   await shows('stopped');
+});
+
+it('sends a key, when that is what the TV waits for', async () => {
+  const { tv, now } = fakeTv('filling');
+  document.documentElement.setAttribute('data-asks', 'key');
+  open(tv);
+  await shows('list');
+  expect(input('list-title').textContent).toBe(en.page.forKey.list);
+  expect(input('name').closest<HTMLElement>('.field')?.hidden).toBe(true);
+  expect(input('key').closest<HTMLElement>('.field')?.hidden).toBe(false);
+  submit();
+  await waitFor(() => expect(text('key-problem')).toBe(en.page.noKey));
+  fill({ key: 'two words' });
+  expect(text('key-problem')).toBeNull();
+  submit();
+  await waitFor(() => expect(text('key-problem')).toBe(en.page.badKey));
+  expect(document.activeElement).toBe(input('key'));
+  expect(tv.sendKey).not.toHaveBeenCalled();
+  fill({ key: ' chave-de-teste ' });
+  submit();
+  await shows('waiting');
+  expect(tv.sendKey).toHaveBeenCalledExactlyOnceWith('chave-de-teste');
+  expect(tv.sendList).not.toHaveBeenCalled();
+  now.state = 'filling';
+  await shows('list');
+  expect(text('list-problem')).toBe(en.page.forKey.discarded);
+  submit();
+  await shows('waiting');
+  now.state = 'done';
+  await shows('done');
+  // It does not stay in a page that may be left open.
+  expect(input('key').value).toBe('');
 });

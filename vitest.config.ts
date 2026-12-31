@@ -16,7 +16,7 @@ export default defineConfig({
         test: {
           name: 'data',
           environment: 'node',
-          include: ['app/src/{domain,data,workers}/**/*.test.ts'],
+          include: ['app/src/{domain,data,subtitles,workers}/**/*.test.ts'],
           restoreMocks: true,
         },
       },

@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { KEY } from '../../platform/keys';
 import { Icon, type IconName } from './Icon';
 
@@ -19,7 +19,7 @@ interface Props {
   lang?: string;
   onKeyDown?: (event: KeyboardEvent) => void;
   onFocus?: () => void;
-  onClick: () => void;
+  onClick: (event: MouseEvent) => void;
 }
 
 /** A row that opens something or chooses a value. */
@@ -87,7 +87,10 @@ export function Choice<T extends string>(props: ChoiceProps<T>) {
       {...(focusId !== undefined && { focusId })}
       value={
         <span className="choice">
-          <span className={index > 0 ? 'choice__arrow' : 'choice__arrow choice__arrow--end'}>
+          <span
+            className={index > 0 ? 'choice__arrow' : 'choice__arrow choice__arrow--end'}
+            data-step="-1"
+          >
             <Icon name="left" />
           </span>
           <span>{labelOf(value)}</span>
@@ -95,6 +98,7 @@ export function Choice<T extends string>(props: ChoiceProps<T>) {
             className={
               index < options.length - 1 ? 'choice__arrow' : 'choice__arrow choice__arrow--end'
             }
+            data-step="1"
           >
             <Icon name="right" />
           </span>
@@ -106,7 +110,12 @@ export function Choice<T extends string>(props: ChoiceProps<T>) {
         // Holding the arrow stops at the end. Another press leaves the row.
         if (select(options[index + step]) || event.repeat) event.preventDefault();
       }}
-      onClick={() => select(options[(index + 1) % options.length])}
+      onClick={({ target }) => {
+        // With the pointer, each arrow goes its own way.
+        const arrow = target instanceof Element ? target.closest('[data-step]') : null;
+        if (arrow) select(options[index + Number(arrow.getAttribute('data-step'))]);
+        else select(options[(index + 1) % options.length]);
+      }}
     />
   );
 }

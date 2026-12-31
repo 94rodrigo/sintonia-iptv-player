@@ -104,7 +104,30 @@
 
 .option__detail > span {
   display: inline-block;
+  max-width: 100%;
   margin-right: var(--space-3);
+}
+
+/* Names of files have no spaces, and some are very long. */
+.option__title--file {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.option__detail > .option__problem {
+  display: flex;
+  align-items: flex-start;
+  margin-top: var(--space-1);
+}
+
+.option__problem > .icon {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin: 2px var(--space-1) 0 0;
 }
 
 .option__value {
@@ -124,9 +147,11 @@
 }
 
 .choice__arrow {
-  width: 32px;
-  height: 32px;
-  margin: 0 var(--space-1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
 }
 
 .choice__arrow > .icon {
@@ -673,6 +698,10 @@
   color: var(--color-text-muted);
 }
 
+.dialog__box > .notice + .actions {
+  margin-top: var(--space-5);
+}
+
 .facts {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -748,8 +777,27 @@
   font-size: var(--font-size-caption);
 }
 
+.panel__wait {
+  margin-top: var(--space-3);
+}
+
 .panel__value {
   margin-bottom: var(--space-2);
+}
+
+.panel__more {
+  margin: var(--space-1) 0 var(--space-2);
+}
+
+.timing {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.timing > .button {
+  justify-content: center;
 }
 
 /* Subtitles */

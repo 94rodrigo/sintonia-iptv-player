@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 const open = () => {
-  const pairing = pairingWith(SERVICE)({ language: 'pt-BR', onlyFile: true }, (event) =>
+  const pairing = pairingWith(SERVICE)({ language: 'pt-BR', asks: 'file' }, (event) =>
     events.push(event),
   );
   return { pairing, bridge: Bridge.all[0] as Bridge };
@@ -49,7 +49,7 @@ it('opens the page in the language of the app and passes on what happens', () =>
   const { bridge } = open();
   expect(bridge.call).toHaveBeenCalledWith(
     `luna://${SERVICE}/pairing`,
-    JSON.stringify({ subscribe: true, language: 'pt-BR', onlyFile: true }),
+    JSON.stringify({ subscribe: true, language: 'pt-BR', asks: 'file' }),
   );
   const replies = [
     { type: 'pin', pin: '123456' },
@@ -110,7 +110,7 @@ it('says that the service did not answer, or refused', () => {
 
 it('fails at once outside the TV', () => {
   delete window.WebOSServiceBridge;
-  pairingWith(SERVICE)({ language: 'en', onlyFile: false }, (event) => events.push(event));
+  pairingWith(SERVICE)({ language: 'en', asks: 'list' }, (event) => events.push(event));
   expect(events).toEqual([{ type: 'closed', reason: 'failed' }]);
 });
 

@@ -10,6 +10,8 @@ export type SettingName =
   | 'unfinished'
   /** When each programme guide was last asked for. */
   | 'guides'
+  /** Preferred language and look of the subtitles. */
+  | 'subtitles'
   /** The last channel that was watched. */
   | 'channel'
   /**

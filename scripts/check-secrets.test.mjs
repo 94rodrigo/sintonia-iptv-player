@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { findSecrets } from './check-secrets.mjs';
+import { findSecrets, valuesOf } from './check-secrets.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 
@@ -63,3 +63,12 @@ it.each(['lista.m3u', 'x.har', 'id_rsa', 'webos_rsa', 'app/.env.local', 'app/env
     expect(() => execFileSync('git', ['check-ignore', '-q', file], { cwd: root })).not.toThrow();
   },
 );
+
+it('finds the real key of this computer wherever it is, without telling it', () => {
+  const known = valuesOf('# note\nVITE_KEY=Qw3rty~Uiop\nEMPTY=\nSHORT=abc\n');
+  expect(known).toEqual(['Qw3rty~Uiop']);
+  expect(findSecrets('a\nask("Qw3rty~Uiop")', known)).toEqual([
+    { line: 2, rule: 'chave de app/.env.local' },
+  ]);
+  expect(findSecrets('a', known)).toEqual([]);
+});

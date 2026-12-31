@@ -7,11 +7,12 @@ import { onLocaleChange, onVisibility } from '../platform/lifecycle';
 import type { OpenPairing } from '../platform/pairing';
 import type { Lists } from '../state/lists';
 import { ListsProvider, useLists, useListsState } from '../state/ListsContext';
+import type { Subtitles } from '../state/subtitles';
+import { SubtitlesProvider, useSubtitles } from '../state/SubtitlesContext';
 import { Button } from './components/Button';
 import { NoStorage, Plate } from './components/ListStatus';
 import { Rescue } from './components/Rescue';
 import { TuningEye } from './components/TuningEye';
-import { DemoApp } from './demo/DemoApp';
 import { useInput } from './focus/useInput';
 import { NavigationProvider, ScreenHost, type Route } from './navigation';
 import { TitlesScreen } from './screens/Browse';
@@ -19,10 +20,12 @@ import { GalleryScreen } from './screens/Gallery';
 import { HomeScreen } from './screens/Home';
 import { LiveScreen } from './screens/Live';
 import { PairScreen } from './screens/Pair';
+import { PairKeyScreen } from './screens/PairKey';
 import { ProfileScreen, ProfilesScreen } from './screens/Profiles';
 import { SearchScreen } from './screens/Search';
 import { SettingsScreen } from './screens/Settings';
 import { ImportingScreen, LanguageScreen, MethodScreen } from './screens/Setup';
+import { SubtitlesScreen } from './screens/Subtitles';
 import { TitleScreen } from './screens/Title';
 import { WatchLiveScreen } from './screens/Watch';
 import { WatchTitleScreen } from './screens/WatchTitle';
@@ -38,6 +41,8 @@ function renderScreen(route: Route) {
       return <MethodScreen />;
     case 'pair':
       return <PairScreen {...(route.list !== undefined && { list: route.list })} />;
+    case 'pair-key':
+      return <PairKeyScreen />;
     case 'importing':
       return <ImportingScreen list={route.list} />;
     case 'live':
@@ -57,8 +62,8 @@ function renderScreen(route: Route) {
       return <SettingsScreen />;
     case 'gallery':
       return <GalleryScreen />;
-    case 'demo':
-      return <DemoApp />;
+    case 'subtitles':
+      return <SubtitlesScreen />;
     case 'profiles':
       return <ProfilesScreen />;
     case 'profile':
@@ -150,6 +155,9 @@ function Updates({ session }: { session: Session }) {
 
 function Screens({ start }: { start?: Route | undefined }) {
   const profiles = useListsState((state) => state.profiles);
+  const subtitles = useSubtitles();
+  // Only here are the lists known: before, there would seem to be none.
+  useEffect(() => void subtitles.keepLists(profiles.map(({ id }) => id)), [subtitles, profiles]);
   const [session] = useState(createSession);
   const [first] = useState(() => start ?? firstScreen(profiles.map(({ id }) => id)));
   return (
@@ -214,14 +222,16 @@ function Stage({ start }: { start?: Route | undefined }) {
 
 interface Props {
   lists: Lists;
+  subtitles: Subtitles;
   openPairing: OpenPairing;
   start?: Route;
 }
 
-export function App({ lists, openPairing, start }: Props) {
+export function App({ lists, subtitles, openPairing, start }: Props) {
   const { i18n } = useTranslation();
   useInput();
   useEffect(() => void lists.start(), [lists]);
+  useEffect(() => void subtitles.start(), [subtitles]);
   useEffect(
     () =>
       onLocaleChange((language) => {
@@ -232,9 +242,11 @@ export function App({ lists, openPairing, start }: Props) {
   );
   return (
     <ListsProvider lists={lists}>
-      <PairingProvider value={openPairing}>
-        <Stage start={start} />
-      </PairingProvider>
+      <SubtitlesProvider value={subtitles}>
+        <PairingProvider value={openPairing}>
+          <Stage start={start} />
+        </PairingProvider>
+      </SubtitlesProvider>
     </ListsProvider>
   );
 }

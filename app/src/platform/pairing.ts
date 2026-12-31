@@ -7,8 +7,8 @@ const START_MS = 15_000;
 export interface PairingOptions {
   /** Of the page that the computer opens. */
   language: string;
-  /** Asks only for the file of a list that is already here. */
-  onlyFile: boolean;
+  /** A new list, the file of one that is already here, or the key of a provider of subtitles. */
+  asks: 'list' | 'file' | 'key';
 }
 
 export type PairingEvent =
@@ -16,6 +16,7 @@ export type PairingEvent =
   | { type: 'pin'; pin: string }
   | { type: 'paired' }
   | { type: 'received'; list: ReceivedList }
+  | { type: 'key'; key: string }
   /** `failed`: the service did not answer, or could not open the page. */
   | { type: 'closed'; reason: 'time' | 'attempts' | 'failed' };
 
@@ -45,6 +46,7 @@ function readEvent(reply: Record<string, unknown>): PairingEvent | null {
     const list = readReceived(reply['list']);
     return list && { type, list };
   }
+  if (type === 'key' && typeof reply['key'] === 'string') return { type, key: reply['key'] };
   if (type === 'closed') {
     return { type, reason: reason === 'time' || reason === 'attempts' ? reason : 'failed' };
   }

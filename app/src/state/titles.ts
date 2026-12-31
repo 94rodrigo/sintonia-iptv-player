@@ -367,6 +367,29 @@ export class Titles {
     return this.target((profile) => episodeUrl(profile, id, extension), url);
   }
 
+  /**
+   * Where to read a piece of the file while it plays, or null when that could
+   * end the film: many accounts only take one connection at a time.
+   */
+  async spareAddress(subject: Subject, signal: AbortSignal): Promise<string | null> {
+    const { profile } = this;
+    if (profile?.type !== 'xtream' || profile.id !== subject.list) return null;
+    const { account } = await this.owner.library().test(profile, signal);
+    if (!account) return null;
+    const { connections, maxConnections } = account;
+    // The panel may take a while to count the film, and to let go of the first
+    // of the two pieces. Without a limit that is known, there is no way to tell.
+    const used = Math.max(1, connections ?? 1);
+    if (maxConnections === null || used + 2 > maxConnections) return null;
+    const { episode, item } = subject;
+    const address = episode
+      ? episodeUrl(profile, episode.id, episode.extension)
+      : 'extension' in item
+        ? movieUrl(profile, item.id, item.extension)
+        : null;
+    return address && this.owner.library().streamAddress(profile, address);
+  }
+
   private target(build: (profile: Profile) => string, url: string): Target | null {
     const { profile } = this;
     if (!profile) return null;

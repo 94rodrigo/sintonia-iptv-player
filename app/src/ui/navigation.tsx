@@ -19,9 +19,11 @@ export type Section = 'home' | 'live' | 'movies' | 'series' | 'search' | 'settin
 
 export type Route =
   | { screen: Section }
-  | { screen: 'language' | 'method' | 'profiles' | 'gallery' | 'demo' }
+  | { screen: 'language' | 'method' | 'profiles' | 'gallery' | 'subtitles' }
   /** With `list`, to send its file again. */
   | { screen: 'pair'; list?: string }
+  /** For the key of a provider of subtitles. */
+  | { screen: 'pair-key' }
   | { screen: 'importing'; list: string }
   | { screen: 'profile'; id: string | null }
   /** A film or series, with its place in the list. */
@@ -139,7 +141,17 @@ export function NavigationProvider(props: ProviderProps) {
     setStack(next);
   }, []);
 
+  /** What ends after the app is gone has no place to write. */
+  const isGone = useRef(false);
+  useEffect(() => {
+    isGone.current = false;
+    return () => {
+      isGone.current = true;
+    };
+  }, []);
+
   const touch = useCallback(() => {
+    if (isGone.current) return;
     session?.changed(() =>
       current.current.map(({ route, focusId, memory }, index) => ({
         route,

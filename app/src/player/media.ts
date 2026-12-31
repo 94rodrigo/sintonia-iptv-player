@@ -17,6 +17,13 @@ export interface AudioTrack {
   enabled: boolean;
 }
 
+/** Words that the video itself brings. The TV only shows some of them to the app. */
+export interface WordTrack {
+  language: string;
+  label: string;
+  enabled: boolean;
+}
+
 /** The player of the TV, or mpegts.js for the streams that it refuses. */
 export type Engine = 'native' | 'reserve';
 
@@ -71,6 +78,23 @@ export function audioOf({ audioTracks }: VideoElement): AudioTrack[] {
       label: track?.label ?? '',
       enabled: track?.enabled ?? false,
     };
+  });
+}
+
+const wordTracks = ({ textTracks }: VideoElement): TextTrack[] =>
+  Array.from(textTracks).filter(({ kind }) => kind === 'subtitles' || kind === 'captions');
+
+export const wordsOf = (video: VideoElement): WordTrack[] =>
+  wordTracks(video).map(({ language, label, mode }) => ({
+    language,
+    label,
+    enabled: mode === 'showing',
+  }));
+
+/** Drawn by the TV. Null shows none. */
+export function enableWords(video: VideoElement, chosen: number | null): void {
+  wordTracks(video).forEach((track, index) => {
+    track.mode = index === chosen ? 'showing' : 'disabled';
   });
 }
 

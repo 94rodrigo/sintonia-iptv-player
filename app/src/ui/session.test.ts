@@ -58,9 +58,9 @@ it('ignores a stack with something else inside', () => {
 });
 
 it('stops before the screens that do not come back', () => {
-  save([entry({ screen: 'home' }), entry({ screen: 'live' }), entry({ screen: 'demo' })]);
+  save([entry({ screen: 'home' }), entry({ screen: 'live' }), entry({ screen: 'pair' })]);
   expect(screens()).toEqual(['home', 'live']);
-  save([entry({ screen: 'settings' }), entry({ screen: 'demo' })]);
+  save([entry({ screen: 'settings' }), entry({ screen: 'pair' })]);
   expect(screens()).toEqual(['settings']);
 });
 

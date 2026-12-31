@@ -4,111 +4,13 @@ import { newId } from '../../data/newId';
 import { isInsecure, mayHaveAccount, parseAddress, problemsOf } from '../../domain/address';
 import type { Profile } from '../../domain/profile';
 import { profileOf, type ReceivedList } from '../../domain/received';
-import { onVisibility } from '../../platform/lifecycle';
-import type { Pairing, PairingEvent } from '../../platform/pairing';
-import type { Upload } from '../../state/lists';
 import { useLists, useListsState } from '../../state/ListsContext';
 import { Button } from '../components/Button';
-import { Icon } from '../components/Icon';
 import { Plate } from '../components/ListStatus';
 import { Notice } from '../components/Notice';
 import { Dialog } from '../components/Overlay';
-import { QrCode } from '../components/QrCode';
-import { TuningEye } from '../components/TuningEye';
+import { PairPage, useSetup } from '../components/PairPage';
 import { useIsShown, useNavigation } from '../navigation';
-import { usePairing } from '../PairingContext';
-
-interface Setup {
-  /** Null while the service opens the page. */
-  page: { port: number; addresses: string[] } | null;
-  pin: string;
-  /** A device got the PIN right, and is filling in the list. */
-  paired: boolean;
-  received: ReceivedList | null;
-  /** The user refused the last one, and waits for another. */
-  discarded: boolean;
-  ended: 'time' | 'attempts' | 'failed' | null;
-}
-
-const CLOSED: Setup = {
-  page: null,
-  pin: '',
-  paired: false,
-  received: null,
-  discarded: false,
-  ended: null,
-};
-
-function after(setup: Setup, event: PairingEvent): Setup {
-  switch (event.type) {
-    case 'ready':
-      return { ...setup, page: event };
-    case 'pin':
-      // It only changes when nobody is connected.
-      return { ...setup, pin: event.pin, paired: false, received: null, discarded: false };
-    case 'paired':
-      return { ...setup, paired: true };
-    case 'received':
-      return { ...setup, paired: true, received: event.list, discarded: false };
-    case 'closed':
-      return { ...CLOSED, ended: event.reason };
-  }
-}
-
-/**
- * The setup by phone or computer. It is only open while this screen is in
- * front: whatever the reason to leave it, the page closes.
- */
-function useSetup(onlyFile: boolean, isFree: boolean) {
-  const { i18n } = useTranslation();
-  const open = usePairing();
-  const [setup, setSetup] = useState(CLOSED);
-  const [attempt, setAttempt] = useState(0);
-  const [isVisible, setVisible] = useState(() => !document.hidden);
-  const pairing = useRef<Pairing | null>(null);
-  const { language } = i18n;
-
-  useEffect(() => onVisibility(setVisible), []);
-  useEffect(() => {
-    if (!isVisible || !isFree) return undefined;
-    let isCurrent = true;
-    const opened = open({ language, onlyFile }, (event) => {
-      if (isCurrent) setSetup((before) => after(before, event));
-    });
-    pairing.current = opened;
-    return () => {
-      isCurrent = false;
-      // Given to the import, it closes when the file ends.
-      if (pairing.current === opened) opened.close();
-      pairing.current = null;
-      setSetup(CLOSED);
-    };
-  }, [open, language, onlyFile, isVisible, isFree, attempt]);
-
-  return {
-    setup,
-    /** The file that comes, or null: there is none, or whoever had it is gone. */
-    accept: async (): Promise<Upload | null> => {
-      const opened = pairing.current;
-      const address = (await opened?.accept().catch(() => null)) ?? null;
-      if (!opened || address === null || pairing.current !== opened) return null;
-      pairing.current = null;
-      return { address, close: opened.close };
-    },
-    renew: () => pairing.current?.renew(),
-    again: () => {
-      setSetup(CLOSED);
-      setAttempt(attempt + 1);
-    },
-    discard: () => {
-      pairing.current?.reject();
-      setSetup((before) => ({ ...before, received: null, discarded: true }));
-    },
-  };
-}
-
-/** `482 915` is easier to carry from one screen to the other. */
-const inHalves = (pin: string) => pin.replace(/^(\d{3})(?=\d{3}$)/, '$1 ');
 
 interface QuestionProps {
   profile: Profile;
@@ -158,24 +60,6 @@ function Question({ profile, saved, notSaved, onKeep, onDiscard }: QuestionProps
   );
 }
 
-/** Letting go of a device that may be in the middle of the form. */
-function Another({ onConfirm, onClose }: { onConfirm: () => void; onClose: () => void }) {
-  const { t } = useTranslation();
-  return (
-    <Dialog title={t('pair.anotherTitle')} onClose={onClose}>
-      <p className="dialog__text">{t('pair.anotherDetail')}</p>
-      <div className="actions">
-        <Button primary onClick={onClose}>
-          {t('pair.keepWaiting')}
-        </Button>
-        <Button onClick={onConfirm}>{t('pair.another')}</Button>
-      </div>
-    </Dialog>
-  );
-}
-
-const ENDED = { time: 'pairingIdle', attempts: 'pairingClosed', failed: 'pairingFailed' } as const;
-
 /** With `list`, asks again for the file of a list that is already here. */
 export function PairScreen({ list }: { list?: string }) {
   const { t } = useTranslation();
@@ -190,13 +74,13 @@ export function PairScreen({ list }: { list?: string }) {
   );
   const [isFree, setFree] = useState(arriving === undefined);
   if (!isFree && !arriving) setFree(true);
-  const { setup, accept, renew, again, discard } = useSetup(target !== undefined, isFree);
-  const [asking, setAsking] = useState(false);
+  const pairing = useSetup(target ? 'file' : 'list', isFree);
+  const { accept, discard } = pairing;
+  const { received } = pairing.setup;
   /** What could not be saved, to say it only of that list. */
   const [failed, setFailed] = useState<ReceivedList | null>(null);
   const [ownId] = useState(newId);
   const busy = useRef(false);
-  const { page, pin, paired, received, discarded, ended } = setup;
 
   const isFile = received?.type === 'file';
   const profile = received && (target ?? profileOf(received, profiles, ownId));
@@ -207,7 +91,6 @@ export function PairScreen({ list }: { list?: string }) {
   const reject = () => {
     // Too late: it is being saved, and the device would hear the opposite.
     if (busy.current) return;
-    setAsking(false);
     discard();
   };
   const latestReject = useRef(reject);
@@ -276,99 +159,27 @@ export function PairScreen({ list }: { list?: string }) {
     );
   }
 
-  if (ended || page?.addresses.length === 0) {
-    const error = ended ? ENDED[ended] : 'offline';
-    return (
-      <main className="importing">
-        <Plate
-          icon="warning"
-          alert
-          title={t(`errors.${error}.title`)}
-          detail={t(ended ? `errors.${error}.detail` : 'pair.offline')}
-        >
-          <Button key="again" primary autoFocus focusId="again" onClick={again}>
-            {t('common.retry')}
-          </Button>
-          {leave}
-        </Plate>
-      </main>
-    );
-  }
-
-  const addresses = page?.addresses.map((ip) => `${ip}:${page.port}`) ?? [];
   return (
-    <main className="pair">
-      <h1 className="page__title">
-        {target ? t('pair.fileTitle', { name: target.name }) : t('pair.title')}
-      </h1>
-      {paired ? (
-        <div className="pair__connected">
-          <Icon name="phone" />
-          <h2 className="message__title">{t('pair.connected')}</h2>
-          <p className="message__detail">
-            {t(
-              discarded ? 'pair.discarded' : target ? 'pair.connectedFile' : 'pair.connectedDetail',
-            )}
-          </p>
-        </div>
-      ) : page ? (
-        <div className="pair__content">
-          <QrCode text={`http://${addresses[0] ?? ''}/#${pin}`} label={t('pair.qr')} />
-          <ol className="pair__steps">
-            <li>{t('pair.step1')}</li>
-            <li>
-              {t('pair.step2')}
-              {addresses.map((address, index) => (
-                <Fragment key={address}>
-                  {index > 0 && <span className="pair__detail">{t('pair.or')}</span>}
-                  <strong className="pair__address">{address}</strong>
-                </Fragment>
-              ))}
-            </li>
-            <li>
-              {t('pair.step3')}
-              <strong className="pair__pin">{inHalves(pin)}</strong>
-              <span className="pair__detail">{t('pair.expires')}</span>
-            </li>
-          </ol>
-        </div>
-      ) : (
-        <div className="pair__connected">
-          <TuningEye large label={t('pair.opening')} />
-        </div>
-      )}
-      <div className="pair__footer">
-        {page ? <TuningEye label={t(paired ? 'pair.waitingList' : 'pair.waiting')} /> : <span />}
-        <div className="actions">
-          <Button
-            icon="refresh"
-            autoFocus
-            focusId="renew"
-            onClick={paired ? () => setAsking(true) : renew}
-          >
-            {t(paired ? 'pair.another' : 'errors.newPin')}
-          </Button>
-          {leave}
-        </div>
-      </div>
-      {asking && paired && !profile && (
-        <Another
-          onClose={() => setAsking(false)}
-          onConfirm={() => {
-            setAsking(false);
-            renew();
-          }}
-        />
-      )}
-      {profile && !isWrong && (
-        <Question
-          profile={profile}
-          saved={profiles.find(({ id }) => id === profile.id)}
-          notSaved={failed === received}
-          onKeep={() => void keep()}
-          onDiscard={reject}
-        />
-      )}
-    </main>
+    <PairPage
+      pairing={pairing}
+      title={target ? t('pair.fileTitle', { name: target.name }) : t('pair.title')}
+      connectedDetail={t(target ? 'pair.connectedFile' : 'pair.connectedDetail')}
+      discardedDetail={t('pair.discarded')}
+      waiting={t('pair.waitingList')}
+      anotherDetail={t('pair.anotherDetail')}
+      leave={leave}
+      question={
+        profile &&
+        !isWrong && (
+          <Question
+            profile={profile}
+            saved={profiles.find(({ id }) => id === profile.id)}
+            notSaved={failed === received}
+            onKeep={() => void keep()}
+            onDiscard={reject}
+          />
+        )
+      }
+    />
   );
 }

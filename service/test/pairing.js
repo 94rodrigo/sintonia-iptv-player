@@ -3,7 +3,7 @@
 const assert = require('assert');
 const http = require('http');
 const nacl = require('tweetnacl');
-const { readList } = require('../src/list');
+const { readKey, readList } = require('../src/list');
 const { createPairing, pieceNonce } = require('../src/pairing');
 const { createRelay } = require('../src/relay');
 const { call, FILES, sendRaw, sleep } = require('./helpers');
@@ -18,9 +18,14 @@ const LIST = {
 const encode = (bytes) => Buffer.from(bytes).toString('base64');
 
 /** A pairing session, and as many pages as the test wants. */
-function openPairing(limits) {
+function openPairing(limits, asks) {
   const events = [];
-  const pairing = createPairing({ files: FILES, onEvent: (event) => events.push(event), limits });
+  const pairing = createPairing({
+    files: FILES,
+    onEvent: (event) => events.push(event),
+    limits,
+    asks,
+  });
   return pairing.listen([]).then((port) => {
     const last = (type) => events.filter((event) => event.type === type).pop();
     const count = (type) => events.filter((event) => event.type === type).length;
@@ -66,6 +71,7 @@ function openPairing(limits) {
           send,
           pair: (pin) => send({ type: 'pair', pin: pin || last('pin').pin }),
           list: (list) => send({ type: 'list', list: list || LIST, key: encode(fileKey) }),
+          key: (value) => send({ type: 'key', value }),
           piece: (index, bytes) =>
             post(
               '/pieces/' + index,
@@ -681,4 +687,55 @@ module.exports = (test) => {
           session.pairing.close('test');
         });
     }));
+
+  test('the pairing for a key takes a key, and nothing else', () =>
+    openPairing({ firstWait: 0 }, 'key').then((session) =>
+      session.openPage().then((page) =>
+        page
+          .key('chave-de-teste')
+          .then((answer) => assert.strictEqual(answer.status, 403))
+          .then(() => page.pair())
+          .then(() => page.list())
+          .then((answer) => assert.strictEqual(answer.status, 400))
+          .then(() => page.key('two words'))
+          .then((answer) => assert.strictEqual(answer.status, 400))
+          .then(() => page.key('chave-de-teste'))
+          .then((answer) => {
+            assert.strictEqual(answer.status, 200, answer.text);
+            assert.deepStrictEqual(session.last('key'), { type: 'key', key: 'chave-de-teste' });
+            assert.strictEqual(session.count('received'), 0);
+            return session.pairing.accept();
+          })
+          .then((address) => {
+            assert.strictEqual(address, null);
+            return session.state();
+          })
+          .then(({ state }) => {
+            assert.strictEqual(state, 'done');
+            session.pairing.close('test');
+          }),
+      ),
+    ));
+
+  test('the pairing for a list takes no key', () =>
+    openPairing({ firstWait: 0 }).then((session) =>
+      session.openPage().then((page) =>
+        page
+          .pair()
+          .then(() => page.key('chave-de-teste'))
+          .then((answer) => {
+            assert.strictEqual(answer.status, 400);
+            assert.strictEqual(session.count('key'), 0);
+            session.pairing.close('test');
+          }),
+      ),
+    ));
+
+  test('a key has only the letters that keys have', () => {
+    assert.strictEqual(readKey('Ab_9.~+/=-'), 'Ab_9.~+/=-');
+    ['', 'short', 'a'.repeat(257), 'two words', 'with&other=1', 'line\nbreak', null, {}].forEach(
+      (value) => assert.strictEqual(readKey(value), null),
+    );
+    return Promise.resolve();
+  });
 };

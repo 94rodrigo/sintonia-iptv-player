@@ -17,7 +17,6 @@ Desenho confirmado na TV pela [prova de conceito](POC_RESULTS.md).
 
 | Pasta | Papel | Entra na fase |
 |---|---|---|
-| `app/src/ui/demo` | Mockup das legendas, com conteúdo fictício. Sai quando a tela real chegar | 2 a 8 |
 | `app/src/platform` | Teclas, Voltar, idioma, Luna. Única camada que conhece o webOS | 0 |
 | `app/src/i18n` | Traduções e configuração | 0 |
 | `app/src/domain` | Regras puras: perfis, endereços, leitores de M3U, Xtream e XMLTV. Sem React nem webOS, e o lint garante | 3 |
@@ -25,7 +24,7 @@ Desenho confirmado na TV pela [prova de conceito](POC_RESULTS.md).
 | `app/src/state` | As listas como as telas as veem. `state/lists.ts` é o único que fala com a `Library`; `state/titles.ts`, criado por ele, cuida de filmes, séries, favoritos e progresso | 4 e 7 |
 | `app/src/ui` | Componentes e telas. `App.tsx` abre o app; `session.ts` guarda onde o usuário estava | 2 a 4 |
 | `app/src/player` | Reprodução e reconexão. Sem React nem listas: recebe um alvo (`target.ts`) e publica um estado | 6 |
-| `app/src/subtitles` | Legendas | 8 |
+| `app/src/subtitles` | Leitura de SRT e ZIP, provedores (interface `SubtitleProvider`) e o que fica guardado. `state/subtitles.ts` é o único que fala com eles | 8 |
 | `app/src/page` | Página que o celular ou computador abre. Sem React, com as regras, os textos e as cores do app. Sai em `build/page` e vai dentro do serviço | 5 |
 | `service/` | Serviço da TV: proxy, pareamento e entrega do arquivo | 1 e 5 |
 | `poc/` | App de diagnóstico na TV: Fase 1 e importações da Fase 3. Temporário | 1 |
@@ -55,7 +54,7 @@ Workspaces e bibliotecas entram quando houver código que os use.
 | D15 | Um banco por geração do catálogo, em dois nomes que se revezam | No Chromium 68, linhas apagadas continuaram ocupando até 20 MB. Apagar o banco inteiro devolve o espaço na hora |
 | D16 | Worker embutido no bundle, aberto como Blob | Foi assim que a gravação no IndexedDB funcionou na TV, na Fase 1 |
 | D17 | Guia só dos canais da lista, de 3 h atrás a 36 h à frente, com até 8 MB divididos entre os perfis (mínimo de 2 MB) | O arquivo costuma trazer uma semana e milhares de canais que a lista não tem. Passada a metade do limite, entram só os títulos |
-| D18 | Mockup das próximas fases separado do app real | As telas reais só mostram a lista do usuário. O que ainda não existe fica em Configurações, com aviso permanente de conteúdo fictício |
+| D18 | Mockup das próximas fases separado do app real | Valeu até a Fase 7. As legendas eram a última parte, e o mockup saiu na Fase 8 |
 | D19 | Perfis só no IndexedDB, sem cópia no `localStorage` | Uma segunda cópia da senha complicaria a exclusão. Se o Chromium apagar os bancos, o app volta à configuração inicial |
 | D20 | O app volta ao mesmo lugar se reabrir em até 1 hora | A TV encerra o app em segundo plano. Tela, foco e rascunho ficam no `localStorage`, sem senha nem endereço com conta |
 | D21 | Sem biblioteca de estado (o plano previa Zustand) | `useSyncExternalStore`, do próprio React, basta para uma única fonte de estado |
@@ -176,6 +175,19 @@ tela ── lists.targetOf(canal) ──▶ Target { id, open, diagnose }
 | Só um `<video>` ou `<audio>` por vez | [LG](https://webostv.developer.lge.com/faq) |
 | Formatos do 5.0: TS, MP4 e MKV com H.264/HEVC | [LG](https://webostv.developer.lge.com/develop/specifications/video-audio-50) |
 
+## Legendas
+
+- **Provedores.** OpenSubtitles.com, com a chave do app, e SubDL, só com uma chave do usuário. O app chama os dois direto, sem o serviço da TV: eles aceitam chamadas de páginas web (CORS conferido em 29 e 30/12/2026). Os resultados se alternam em cada idioma, para um não esconder o outro. Se um falha, o outro basta, e a tela avisa. Quando um traz resultados, o outro tem mais 5 s. Sem downloads restantes no OpenSubtitles.com, os do SubDL vêm primeiro.
+- **Busca.** Começa ao abrir o painel, porque buscar não conta na cota. Usa o número do TMDB que o painel do provedor informa. Sem ele, ou sem resultado, usa o título limpo do que as listas acrescentam ("[4K]", "Dublado", "BR |"), com ano, temporada e episódio. Se um filme não aparece com o ano da lista, procura sem ele e aceita um ano de diferença. Cada passo é um pedido por idioma: o preferido e o outro.
+- **Hash do arquivo.** Acha legendas feitas para o mesmo arquivo. Lê os 64 KB do começo e do fim do filme, o que abre outra conexão com o provedor do usuário. Por isso, só acontece em Xtream e quando o painel informa o limite da conta e sobram duas vagas além do filme. Contas de uma ou duas conexões ficam sem hash. Falhou, ou o preparo da busca passou de 6 s, a busca segue sem ele.
+- **Download.** Só quando o usuário escolhe. O texto fica em um banco separado, `sintonia-subtitles`, com até 60 legendas ou 4 MB; sai a que não é usada há mais tempo. Escolher de novo uma delas não gasta a cota, nem precisa de internet. Um pedido já feito conta na cota, então o app termina de baixar e guarda, mesmo se o usuário desistir. O link temporário não é guardado.
+- **Memória da escolha.** A legenda e o ajuste de cada filme ou episódio voltam sozinhos ao continuar. "Sem legenda" também é lembrado, e a última usada continua na lista. No episódio seguinte, o usuário escolhe de novo: os termos proíbem baixar o que ninguém pediu.
+- **Conta.** O app só entra com ela na hora de baixar. Se o provedor a recusar, não insiste: apaga a senha, avisa, e os downloads seguintes contam como sem conta. Sair da conta apaga primeiro na TV e só depois avisa o provedor.
+- **Chave recusada.** O app para de chamar o provedor até ser reaberto.
+- **SubDL.** A chave vai na consulta do endereço, porque a documentação exige. Segundo o Bazarr, o provedor a devolve dentro dos endereços dos arquivos, então o app guarda só o caminho deles. Pede `unpack=1`, para baixar só o episódio e não a temporada inteira. Se vier só o pacote, o texto é salvo com o número do episódio, porque o mesmo pacote serve a vários. Arquivos RAR, que o Bazarr diz existir em envios antigos, não abrem: o app pede outra legenda. Só HTTP 401, ou 403 que fale da chave, a marca como recusada. A última decisão sobre a chave vence as conferências ainda em curso. O código do português do Brasil, `BR_PT`, e os nomes dos erros vêm do Bazarr, projeto aberto que usa a mesma API: a página oficial dos idiomas recusa programas.
+- **Texto na tela.** Desenhado pelo app, conferido a cada 0,1 s contra o relógio do vídeo. Cores e posições do arquivo são ignoradas, para valer a aparência que o usuário escolheu.
+- **Legendas do próprio vídeo.** Aparecem na lista se a TV as mostrar ao app, e quem as desenha é a TV: sincronia e aparência não valem para elas, e a escolha não sobrevive ao fechamento do app. Nunca aparecem junto com a do app. As de MKV não chegam ao app.
+
 ## Riscos em aberto
 
 | Risco | Como tratar |
@@ -201,6 +213,8 @@ tela ── lists.targetOf(canal) ──▶ Target { id, open, diagnose }
 | O áudio escolhido vale até sair do filme: na volta, começa o áudio padrão | Sugestão em [ROADMAP.md](ROADMAP.md) |
 | Abrir um filme da lista do usuário leva de 10 a 15 s na TV, e um da rede local, de 1 a 2 s | A causa está no provedor, na internet ou nos arquivos. Rever na Fase 9 se algo no app pode ajudar |
 | Memória usada pela busca com a conta real, de 228 mil itens. O primeiro resultado veio em menos de 1 s | Foi só estimada, de 8 a 16 MB. Medir na Fase 9 |
+| Legenda da TV: se `textTracks` traz algo em HLS ou MP4 com legenda embutida, e se a TV a desenha | Não verificado. Em MKV, a Fase 1 mostrou que não |
+| Segunda conexão para o hash em contas que informam mal quantas aceitam | Só com limite informado e duas vagas de sobra. Se um filme parar ao abrir Legendas, rever |
 | Uma versão anterior do app não abre o banco depois desta | Não instale um .ipk antigo por cima. Os dados ficam, mas o app mostra erro de armazenamento |
 | Uso prolongado | Pendente da Fase 6, parte 7 do roteiro. Rever na Fase 9 |
 
@@ -234,6 +248,8 @@ Achadas nas revisões.
 - **Endereços que a lista escolhe:** com User-Agent, o proxy só deixa chegar à rede de casa o servidor da própria lista, ou um endereço abertamente local que o usuário mandou abrir. Qualquer outro nome público que leve para dentro de casa é recusado. **Risco aceito:** o dono do servidor da lista pode, depois, apontar o próprio nome para um endereço de casa. Listas HLS são reconhecidas pelo começo do conteúdo, mesmo com o tipo errado.
 - **Proxy aberto só quando preciso:** fecha com o app oculto e após 30 minutos sem uso.
 - **Redirecionamentos e listas HLS no proxy:** um servidor pode levar para mais longe, nunca para mais perto. Salvo a exceção acima, da internet não se chega à rede de casa nem à própria TV, seja por número, nome ou outra grafia do endereço. Sem o proxy, quem segue o redirecionamento é o Chromium, e o app não controla isso.
+- **Legendas:** a senha da conta do OpenSubtitles.com e o token de 24 h ficam no mesmo armazenamento, sem cofre. A chave do app e o token só vão para os dois servidores da API que a documentação cita, nunca para o endereço do arquivo, e um redirecionamento da API é recusado. O provedor recebe o título, o ano, o número do TMDB e, se houver, o hash; nunca a lista, a conta dela ou o endereço do filme. A tela de Configurações → Legendas diz isso ao usuário. Excluir uma lista apaga as escolhas e os textos usados só por ela. A chave do SubDL fica no mesmo armazenamento e só vai para os servidores do SubDL. **Risco aceito:** o download segue redirecionamentos, e o app não vê o destino. A chave só chegaria a outro servidor se o SubDL a pusesse no novo endereço. Falta conferir com uma chave real se há redirecionamento. O celular a envia pelo mesmo pareamento das listas, aberto para esse fim: nesse modo, o serviço recusa listas, e no modo normal recusa chaves.
+- **Arquivo de legenda vem de fora:** até 2 MB de texto, linhas cortadas antes de qualquer expressão regular, um só arquivo por ZIP, aberto aos poucos sem confiar no tamanho declarado, e sempre mostrado como texto.
 - A alternativa de página hospedada exigiria um intermediário na nuvem. Se for necessária, terá desenho próprio e sua aprovação antes.
 
 ## Fases
@@ -248,5 +264,5 @@ Achadas nas revisões.
 | 5 | Configuração pelo computador | Concluída: [validada pelo usuário na TV](POC_RESULTS.md#configuração-pelo-celular-ou-computador-na-tv-fase-5) em 29/12/2026. Ele decidiu fechar sem testar lá o envio de arquivo M3U, que fica pendente |
 | 6 | TV ao vivo | Concluída: [validada pelo usuário na TV](POC_RESULTS.md#tv-ao-vivo-na-tv-fase-6) em 29/12/2026. Ele decidiu fechar com alguns testes [pendentes](POC_RESULTS.md#tv-ao-vivo-na-tv-fase-6) |
 | 7 | Filmes, séries, início e busca | Concluída: [validada pelo usuário na TV](POC_RESULTS.md#filmes-séries-início-e-busca-na-tv-fase-7) em 29/12/2026 |
-| 8 | Legendas | |
+| 8 | Legendas | Concluída: OpenSubtitles.com e SubDL [validados pelo usuário na TV](POC_RESULTS.md#subdl-na-tv-fase-8) em 30/12/2026 |
 | 9 | Fechamento: desempenho, Simulators, guia e aceitação | |

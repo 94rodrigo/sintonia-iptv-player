@@ -19,14 +19,18 @@ function lanAddresses() {
 }
 
 const LANGUAGES = ['en', 'pt-BR'];
+/** What the page may ask for: a new list, the file of one that is there, or a key. */
+const ASKS = ['list', 'file', 'key'];
+const readAsks = ({ asks }) => (ASKS.includes(asks) ? asks : ASKS[0]);
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.woff2': 'font/woff2',
 };
-/** The page, in the language of the app. `onlyFile` hides the other kinds of list. */
-function readPage(folder, { language, onlyFile }) {
+/** The page, in the language of the app. It shows only what the TV waits for. */
+function readPage(folder, payload) {
+  const { language } = payload;
   const files = {};
   fs.readdirSync(folder).forEach((name) => {
     const type = TYPES[path.extname(name)];
@@ -38,7 +42,7 @@ function readPage(folder, { language, onlyFile }) {
   files['/'] = {
     type: html.type,
     body: html.body.toString('utf8').replace(/<html lang="[^"]*"/, () => {
-      return '<html lang="' + lang + '"' + (onlyFile === true ? ' data-only-file' : '');
+      return '<html lang="' + lang + '" data-asks="' + readAsks(payload) + '"';
     }),
   };
   return files;
@@ -161,7 +165,11 @@ function register(service, options) {
         // Even if the app never cancels, the service may rest.
         if (event.type === 'closed') end();
       };
-      const pairing = createPairing({ files: readPage(options.page, payload), onEvent });
+      const pairing = createPairing({
+        files: readPage(options.page, payload),
+        asks: readAsks(payload),
+        onEvent,
+      });
       current = pairing;
       pairing
         .listen(PAIRING_PORTS)

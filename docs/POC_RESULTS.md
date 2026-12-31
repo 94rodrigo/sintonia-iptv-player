@@ -196,3 +196,29 @@ Em 29/12/2026, o usuário seguiu o [roteiro da Fase 7](TV_SETUP.md#filmes-série
 - **O Developer Mode saiu da conta sozinho**, e a TV removeu o app com os dados. Por isso, a abertura de um banco da Fase 6 pela versão nova só foi testada no computador, com um banco simplificado.
 
 **Ainda sem registro:** conta com uma só conexão, pausa longa, arquivo só com áudio DTS, Magic Remote, queda do servidor no meio de um filme e volta depois de segurar Voltar.
+
+# Legendas no computador (Fase 8)
+
+Ensaio de 29/12/2026, com testes e `npm run smoke`, contra um provedor simulado. **Esta parte é só do computador**, e nenhum download real foi feito.
+
+- **Conferido no Chromium 68, em inglês e português:** configurações, conta recusada e aceita, busca, download, texto com acentos sobre o vídeo, sincronia, aparência, lista longa com nomes reais, volta depois de desligada e legenda sem os controles.
+- **Conferido na API real, sem chave:** ela responde a páginas web (CORS) e recusa quem não tem chave com HTTP 403.
+- **Só a TV comprova:** a API aceitando a chave e o app, a legenda sobre o vídeo H.264 do player da TV, a sincronia com arquivos reais, se a TV liga sozinha a legenda do vídeo, e se a conexão extra do hash incomoda o provedor do usuário.
+
+# OpenSubtitles na TV (Fase 8)
+
+Roteiro executado pelo usuário em 30/12/2026: **tudo certo**. O provedor aceita o app a partir da TV. O usuário não informou tempos.
+
+# SubDL no computador (Fase 8)
+
+Ensaio de 30/12/2026, contra um provedor simulado. **Nenhuma chave real foi usada.**
+
+- **Conferido no Chromium 68, em inglês e português:** chave recusada e aceita, enviada por um celular simulado, e os resultados dos dois provedores juntos.
+- **Conferido na API real, sem chave válida:** ela responde a páginas web (CORS) e recusa a chave com HTTP 403. Baixar sem chave aceita também é recusado, embora a documentação cite 300 downloads anônimos por dia.
+- **Só a TV comprova, com uma chave real:** se a chave gratuita baixa arquivos, o formato exato das respostas e se as legendas de séries vêm do episódio certo.
+
+# SubDL na TV (Fase 8)
+
+Roteiro executado pelo usuário em 30/12/2026, com uma chave dele: **tudo certo**. O roteiro inclui salvar a chave, baixar a legenda de um filme e conferir a de um episódio. O usuário não deu detalhes de cada parte.
+
+Não verificado: se o download do SubDL redireciona para outro servidor, e como o app reage na TV a um arquivo RAR ou ao fim do limite diário.

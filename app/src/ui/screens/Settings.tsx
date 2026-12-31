@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { version } from '../../../package.json';
 import { useListsState } from '../../state/ListsContext';
+import { useSubtitlesState } from '../../state/SubtitlesContext';
 import { Page } from '../components/Menu';
 import { Option } from '../components/Option';
 import { Panel } from '../components/Overlay';
@@ -13,6 +14,7 @@ export function SettingsScreen() {
   const { t } = useTranslation();
   const { go } = useNavigation();
   const { profiles } = useListsState();
+  const { language } = useSubtitlesState();
   const format = useFormat();
   const [choosing, setChoosing] = useState(false);
   const close = () => setChoosing(false);
@@ -39,17 +41,18 @@ export function SettingsScreen() {
           opens
           onClick={() => setChoosing(true)}
         />
-        <h2 className="settings__heading">{t('mock.group')}</h2>
         <Option
-          title={t('mock.open')}
-          detail={t('mock.openDetail')}
-          focusId="demo"
+          icon="subtitles"
+          title={t('settings.subtitles')}
+          value={t(`subtitles.languages.${language}`)}
+          focusId="subtitles"
           opens
-          onClick={() => go({ screen: 'demo' })}
+          onClick={() => go({ screen: 'subtitles' })}
         />
+        <h2 className="settings__heading">{t('settings.review')}</h2>
         <Option
-          title={t('mock.gallery')}
-          detail={t('mock.galleryDetail')}
+          title={t('settings.gallery')}
+          detail={t('settings.galleryDetail')}
           focusId="gallery"
           opens
           onClick={() => go({ screen: 'gallery' })}

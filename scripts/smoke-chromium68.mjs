@@ -1,8 +1,15 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createMockServer } from '../mock/server.mjs';
+import {
+  createMockSubtitles,
+  redirectSubtitles,
+  SUBDL_KEY,
+  SUBTITLES_PATH,
+} from '../mock/subtitles.mjs';
 import { chromium68, openBrowser, poll, sleep } from './browser.mjs';
 import { makeSmokeVideo, mediaDir } from './make-media.mjs';
 import { availableMemory } from './memory.mjs';
@@ -12,8 +19,8 @@ import { bridgeService, node8 } from './service-bridge.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const page = path.join(root, 'app/dist/index.html');
-const { version } = JSON.parse(readFileSync(path.join(root, 'app/package.json'), 'utf8'));
 const shots = path.join(root, 'build/smoke');
+const subtitlesPage = path.join(root, 'build/smoke-app/index.html');
 // The first run also builds the font cache, which takes about 25 s.
 const TIMEOUT_MS = 120_000;
 
@@ -198,14 +205,41 @@ const filmSteps = (texts, language, provider, origin) => {
   ];
 };
 
-/** The mockup of what the next version brings, from the settings of the app. */
-const demoSteps = (texts) => [
-  ['demo-player', 'DDO', texts.mock.tag],
-  ['demo-timeline', 'DU', texts.player.seekHint],
-  ['demo-subtitles', 'DRRO', texts.subtitles.credit],
-  ['demo-subtitles-look', 'DDDDDDDDD', texts.subtitles.background],
-  ['app-again', 'BBB', texts.settings.lists],
-];
+/** Subtitles, in a copy of the app with a key that only the stand-in for the provider takes. */
+const subtitleSteps = (texts, language, provider, origin) => {
+  const start = appSteps(texts, language, provider, origin);
+  return [
+    ...start.slice(0, start.findIndex(([name]) => name === 'home') + 1),
+    ['sub-settings', 'LDDDDDO', texts.settings.lists],
+    ['sub-screen', 'DDO', texts.subtitles.preview],
+    ['sub-look', 'RDRDR', texts.subtitles.colors.yellow],
+    ['sub-account', 'DD', texts.subtitles.accountDetail],
+    ['sub-wrong', 'OTODOTODO', texts.subtitles.wrongAccount, 'demo', 'dem'],
+    ['sub-signed', 'UOTODO', texts.subtitles.signOut, 'o'],
+    ['sub-subdl', 'D', texts.subtitles.subdl.detail],
+    ['sub-typing', 'ROD', texts.subtitles.subdl.title],
+    ['sub-pair', 'UUO', texts.subtitles.subdl.pairTitle],
+    ['sub-pair-connected', '', texts.subtitles.subdl.connected],
+    ['sub-key', '', texts.subtitles.subdl.received],
+    ['sub-key-wrong', 'O', texts.subtitles.subdl.rejected],
+    ['sub-key-discarded', 'O', texts.subtitles.subdl.discarded],
+    ['sub-key-again', '', texts.subtitles.subdl.received],
+    ['sub-key-saved', 'O', texts.subtitles.subdl.remove],
+    ['sub-films', 'BLUUUO', texts.menu.movies],
+    ['sub-film', 'RO', texts.common.favorite],
+    ['sub-player', 'O', texts.player.seekHint],
+    ['sub-panel', 'DRRO', texts.subtitles.creditBoth],
+    ['sub-later', 'UUURO', texts.subtitles.delayed.split('{{seconds}}')[1]],
+    ['sub-list', 'DDDD', texts.subtitles.forDeaf],
+    ['sub-more', 'DDDDO', texts.subtitles.automatic],
+    ['sub-end', 'DDDDDDDD', texts.subtitles.backgrounds.solid],
+    ['sub-whole', 'BB', ''],
+    ['sub-controls', 'O', texts.player.seekHint],
+    ['sub-again', 'DRRO', texts.subtitles.syncHelp],
+    ['sub-off', 'UO', texts.subtitles.noTrack],
+    ['sub-left', 'BBB', texts.common.favorite],
+  ];
+};
 
 for (const [file, hint] of [
   [chromium68, 'npm run tools'],
@@ -231,7 +265,7 @@ function readScreen() {
   // Names from the provider may end in an ellipsis. Texts of the app may not.
   const mayCut = (node) =>
     node.closest(
-      'svg, .preview__title, .poster__title, .card__title, .title__name, .title__synopsis',
+      'svg, .preview__title, .poster__title, .card__title, .title__name, .title__synopsis, .option__title--file',
     ) || getComputedStyle(node).textOverflow === 'ellipsis';
   return {
     agent: navigator.userAgent,
@@ -340,13 +374,6 @@ async function walk(browser, part, language, origin) {
   /** What the Magic Remote does, right after the step with that name. */
   const pointer = {
     'live-down': followPointer,
-    'demo-player': async () => {
-      await point('mouseMoved', 900, 300);
-      await point('mousePressed', 900, 300);
-      await point('mouseReleased', 900, 300);
-      const { focused } = await read();
-      expect(/button|timeline/.test(focused), `clique na imagem: foco em ${focused || 'nada'}`);
-    },
     'film-search-typing': async () => {
       const { focused } = await read();
       expect(focused === 'field__input', `OK segurado no campo: foco em ${focused}`);
@@ -402,6 +429,27 @@ async function walk(browser, part, language, origin) {
     'film-episode-seek': async () => {
       await isPlaying('film-episode-seek');
     },
+    'sub-player': () => isPlaying('sub-player'),
+    'sub-panel': async () => {
+      await press('D');
+      await press('O');
+      const text = () =>
+        client.evaluate(`(document.querySelector('.captions') || {}).innerText || ''`);
+      expect(await poll(text, Boolean, 60), 'sub-panel: a legenda não apareceu');
+      await check('sub-chosen', texts.subtitles.saved);
+    },
+    'sub-whole': async () => {
+      const seen = await poll(
+        () =>
+          client.evaluate(
+            `!document.querySelector('.controls') && !!document.querySelector('.captions')`,
+          ),
+        Boolean,
+        90,
+      );
+      expect(seen, 'sub-whole: a legenda não ficou sozinha na imagem');
+      await check('sub-alone', '');
+    },
     'tv-zap': () => isPlaying('tv-zap'),
     'tv-next': () => isPlaying('tv-next'),
     'tv-back': async () => {
@@ -440,6 +488,22 @@ async function walk(browser, part, language, origin) {
     phone.phone.close();
   };
   const phoneSteps = {
+    'sub-pair': async () => {
+      phone = await scan();
+      await phone.waitFor('list', texts.page.forKey.list);
+      await photo('phone-key');
+    },
+    'sub-pair-connected': async () => {
+      await phone.submit({ key: 'duas palavras' });
+      await phone.waitFor('list', texts.page.badKey);
+      await phone.submit({ key: 'outra-chave' });
+      await phone.waitFor('waiting', texts.page.forKey.waitingDetail);
+    },
+    'sub-key-discarded': async () => {
+      await phone.waitFor('list', texts.page.forKey.discarded);
+      await phone.submit({ key: SUBDL_KEY });
+    },
+    'sub-key-saved': () => hangUp('key-done', 'done'),
     pair: async () => {
       phone = await scan();
       await phone.waitFor('list');
@@ -494,12 +558,18 @@ async function walk(browser, part, language, origin) {
   await client.send('Page.addScriptToEvaluateOnNewDocument', {
     source: 'window.backCalls = 0; window.webOSSystem = { platformBack() { backCalls += 1; } };',
   });
-  if (part === 'pair') {
+  if (part === 'pair' || part === 'subtitles') {
     // The page only answers in the address that it was called by.
     const onReply = (body) => (body.addresses ? { ...body, addresses: ['127.0.0.1'] } : body);
     services.push(await bridgeService(client, serviceFolder, onReply));
   }
-  await client.send('Page.navigate', { url: pathToFileURL(page).href });
+  const hasSubtitles = part === 'subtitles';
+  if (hasSubtitles) {
+    const source = redirectSubtitles(origin);
+    await client.send('Page.addScriptToEvaluateOnNewDocument', { source });
+  }
+  const opened = hasSubtitles ? subtitlesPage : page;
+  await client.send('Page.navigate', { url: pathToFileURL(opened).href });
   // The test browser is in English, so the app must open in English too.
   const { agent, fonts, language: first } = await check('language', texts.language['pt-BR']);
   expect(/Chrome\/68\./.test(agent), `navegador inesperado: ${agent}`);
@@ -530,24 +600,11 @@ async function walk(browser, part, language, origin) {
     expect(after === before, `${name}: reabriu em outro lugar: ${after}`);
   };
 
-  if (part === 'demo') {
-    // Straight to the settings, from where the mockup opens.
-    const stack = ['home', 'settings'].map((screen) => ({ route: { screen }, memory: [] }));
-    const session = JSON.stringify({ version, at: Date.now(), stack });
-    // Before the app loads, or the one that is open would write its own place.
-    await client.send('Page.addScriptToEvaluateOnNewDocument', {
-      source: `
-        localStorage.setItem('sintonia:language', '${language}');
-        localStorage.setItem('sintonia:session', ${JSON.stringify(session)});`,
-    });
-    await client.send('Page.reload');
-    await check('demo-start', texts.mock.open);
-  }
   const provider = `${origin}/panel/900-600-120`;
   const steps = {
     app: () => appSteps(texts, language, provider, origin),
     films: () => filmSteps(texts, language, provider, origin),
-    demo: () => demoSteps(texts),
+    subtitles: () => subtitleSteps(texts, language, provider, origin),
     slow: () => slowSteps(texts, language, origin),
     pair: () => pairSteps(texts, language),
     live: () => liveSteps(texts, language, origin),
@@ -605,7 +662,14 @@ const serviceFolder = stageService(
 const services = [];
 await makeSmokeVideo();
 const mock = createMockServer({ mediaDir, liveFile: 'smoke.webm' });
+const subtitles = createMockSubtitles({ registered: 1000 });
 const server = createServer((request, response) => {
+  if (request.url.startsWith(SUBTITLES_PATH)) {
+    const address = decodeURIComponent(request.url.slice(SUBTITLES_PATH.length));
+    // A server for each walk would be one more, so all of them share the limit.
+    void subtitles.handle(request, response, address);
+    return;
+  }
   if (!request.url.startsWith('/slow')) {
     mock.emit('request', request, response);
     return;
@@ -627,8 +691,19 @@ try {
   // The parts do not depend on each other, and four browsers take around 1.5 GB.
   // `npm run smoke -- pair` runs only that one.
   const chosen = process.argv.slice(2);
-  const parts = ['app', 'films', 'pair', 'live', 'slow', 'demo'];
-  const queue = (chosen.length > 0 ? chosen : parts).flatMap((part) => [
+  const parts = ['app', 'films', 'pair', 'live', 'slow', 'subtitles'];
+  const wanted = chosen.length > 0 ? chosen : parts;
+  if (wanted.includes('subtitles')) {
+    const vite = path.join(root, 'node_modules/vite/bin/vite.js');
+    const folder = path.dirname(subtitlesPage);
+    execFileSync(process.execPath, [vite, 'build', '--outDir', folder, '--emptyOutDir'], {
+      cwd: path.join(root, 'app'),
+      // Worth more than the real one, which must not be in a test.
+      env: { ...process.env, VITE_OPENSUBTITLES_API_KEY: 'smoke' },
+      stdio: ['ignore', 'ignore', 'inherit'],
+    });
+  }
+  const queue = wanted.flatMap((part) => [
     [part, 'en'],
     [part, 'pt-BR'],
   ]);

@@ -15,6 +15,7 @@ import { onVisibility } from '../../platform/lifecycle';
 import type { Problem } from '../../player/target';
 import { useLists, useListsState } from '../../state/ListsContext';
 import type { Subject } from '../../state/titles';
+import { useTrack } from '../../state/useTrack';
 import { useFound, useSeriesPage } from '../../state/useTitle';
 import { AudioPanel } from '../components/AudioPanel';
 import { Button } from '../components/Button';
@@ -22,6 +23,8 @@ import { Icon } from '../components/Icon';
 import { ErrorMessage, Message, type ErrorAction, type ErrorCode } from '../components/Message';
 import { Scale } from '../components/Scale';
 import { useControls, useStageFocus } from '../components/stage';
+import { SubtitlePanel } from '../components/SubtitlePanel';
+import { Captions } from '../components/Subtitles';
 import { TuningEye } from '../components/TuningEye';
 import { clock } from '../format';
 import { useFocusOnArrival, useNavigation, useScreenState } from '../navigation';
@@ -87,7 +90,15 @@ function Watching({ subject, restart }: { subject: Subject; restart: boolean }) 
   const [from] = useState(() =>
     !seen || isFinished(seen) || (restart && !hasBegun) ? 0 : seen.position,
   );
-  const [panel, setPanel] = useState(false);
+  const [open, setOpen] = useState<'audio' | 'subtitles' | null>(null);
+  const panel = open !== null;
+  const subtitles = useTrack(subject);
+  const { track } = subtitles;
+  const hasTrack = track !== null;
+  // Two at the same time would be on top of each other. The TV may start with one.
+  useEffect(() => {
+    if (hasTrack) player.chooseWords(null);
+  }, [hasTrack, player]);
 
   // In an M3U list, the address may be of the home of the user.
   const latestSource = episode ?? (kind === 'movies' ? item : null);
@@ -109,9 +120,10 @@ function Watching({ subject, restart }: { subject: Subject; restart: boolean }) 
   const status = isMine && playing.status !== 'idle' ? playing.status : 'tuning';
   const problem = status === 'failed' ? playing.problem : null;
   const audio = isMine ? playing.audio : [];
+  const words = isMine ? playing.words : [];
   const hasPicture = ['playing', 'buffering', 'paused'].includes(status);
   const isPaused = status === 'paused';
-  if (panel && audio.length < 2) setPanel(false);
+  if (open === 'audio' && audio.length < 2) setOpen(null);
 
   // The video takes a while to say how long it is, and some never do.
   const minutes = episode ? episode.minutes : titles.knownDetails(item.id)?.minutes;
@@ -227,6 +239,7 @@ function Watching({ subject, restart }: { subject: Subject; restart: boolean }) 
     else if (action === 'editList') openLists(list, { screen: 'profile', id: list });
     else back();
   };
+  const close = () => setOpen(null);
   const { name } = item;
   const [code, ...actions] = problem ? ERRORS[problem] : [];
 
@@ -272,65 +285,74 @@ function Watching({ subject, restart }: { subject: Subject; restart: boolean }) 
             />
           </div>
         )}
-        {hasControls && (
-          <div className="controls stage__bottom" data-stage-focus="">
-            <div className="controls__program">
-              <h1 className="controls__title">{name}</h1>
-              {episode && (
-                <p className="controls__detail">
-                  <span>{codeOf(episode)}</span>
-                  <span>{episode.name}</span>
-                </p>
-              )}
-              {startedOver && (
-                <p className="controls__notice" role="status">
-                  <Icon name="warning" />
-                  <span>{t('player.startedOver')}</span>
-                </p>
-              )}
-            </div>
-            <div
-              className="timeline"
-              role="slider"
-              tabIndex={0}
-              aria-label={t('player.position')}
-              aria-valuemin={0}
-              aria-valuemax={Math.round(total)}
-              aria-valuenow={Math.round(position)}
-              aria-valuetext={clock(position / 60)}
-              onClick={(event) => {
-                const box = event.currentTarget.getBoundingClientRect();
-                if (total > 0) seek(((event.clientX - box.left) / box.width) * total);
-              }}
-            >
-              <Scale value={total > 0 ? position / total : 0} label={t('player.position')} />
-            </div>
-            <p className="controls__times">
-              <span>{clock(position / 60)}</span>
-              <span className="controls__hint">
-                <Icon name="left" />
-                <Icon name="right" />
-                <span>{t('player.seekHint')}</span>
-              </span>
-              <span>{total > 0 && clock(total / 60)}</span>
-            </p>
-            <div className="actions">
-              <Button icon={isPaused ? 'play' : 'pause'} onClick={toggle}>
-                {t(isPaused ? 'player.play' : 'player.pause')}
-              </Button>
-              <Button icon="restart" onClick={() => seek(0)}>
-                {t('player.restart')}
-              </Button>
-              {audio.length > 1 && (
-                <Button icon="audio" onClick={() => setPanel(true)}>
-                  {t('player.audio')}
+        <div className="stage__bottom">
+          {track && hasPicture && <Captions cues={track.cues} delay={track.delay} />}
+          {hasControls && (
+            <div className="controls" data-stage-focus="">
+              <div className="controls__program">
+                <h1 className="controls__title">{name}</h1>
+                {episode && (
+                  <p className="controls__detail">
+                    <span>{codeOf(episode)}</span>
+                    <span>{episode.name}</span>
+                  </p>
+                )}
+                {startedOver && (
+                  <p className="controls__notice" role="status">
+                    <Icon name="warning" />
+                    <span>{t('player.startedOver')}</span>
+                  </p>
+                )}
+              </div>
+              <div
+                className="timeline"
+                role="slider"
+                tabIndex={0}
+                aria-label={t('player.position')}
+                aria-valuemin={0}
+                aria-valuemax={Math.round(total)}
+                aria-valuenow={Math.round(position)}
+                aria-valuetext={clock(position / 60)}
+                onClick={(event) => {
+                  const box = event.currentTarget.getBoundingClientRect();
+                  if (total > 0) seek(((event.clientX - box.left) / box.width) * total);
+                }}
+              >
+                <Scale value={total > 0 ? position / total : 0} label={t('player.position')} />
+              </div>
+              <p className="controls__times">
+                <span>{clock(position / 60)}</span>
+                <span className="controls__hint">
+                  <Icon name="left" />
+                  <Icon name="right" />
+                  <span>{t('player.seekHint')}</span>
+                </span>
+                <span>{total > 0 && clock(total / 60)}</span>
+              </p>
+              <div className="actions">
+                <Button icon={isPaused ? 'play' : 'pause'} onClick={toggle}>
+                  {t(isPaused ? 'player.play' : 'player.pause')}
                 </Button>
-              )}
+                <Button icon="restart" onClick={() => seek(0)}>
+                  {t('player.restart')}
+                </Button>
+                {audio.length > 1 && (
+                  <Button icon="audio" onClick={() => setOpen('audio')}>
+                    {t('player.audio')}
+                  </Button>
+                )}
+                <Button icon="subtitles" onClick={() => setOpen('subtitles')}>
+                  {t('player.subtitles')}
+                </Button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
-      {panel && <AudioPanel tracks={audio} onClose={() => setPanel(false)} />}
+      {open === 'audio' && <AudioPanel tracks={audio} onClose={close} />}
+      {open === 'subtitles' && (
+        <SubtitlePanel subtitles={subtitles} words={words} onClose={close} />
+      )}
     </main>
   );
 }

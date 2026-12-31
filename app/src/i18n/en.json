@@ -5,14 +5,6 @@
     "broken": "Something went wrong",
     "brokenDetail": "Your lists are safe. Try again."
   },
-  "mock": {
-    "group": "Under construction",
-    "gallery": "Components and messages",
-    "galleryDetail": "Loading, empty screens and every error",
-    "tag": "Demo, with made-up content",
-    "open": "See what's coming",
-    "openDetail": "Subtitles, with made-up content"
-  },
   "language": {
     "current": "English",
     "title": "Choose your language",
@@ -211,16 +203,16 @@
     "off": "No subtitles",
     "downloads_one": "Downloaded {{number}} time",
     "downloads_other": "Downloaded {{number}} times",
-    "quota_one": "You can still download {{number}} subtitle. The limit resets at {{time}}.",
-    "quota_other": "You can still download {{number}} subtitles. The limit resets at {{time}}.",
+    "quota_one": "You can still download {{number}} subtitle from OpenSubtitles.com. The limit resets at {{time}}.",
+    "quota_other": "You can still download {{number}} subtitles from OpenSubtitles.com. The limit resets at {{time}}.",
     "credit": "Subtitles provided by OpenSubtitles.com",
     "sync": "Timing",
-    "earlier": "Show earlier",
-    "later": "Show later",
+    "earlier": "0.5 s earlier",
+    "later": "0.5 s later",
     "noTrack": "Choose a subtitle to adjust it",
     "inSync": "No adjustment",
-    "delayed": "{{seconds}} s later",
-    "advanced": "{{seconds}} s earlier",
+    "delayed": "Subtitle {{seconds}} s later",
+    "advanced": "Subtitle {{seconds}} s earlier",
     "language": "Preferred language",
     "look": "Appearance",
     "size": "Size",
@@ -240,7 +232,90 @@
       "shade": "Translucent",
       "solid": "Solid"
     },
-    "preview": "This is how subtitles will look."
+    "preview": "This is how subtitles will look.",
+    "quotaOver": "You have reached today’s limit of OpenSubtitles.com. It resets at {{time}}. Subtitles that are already on the TV still work.",
+    "noAccount": "Without an account, OpenSubtitles.com allows only a few downloads a day. With a free account you get more: see Settings, Subtitles.",
+    "ownTrack": "Subtitle {{number}}",
+    "own": "Comes with the video",
+    "ownSync": "This one comes with the video, already in time",
+    "exact": "Made for this same file",
+    "automatic": "Machine translation",
+    "forDeaf": "Describes sounds",
+    "downloading": "Downloading…",
+    "saved": "On the TV",
+    "searching": "Looking for subtitles",
+    "none": "No subtitles found for this title, in Portuguese or English.",
+    "noProvider": "This copy of the app has no access to OpenSubtitles.com. Everything else works. To search for subtitles, save a SubDL key in Settings, Subtitles, or install the published version of Sintonia.",
+    "searchTitle": "Search",
+    "sample": "Sample",
+    "account": "OpenSubtitles.com account",
+    "accountDetail": "Optional. With a free account, you can download more subtitles a day. Create it at opensubtitles.com, on a computer or phone. Here, use the username of the site, not the email.",
+    "signedIn": "Signed in as {{username}}",
+    "signIn": "Sign in",
+    "signingIn": "Signing in…",
+    "signOut": "Sign out",
+    "problems": {
+      "offline": "The TV has no internet connection.",
+      "timeout": "{{provider}} took too long to answer.",
+      "unavailable": "{{provider}} is not answering now. Try again in a few minutes.",
+      "busy": "Too many requests in a short time. Wait a moment and try again.",
+      "refused": "OpenSubtitles.com is not available in this version of the app. Look for an update of Sintonia, or use a SubDL key in Settings, Subtitles.",
+      "credentials": "OpenSubtitles.com did not accept this account. Check the username and password in Settings, Subtitles.",
+      "quota": "You have reached today’s limit of {{provider}}. Subtitles that are already on the TV still work.",
+      "format": "This file has no subtitles that can be read. Choose another one.",
+      "cancelled": "The download was cancelled.",
+      "storage": "The TV could not erase it. Try again.",
+      "key": "SubDL did not accept your key. Check it in Settings, Subtitles.",
+      "denied": "SubDL does not give this file to your key. Choose another subtitle."
+    },
+    "wrongAccount": "OpenSubtitles.com did not accept this username and password.",
+    "languages": {
+      "pt-BR": "Portuguese (Brazil)",
+      "en": "English"
+    },
+    "reset": "Reset",
+    "syncHelp": "Does the text appear after the voice? Show it earlier. Before it? Show it later.",
+    "accountHint": "With a free account, you can download more a day: see Settings, Subtitles.",
+    "ownLook": "The TV decides how the subtitles that come with the video look.",
+    "again": "Search again",
+    "searchingAgain": "Searching…",
+    "more": "Show {{number}} more",
+    "privacy": "When you open the subtitles of a film or episode, the app sends its title, its year and a code of the file to OpenSubtitles.com. It never sends your list.",
+    "missingUsername": "Fill in the username.",
+    "missingPassword": "Fill in the password.",
+    "signOutTitle": "Sign out of OpenSubtitles.com?",
+    "signOutDetail": "The TV erases the username and the password. The subtitles that you already downloaded stay here.",
+    "creditSubdl": "Subtitles provided by SubDL",
+    "creditBoth": "Subtitles provided by OpenSubtitles.com and SubDL",
+    "subdl": {
+      "title": "SubDL key",
+      "detail": "Optional. SubDL is another subtitle site, and it only works with a key: a long code of your own. It is free: create an account and copy the key at subdl.com/panel/api. When you open the subtitles, the title and the year also go to SubDL.",
+      "pair": "Send the key from a phone or computer",
+      "field": "Key",
+      "missing": "Type the whole key, without spaces.",
+      "wrong": "SubDL did not accept this key.",
+      "checking": "Checking…",
+      "saved": "Key saved. It ends in “{{ending}}”.",
+      "remove": "Remove the key",
+      "removeTitle": "Remove the SubDL key?",
+      "removeDetail": "The TV erases the key and stops looking there. The subtitles you already downloaded stay here.",
+      "pairTitle": "Send your SubDL key",
+      "connected": "Paste the key on the phone or computer and send it. It appears here for you to confirm.",
+      "waiting": "Waiting for the key",
+      "another": "Someone may still be using it. The TV will show a new code.",
+      "received": "Save this key?",
+      "ending": "It ends in “{{ending}}”. The TV checks it with SubDL before saving.",
+      "type": "Type with the remote",
+      "unsaved": "The TV could not save the key that ends in “{{ending}}”. It works until the app closes.",
+      "privacy": "When you open the subtitles, the title and the year also go to SubDL.",
+      "expired": "SubDL no longer accepts the key ending in “{{ending}}”. Send another one, or remove it.",
+      "rejected": "SubDL did not accept this key",
+      "rejectedDetail": "It ends in “{{ending}}”. Copy the whole key again from the site and send it once more.",
+      "sendAnother": "Send another",
+      "discarded": "Copy the key again on the other device and send it.",
+      "stillThere": "You can still download those from SubDL."
+    },
+    "partial": "{{provider}} did not answer. There may be more subtitles: search again later."
   },
   "profiles": {
     "title": "Your lists",
@@ -333,7 +408,10 @@
     "listsDetail_other": "{{number}} lists",
     "subtitles": "Subtitles",
     "language": "Language",
-    "aboutDetail": "Version {{version}}. Plays your own lists; no content is included."
+    "aboutDetail": "Version {{version}}. Plays your own lists; no content is included.",
+    "review": "App review",
+    "gallery": "Components and messages",
+    "galleryDetail": "Loading, empty screens and every error"
   },
   "gallery": {
     "title": "Components and messages",
@@ -401,18 +479,6 @@
     "pairingFailed": {
       "title": "The setup page did not open",
       "detail": "Try again. If it keeps happening, use the remote, or turn the TV off and on."
-    },
-    "noSubtitles": {
-      "title": "No subtitles found",
-      "detail": "There is none for this title in your preferred language yet."
-    },
-    "subtitleQuota": {
-      "title": "You have reached today’s subtitle limit",
-      "detail": "The ones you already downloaded still work. The limit resets once a day."
-    },
-    "noSubtitleProvider": {
-      "title": "Subtitle search is not available",
-      "detail": "Everything else works. Subtitles that come with the video can still be used."
     },
     "newPin": "New PIN",
     "editList": "Edit list",
@@ -549,7 +615,24 @@
       "takenDetail": "To use this one, choose “Connect another device” on the TV.",
       "confirming": "Look at the TV",
       "confirmingDetail": "This page lost contact with the TV. If the import has started there, everything is fine and you can close this page."
-    }
+    },
+    "key": "SubDL key",
+    "keyHelp": "Copy the key on the site, come back here and paste it.",
+    "noKey": "Paste the key.",
+    "badKey": "This does not look like a key. Copy it again, whole and without spaces.",
+    "forKey": {
+      "list": "Your SubDL key",
+      "privacy": "The key goes straight to your TV, encrypted, over your own network.",
+      "waitingDetail": "Choose “Save” there. To change the key, choose “Discard”.",
+      "discarded": "The TV did not keep the key. Check it and send it again.",
+      "done": "The TV got your key",
+      "doneDetail": "The next search for subtitles already uses it. You can close this page.",
+      "notArrived": "The TV did not get the key. Send it again.",
+      "lost": {
+        "confirmingDetail": "This page lost contact with the TV. If the key is saved there, everything is fine and you can close this page."
+      }
+    },
+    "keyLink": "No key yet? Create one on the SubDL site"
   },
   "fileErrors": {
     "interrupted": "The other device stopped sending the file. Keep its page open and its screen on until the end.",

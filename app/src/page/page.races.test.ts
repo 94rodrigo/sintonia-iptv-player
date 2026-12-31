@@ -45,7 +45,7 @@ function fakeTv(state: TvState) {
 beforeEach(() => {
   document.documentElement.innerHTML = html.replace(/^[\s\S]*?<html[^>]*>|<\/html>[\s\S]*$/g, '');
   document.documentElement.lang = 'en';
-  document.documentElement.removeAttribute('data-only-file');
+  document.documentElement.removeAttribute('data-asks');
   vi.spyOn(window, 'scrollTo').mockReturnValue();
   // What the browser has, and jsdom does not.
   vi.stubGlobal(

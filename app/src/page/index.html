@@ -127,6 +127,29 @@
           <p id="file-help" data-text="page.fileHelp"></p>
           <p class="problem" id="file-problem" hidden></p>
         </div>
+        <p data-for="key">
+          <a
+            href="https://subdl.com/panel/api"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-text="page.keyLink"
+          ></a>
+        </p>
+        <div class="field" data-for="key">
+          <label for="key" data-text="page.key"></label>
+          <input
+            id="key"
+            name="key"
+            maxlength="256"
+            autocomplete="off"
+            autocapitalize="none"
+            autocorrect="off"
+            spellcheck="false"
+            aria-describedby="key-help key-problem"
+          />
+          <p id="key-help" data-text="page.keyHelp"></p>
+          <p class="problem" id="key-problem" hidden></p>
+        </div>
         <details id="advanced" data-for="new">
           <summary data-text="profile.advanced"></summary>
           <div class="field" data-for="xtream">

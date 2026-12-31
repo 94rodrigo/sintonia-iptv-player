@@ -39,9 +39,14 @@ async function problemOfFile(file: File | undefined): Promise<string | null> {
 /** Runs the page. Everything it says about the lists follows the rules of the app. */
 export async function runPage(tv: Tv, pinInAddress: string): Promise<void> {
   const root = document.documentElement;
-  const t = translator(root.lang);
-  /** The TV asked again for the file of a list that it already has. */
-  const onlyFile = root.hasAttribute('data-only-file');
+  /** What the TV waits for: a list, the file of one that it already has, or a key. */
+  const asks = root.dataset['asks'] ?? 'list';
+  const texts = translator(root.lang);
+  /** Some texts speak of the list, and are others for the key. */
+  const t = (key: string): string => {
+    const own = key.replace(/^page\./, 'page.forKey.');
+    return asks === 'key' && own !== key && texts(own) !== own ? texts(own) : texts(key);
+  };
   const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
   const input = (id: string) => get<HTMLInputElement>(id);
   const listForm = document.querySelector('[data-view="list"]') as HTMLFormElement;
@@ -72,14 +77,14 @@ export async function runPage(tv: Tv, pinInAddress: string): Promise<void> {
   let sent: File | null = null;
 
   const typeNow = (): ProfileType =>
-    onlyFile
+    asks === 'file'
       ? 'file'
       : ((listForm.elements.namedItem('type') as RadioNodeList).value as ProfileType);
 
   /** Shows only the fields of the chosen type, and what is known of the address. */
   const refresh = () => {
     const type = typeNow();
-    const kinds = onlyFile ? ['again'] : [type, 'new'];
+    const kinds = asks === 'list' ? [type, 'new'] : asks === 'file' ? ['again'] : [asks];
     for (const part of document.querySelectorAll<HTMLElement>('[data-for]')) {
       const isShown = (part.dataset['for'] ?? '').split(' ').some((kind) => kinds.includes(kind));
       part.hidden = !isShown;
@@ -143,7 +148,8 @@ export async function runPage(tv: Tv, pinInAddress: string): Promise<void> {
     const { type } = profile;
     const isFile = type === 'file';
     const file = input('file').files?.[0];
-    const problems: Partial<Record<Field | 'file', string>> = onlyFile ? {} : problemsOf(profile);
+    const problems: Partial<Record<Field | 'file', string>> =
+      asks === 'file' ? {} : problemsOf(profile);
     const wrongFile = isFile ? await problemOfFile(file) : null;
     if (wrongFile) problems.file = wrongFile;
     for (const field of CHECKED) {
@@ -194,13 +200,18 @@ export async function runPage(tv: Tv, pinInAddress: string): Promise<void> {
     wipe();
   };
 
+  /** What was typed waits for the user, but not in a page that was left open. */
+  const wipeLater = () => {
+    doubtSince = doubtSince ?? Date.now();
+    setTimeout(wipeIfOver, SESSION_MS);
+  };
+
   /** Without an answer there is no use in asking for the PIN, which may not be there. */
   const lose = (reason: 'unreachable' | 'taken' | 'confirming') => {
     if (reason === 'confirming') {
       // It may only be the Wi-Fi, and the list may still need a correction.
       isInDoubt = true;
-      doubtSince = doubtSince ?? Date.now();
-      setTimeout(wipeIfOver, SESSION_MS);
+      wipeLater();
     }
     say('lost-title', `page.lost.${reason}`);
     say('lost-detail', `page.lost.${reason}Detail`);
@@ -213,7 +224,10 @@ export async function runPage(tv: Tv, pinInAddress: string): Promise<void> {
     if (code === 'unreachable' && isInDoubt) return lose('confirming');
     if (code === 'unreachable' || code === 'taken') return lose(code);
     if (code === 'pin' && error instanceof TvError) await sleep(error.wait);
-    if (code === 'closed') tv.forget();
+    if (code === 'closed') {
+      tv.forget();
+      wipeLater();
+    }
     pin = '';
     askPin(code);
     input('pin').select();
@@ -287,7 +301,6 @@ export async function runPage(tv: Tv, pinInAddress: string): Promise<void> {
     try {
       const isKnown = await tv.connect();
       isInDoubt = false;
-      doubtSince = null;
       // The TV may have started again since the last time.
       if (!isKnown) {
         if (!/^\d{6}$/.test(pin)) {
@@ -296,6 +309,7 @@ export async function runPage(tv: Tv, pinInAddress: string): Promise<void> {
         }
         await tv.pair(pin);
       }
+      doubtSince = null;
       pin = '';
       input('pin').value = '';
       await follow('start');
@@ -304,13 +318,22 @@ export async function runPage(tv: Tv, pinInAddress: string): Promise<void> {
     }
   };
 
-  /** Sends the list, and says what to do next. */
-  const deliver = async (list: ReceivedList) => {
+  /** The key, or null after showing what is wrong. */
+  const readKey = (): string | null => {
+    const key = input('key').value.trim();
+    const isKey = /^[\w.~+/=-]{8,256}$/.test(key);
+    setProblem('key', key === '' ? 'page.noKey' : isKey ? null : 'page.badKey');
+    if (!isKey) input('key').focus();
+    return isKey ? key : null;
+  };
+
+  /** Sends the list or the key, and says what to do next. */
+  const deliver = async (content: ReceivedList | string) => {
     const before = sent;
     sent = input('file').files?.[0] ?? null;
     say('waiting-problem', null);
     try {
-      await tv.sendList(list);
+      await (typeof content === 'string' ? tv.sendKey(content) : tv.sendList(content));
     } catch (error) {
       const code = codeOf(error);
       // It may have arrived, and only the answer was lost.
@@ -333,12 +356,12 @@ export async function runPage(tv: Tv, pinInAddress: string): Promise<void> {
     const button = get('send');
     say('send-problem', null);
     try {
-      const list = await readList();
-      if (!list) return;
+      const content = asks === 'key' ? readKey() : await readList();
+      if (content === null) return;
       say('list-problem', null);
       button.textContent = t('page.sendingNow');
       button.setAttribute('aria-busy', 'true');
-      await deliver(list);
+      await deliver(content);
     } catch (error) {
       await fail(error);
     } finally {
@@ -397,7 +420,7 @@ export async function runPage(tv: Tv, pinInAddress: string): Promise<void> {
     get('reveal').textContent = t(isVisible ? 'page.hide' : 'page.show');
   });
 
-  if (onlyFile) get('list-title').textContent = t('page.fileAgain');
+  if (asks === 'file') get('list-title').textContent = t('page.fileAgain');
   refresh();
   suggestName();
   await begin();

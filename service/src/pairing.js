@@ -3,7 +3,7 @@
 const crypto = require('crypto');
 const http = require('http');
 const nacl = require('tweetnacl');
-const { readList } = require('./list');
+const { readKey, readList } = require('./list');
 const { createRelay } = require('./relay');
 
 const LIMITS = {
@@ -76,10 +76,13 @@ function pieceNonce(index) {
  * @param {object} options
  * @param {Object<string, {type: string, body: string|Buffer}>} options.files
  * @param {(event: object) => void} options.onEvent
+ * @param {'list'|'file'|'key'} [options.asks] What the TV waits for. `key` takes
+ * the key of a provider of subtitles, and nothing else.
  */
 function createPairing(options) {
   const limits = Object.assign({}, LIMITS, options.limits);
   const { files, onEvent } = options;
+  const isForKey = options.asks === 'key';
   const keys = nacl.box.keyPair();
   const id = crypto.randomBytes(16).toString('hex');
 
@@ -93,7 +96,7 @@ function createPairing(options) {
   /** The device that got the PIN right: its key, and the one they share. */
   let peer = null;
   const nonces = new Set();
-  /** The list that waits for the user, and the key of its file. */
+  /** The list, or the key, that waits for the user. With the one that opens its file. */
   let list = null;
   let fileKey = null;
   /** The file on its way: `{ relay, received, next, last }`. */
@@ -227,7 +230,7 @@ function createPairing(options) {
     return onEvent({ type: 'paired' });
   }
 
-  function receiveList({ content, nonce }, device, response) {
+  function receive({ content, nonce }, device, response) {
     if (!peer) {
       slowDown(device);
       return send(response, 403, { error: 'unpaired' });
@@ -235,8 +238,8 @@ function createPairing(options) {
     // A recording of an older message, sent again by someone else.
     const isRecording = nonces.has(nonce);
     nonces.add(nonce);
-    const clean = readList(content.list);
-    const isFile = clean !== null && clean.type === 'file';
+    const clean = isForKey ? readKey(content.value) : readList(content.list);
+    const isFile = !isForKey && clean !== null && clean.type === 'file';
     const key = isFile ? decode(content.key, nacl.secretbox.keyLength) : null;
     if (!clean || (isFile && !key)) return send(response, 400, { error: 'invalid' });
     if (state !== 'filling') {
@@ -255,7 +258,7 @@ function createPairing(options) {
     rejected = false;
     restartSession();
     send(response, 200, { ok: true });
-    return onEvent({ type: 'received', list });
+    return onEvent(isForKey ? { type: 'key', key: list } : { type: 'received', list });
   }
 
   function receiveMessage(body, device, response) {
@@ -278,7 +281,9 @@ function createPairing(options) {
     const opened = open(message, publicKey);
     if (!opened) return refuse(device, response);
     if (opened.content.type === 'pair') return connect(opened, device, response);
-    if (opened.content.type === 'list') return receiveList(opened, device, response);
+    if (opened.content.type === (isForKey ? 'key' : 'list')) {
+      return receive(opened, device, response);
+    }
     return refuse(device, response);
   }
 
@@ -436,7 +441,7 @@ function createPairing(options) {
       });
     },
     /**
-     * The user kept the list. Resolves with the address of the file, or null
+     * The user kept what came. Resolves with the address of the file, or null
      * when there is none, and rejects if there is nothing to accept.
      */
     accept() {
@@ -451,7 +456,7 @@ function createPairing(options) {
       restartSession();
       return relay.listen();
     },
-    /** The user refused the list. The device may correct it. */
+    /** The user refused it. The device may correct it. */
     reject() {
       if (closed || state !== 'waiting') return;
       state = 'filling';

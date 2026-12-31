@@ -39,9 +39,6 @@ const ACTIONS = {
   pairingClosed: ['retry', 'useRemote'],
   pairingIdle: ['retry', 'useRemote'],
   pairingFailed: ['retry', 'useRemote'],
-  noSubtitles: ['back'],
-  subtitleQuota: ['back'],
-  noSubtitleProvider: ['back'],
 } as const satisfies Record<string, readonly ErrorAction[]>;
 
 export type ErrorCode = keyof typeof ACTIONS;

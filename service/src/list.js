@@ -34,4 +34,9 @@ function readList(data) {
   return Object.assign(list, { size: data.size, address: '', username: '', password: '' });
 }
 
-module.exports = { readList };
+/** A key of a provider of subtitles, or null. Only the letters that such keys have. */
+function readKey(value) {
+  return typeof value === 'string' && /^[\w.~+/=-]{8,256}$/.test(value) ? value : null;
+}
+
+module.exports = { readKey, readList };

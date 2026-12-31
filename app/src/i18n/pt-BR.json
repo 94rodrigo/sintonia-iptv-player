@@ -5,14 +5,6 @@
     "broken": "Algo deu errado",
     "brokenDetail": "Suas listas estão salvas. Tente de novo."
   },
-  "mock": {
-    "group": "Em construção",
-    "gallery": "Componentes e mensagens",
-    "galleryDetail": "Carregamento, telas vazias e todos os erros",
-    "tag": "Demonstração, com conteúdo fictício",
-    "open": "Ver o que vem por aí",
-    "openDetail": "Legendas, com conteúdo fictício"
-  },
   "language": {
     "current": "Português",
     "title": "Escolha o idioma",
@@ -211,16 +203,16 @@
     "off": "Sem legenda",
     "downloads_one": "Baixada {{number}} vez",
     "downloads_other": "Baixada {{number}} vezes",
-    "quota_one": "Você ainda pode baixar {{number}} legenda. O limite renova às {{time}}.",
-    "quota_other": "Você ainda pode baixar {{number}} legendas. O limite renova às {{time}}.",
+    "quota_one": "Você ainda pode baixar {{number}} legenda do OpenSubtitles.com. O limite se renova às {{time}}.",
+    "quota_other": "Você ainda pode baixar {{number}} legendas do OpenSubtitles.com. O limite se renova às {{time}}.",
     "credit": "Legendas fornecidas por OpenSubtitles.com",
     "sync": "Sincronia",
-    "earlier": "Adiantar",
-    "later": "Atrasar",
+    "earlier": "Adiantar 0,5 s",
+    "later": "Atrasar 0,5 s",
     "noTrack": "Escolha uma legenda para ajustar",
     "inSync": "Sem ajuste",
-    "delayed": "{{seconds}} s depois",
-    "advanced": "{{seconds}} s antes",
+    "delayed": "Legenda {{seconds}} s mais tarde",
+    "advanced": "Legenda {{seconds}} s mais cedo",
     "language": "Idioma preferido",
     "look": "Aparência",
     "size": "Tamanho",
@@ -240,7 +232,90 @@
       "shade": "Translúcido",
       "solid": "Sólido"
     },
-    "preview": "É assim que as legendas vão aparecer."
+    "preview": "É assim que as legendas vão aparecer.",
+    "quotaOver": "Você atingiu o limite de hoje do OpenSubtitles.com. Ele se renova às {{time}}. As legendas que já estão na TV continuam funcionando.",
+    "noAccount": "Sem conta, o OpenSubtitles.com permite poucos downloads por dia. Com uma conta gratuita, são mais: veja em Configurações, Legendas.",
+    "ownTrack": "Legenda {{number}}",
+    "own": "Vem com o vídeo",
+    "ownSync": "Esta vem com o vídeo, já sincronizada",
+    "exact": "Feita para este mesmo arquivo",
+    "automatic": "Tradução automática",
+    "forDeaf": "Descreve os sons",
+    "downloading": "Baixando…",
+    "saved": "Na TV",
+    "searching": "Procurando legendas",
+    "none": "Nenhuma legenda encontrada para este título, em português ou inglês.",
+    "noProvider": "Esta cópia do app não tem acesso ao OpenSubtitles.com. Todo o resto funciona. Para buscar legendas, salve uma chave do SubDL em Configurações, Legendas, ou instale a versão publicada do Sintonia.",
+    "searchTitle": "Busca",
+    "sample": "Exemplo",
+    "account": "Conta do OpenSubtitles.com",
+    "accountDetail": "Opcional. Com uma conta gratuita, você pode baixar mais legendas por dia. Crie a conta em opensubtitles.com, no computador ou no celular. Aqui, use o nome de usuário do site, e não o e-mail.",
+    "signedIn": "Conectado como {{username}}",
+    "signIn": "Entrar",
+    "signingIn": "Entrando…",
+    "signOut": "Sair da conta",
+    "problems": {
+      "offline": "A TV está sem internet.",
+      "timeout": "O {{provider}} demorou demais para responder.",
+      "unavailable": "O {{provider}} não está respondendo agora. Tente de novo em alguns minutos.",
+      "busy": "Foram muitos pedidos em pouco tempo. Espere um momento e tente de novo.",
+      "refused": "O OpenSubtitles.com não está disponível nesta versão do app. Procure uma atualização do Sintonia ou use uma chave do SubDL, em Configurações, Legendas.",
+      "credentials": "O OpenSubtitles.com não aceitou esta conta. Confira o usuário e a senha em Configurações, Legendas.",
+      "quota": "Você atingiu o limite de hoje do {{provider}}. As legendas que já estão na TV continuam funcionando.",
+      "format": "Este arquivo não tem uma legenda que dê para ler. Escolha outra.",
+      "cancelled": "O download foi cancelado.",
+      "storage": "A TV não conseguiu apagar. Tente de novo.",
+      "key": "O SubDL não aceitou a sua chave. Confira em Configurações, Legendas.",
+      "denied": "O SubDL não libera este arquivo para a sua chave. Escolha outra legenda."
+    },
+    "wrongAccount": "O OpenSubtitles.com não aceitou este usuário e esta senha.",
+    "languages": {
+      "pt-BR": "Português (Brasil)",
+      "en": "Inglês"
+    },
+    "reset": "Zerar",
+    "syncHelp": "Aparece depois da fala? Use Adiantar. Antes? Use Atrasar.",
+    "accountHint": "Com uma conta gratuita, você baixa mais por dia: veja em Configurações, Legendas.",
+    "ownLook": "A aparência da legenda que vem com o vídeo é definida pela TV.",
+    "again": "Procurar de novo",
+    "searchingAgain": "Procurando…",
+    "more": "Mostrar mais {{number}}",
+    "privacy": "Ao abrir as legendas de um filme ou episódio, o app envia o título, o ano e um código do arquivo ao OpenSubtitles.com. Sua lista nunca é enviada.",
+    "missingUsername": "Preencha o usuário.",
+    "missingPassword": "Preencha a senha.",
+    "signOutTitle": "Sair da conta do OpenSubtitles.com?",
+    "signOutDetail": "A TV apaga o usuário e a senha. As legendas que você já baixou continuam aqui.",
+    "creditSubdl": "Legendas fornecidas por SubDL",
+    "creditBoth": "Legendas fornecidas por OpenSubtitles.com e SubDL",
+    "subdl": {
+      "title": "Chave do SubDL",
+      "detail": "Opcional. O SubDL é outro site de legendas e só atende quem tem uma chave: um código longo, só seu. Ela é grátis: crie uma conta e copie a chave em subdl.com/panel/api. Ao abrir as legendas, o título e o ano também vão para o SubDL.",
+      "pair": "Enviar a chave pelo celular ou computador",
+      "field": "Chave",
+      "missing": "Digite a chave inteira, sem espaços.",
+      "wrong": "O SubDL não aceitou esta chave.",
+      "checking": "Conferindo…",
+      "saved": "Chave salva. Ela termina em “{{ending}}”.",
+      "remove": "Remover a chave",
+      "removeTitle": "Remover a chave do SubDL?",
+      "removeDetail": "A TV apaga a chave e para de procurar lá. As legendas que você já baixou continuam aqui.",
+      "pairTitle": "Envie sua chave do SubDL",
+      "connected": "Cole a chave no celular ou computador e envie. Ela aparece aqui para você confirmar.",
+      "waiting": "Aguardando a chave",
+      "another": "Alguém pode ainda estar usando. A TV vai mostrar um novo código.",
+      "received": "Salvar esta chave?",
+      "ending": "Ela termina em “{{ending}}”. A TV confere com o SubDL antes de salvar.",
+      "type": "Digitar com o controle",
+      "unsaved": "A TV não conseguiu salvar a chave que termina em “{{ending}}”. Ela funciona até o app fechar.",
+      "privacy": "Ao abrir as legendas, o título e o ano também vão para o SubDL.",
+      "expired": "O SubDL não aceita mais a chave que termina em “{{ending}}”. Envie outra ou remova esta.",
+      "rejected": "O SubDL não aceitou esta chave",
+      "rejectedDetail": "Ela termina em “{{ending}}”. Copie a chave de novo no site, inteira, e envie outra vez.",
+      "sendAnother": "Enviar outra",
+      "discarded": "Copie a chave de novo no outro aparelho e envie.",
+      "stillThere": "As do SubDL ainda podem ser baixadas."
+    },
+    "partial": "O {{provider}} não respondeu. Pode haver mais legendas: procure de novo mais tarde."
   },
   "profiles": {
     "title": "Suas listas",
@@ -333,7 +408,10 @@
     "listsDetail_other": "{{number}} listas",
     "subtitles": "Legendas",
     "language": "Idioma",
-    "aboutDetail": "Versão {{version}}. Reproduz suas próprias listas; nenhum conteúdo é incluído."
+    "aboutDetail": "Versão {{version}}. Reproduz suas próprias listas; nenhum conteúdo é incluído.",
+    "review": "Avaliação do app",
+    "gallery": "Componentes e mensagens",
+    "galleryDetail": "Carregamento, telas vazias e todos os erros"
   },
   "gallery": {
     "title": "Componentes e mensagens",
@@ -401,18 +479,6 @@
     "pairingFailed": {
       "title": "A página de configuração não abriu",
       "detail": "Tente de novo. Se continuar, use o controle remoto ou desligue e ligue a TV."
-    },
-    "noSubtitles": {
-      "title": "Nenhuma legenda encontrada",
-      "detail": "Ainda não há nenhuma para este título no seu idioma preferido."
-    },
-    "subtitleQuota": {
-      "title": "Você atingiu o limite de legendas de hoje",
-      "detail": "As que você já baixou continuam funcionando. O limite renova uma vez por dia."
-    },
-    "noSubtitleProvider": {
-      "title": "A busca de legendas não está disponível",
-      "detail": "Todo o resto funciona. As legendas que vêm com o vídeo ainda podem ser usadas."
     },
     "newPin": "Novo PIN",
     "editList": "Editar lista",
@@ -549,7 +615,24 @@
       "takenDetail": "Para usar este, escolha “Conectar outro aparelho” na TV.",
       "confirming": "Veja na TV",
       "confirmingDetail": "Esta página perdeu o contato com a TV. Se a importação começou lá, deu tudo certo, e você pode fechar esta página."
-    }
+    },
+    "key": "Chave do SubDL",
+    "keyHelp": "Copie a chave no site, volte aqui e cole.",
+    "noKey": "Cole a chave.",
+    "badKey": "Isto não parece uma chave. Copie de novo, inteira e sem espaços.",
+    "forKey": {
+      "list": "Sua chave do SubDL",
+      "privacy": "A chave vai direto para a sua TV, cifrada, pela sua própria rede.",
+      "waitingDetail": "Escolha “Salvar” lá. Para mudar a chave, escolha “Descartar”.",
+      "discarded": "A TV não guardou a chave. Confira e envie de novo.",
+      "done": "A TV recebeu sua chave",
+      "doneDetail": "A próxima busca de legendas já usa a chave. Você já pode fechar esta página.",
+      "notArrived": "A chave não chegou à TV. Envie de novo.",
+      "lost": {
+        "confirmingDetail": "Esta página perdeu o contato com a TV. Se a chave aparece salva lá, deu tudo certo, e você pode fechar esta página."
+      }
+    },
+    "keyLink": "Ainda não tem? Crie a sua no site do SubDL"
   },
   "fileErrors": {
     "interrupted": "O outro aparelho parou de enviar o arquivo. Deixe a página aberta e a tela acesa até o fim.",

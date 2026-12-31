@@ -203,6 +203,10 @@ button.main {
   color: var(--color-ink);
 }
 
+a {
+  color: var(--color-text);
+}
+
 details {
   margin-top: 32px;
 }

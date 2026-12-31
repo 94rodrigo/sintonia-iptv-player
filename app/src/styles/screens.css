@@ -334,19 +334,6 @@
   margin-top: var(--space-8);
 }
 
-/* On every screen of the mockup, over the picture too */
-.mock-tag {
-  position: fixed;
-  z-index: 20;
-  top: 10px;
-  right: var(--safe-x);
-  padding: 0 var(--space-2);
-  background: var(--color-bg);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-caption);
-  pointer-events: none;
-}
-
 /* Something that this version does not have yet */
 .soon {
   height: 100%;
@@ -755,10 +742,25 @@
   font-size: var(--font-size-caption);
 }
 
+.account > .panel__note {
+  margin-bottom: var(--space-3);
+}
+
+.account > .actions + .field {
+  margin-top: var(--space-3);
+}
+
+.account > .actions {
+  margin-top: var(--space-3);
+}
+
+/* A scene with light and one without: the subtitle has to work on both. */
 .look {
   position: relative;
-  height: 340px;
+  height: 220px;
   margin-bottom: var(--space-3);
+  border-radius: var(--radius);
+  background: linear-gradient(to right, #c9d3cf 0, #c9d3cf 50%, #10181a 50%, #10181a 100%);
 }
 
 .look > .subtitle {
@@ -776,6 +778,11 @@
 .sheet__list {
   margin: var(--space-4) -16px 0;
   padding: 0 16px 16px;
+}
+
+/* The same as in the list form: the TV keyboard covers the bottom third. */
+.sheet__list--form {
+  padding-bottom: 420px;
 }
 
 .sheet__list > .actions {

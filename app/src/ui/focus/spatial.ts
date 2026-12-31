@@ -91,6 +91,27 @@ export function focusElement(element: HTMLElement) {
   reveal(element);
 }
 
+/** The one that a screen marked with this name, if it is there. */
+export function focusNamed(name: string) {
+  const element = document.querySelector<HTMLElement>(`[data-focus-id="${name}"]`);
+  if (element) focusElement(element);
+}
+
+/**
+ * The same, after something that took a while. Whoever went to another section
+ * meanwhile stays there.
+ */
+export function focusNamedLate(name: string) {
+  const active = document.activeElement;
+  const target = document.querySelector<HTMLElement>(`[data-focus-id="${name}"]`);
+  const isAway =
+    active instanceof HTMLElement &&
+    active !== document.body &&
+    !active.closest('[role="dialog"]') &&
+    !target?.closest('section')?.contains(active);
+  if (target && !isAway) focusElement(target);
+}
+
 /** Focuses the marked item of the scope, or its first one. The menu comes last. */
 export function focusFirst(scope: HTMLElement) {
   const items = focusables(scope);

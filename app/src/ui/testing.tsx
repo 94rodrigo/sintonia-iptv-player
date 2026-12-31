@@ -5,12 +5,14 @@ import { vi } from 'vitest';
 import { createI18n } from '../i18n';
 import type { OpenPairing } from '../platform/pairing';
 import { stubMedia } from '../player/testing';
-import { Lists } from '../state/lists';
-import { ListsProvider } from '../state/ListsContext';
+import type { Lists } from '../state/lists';
+import { Subtitles } from '../state/subtitles';
 import { App } from './App';
-import { DemoApp } from './demo/DemoApp';
-import { useInput } from './focus/useInput';
-import { NavigationProvider, type Route } from './navigation';
+import type { Route } from './navigation';
+
+/** A copy of the app without the key of the provider. */
+export const noSubtitles = () =>
+  new Subtitles({ key: '', version: '0', openStore: () => Promise.reject(new Error()) });
 
 /** StrictMode as in main.tsx: it mounts effects twice and exposes missing cleanups. */
 export async function open(
@@ -19,6 +21,7 @@ export async function open(
   openPairing: OpenPairing = () => {
     throw new Error('nothing to pair with here');
   },
+  subtitles = noSubtitles(),
 ) {
   // jsdom has no player. A test that cares about it brings its own.
   if (!vi.isMockFunction(HTMLMediaElement.prototype.load)) stubMedia(() => ({ picture: 100 }));
@@ -26,31 +29,12 @@ export async function open(
   render(
     <StrictMode>
       <I18nextProvider i18n={i18n}>
-        <App lists={lists} openPairing={openPairing} {...(start && { start })} />
-      </I18nextProvider>
-    </StrictMode>,
-  );
-}
-
-function Demo({ lists }: { lists: Lists }) {
-  useInput();
-  return (
-    <ListsProvider lists={lists}>
-      <NavigationProvider start={{ screen: 'demo' }}>
-        <DemoApp />
-      </NavigationProvider>
-    </ListsProvider>
-  );
-}
-
-/** The mockup of the next versions, without a storage behind it. */
-export async function openDemo() {
-  const i18n = await createI18n('en');
-  const lists = new Lists(() => new Promise(() => undefined));
-  render(
-    <StrictMode>
-      <I18nextProvider i18n={i18n}>
-        <Demo lists={lists} />
+        <App
+          lists={lists}
+          subtitles={subtitles}
+          openPairing={openPairing}
+          {...(start && { start })}
+        />
       </I18nextProvider>
     </StrictMode>,
   );

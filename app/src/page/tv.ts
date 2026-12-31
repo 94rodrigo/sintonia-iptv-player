@@ -11,7 +11,7 @@ export type TvErrorCode =
   | 'blocked'
   /** Another device is connected. */
   | 'taken'
-  /** The TV still asks the user about another list. */
+  /** The TV still asks the user about what came before. */
   | 'waiting'
   /** The TV let go of this device. */
   | 'unpaired'
@@ -187,6 +187,11 @@ export class Tv {
   sendList(list: ReceivedList): Promise<void> {
     const fileKey = list.type === 'file' && this.session ? this.session.fileKey : null;
     return this.send({ type: 'list', list, ...(fileKey && { key: encode(fileKey) }) });
+  }
+
+  /** The same, with the key of a provider of subtitles. */
+  sendKey(value: string): Promise<void> {
+    return this.send({ type: 'key', value });
   }
 
   async state(): Promise<TvState> {

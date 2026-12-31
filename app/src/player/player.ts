@@ -4,10 +4,13 @@ import {
   audioOf,
   canUseReserve,
   enableAudio,
+  enableWords,
   release,
+  wordsOf,
   type AudioTrack,
   type Engine,
   type VideoElement,
+  type WordTrack,
 } from './media';
 import { NEAR_SECONDS, Place } from './place';
 import type { Problem, Stream, Target } from './target';
@@ -33,6 +36,8 @@ export interface PlayerState {
   target: string | null;
   problem: Problem | null;
   audio: readonly AudioTrack[];
+  /** Subtitles that came with the video. */
+  words: readonly WordTrack[];
 }
 
 const TICK_MS = 250;
@@ -100,9 +105,11 @@ interface Result {
   hasSigns: boolean;
 }
 
-const IDLE: PlayerState = { status: 'idle', target: null, problem: null, audio: [] };
+const NO_TRACKS = { audio: [], words: [] };
+const IDLE: PlayerState = { status: 'idle', target: null, problem: null, ...NO_TRACKS };
 
-const isSameAudio = (a: readonly AudioTrack[], b: readonly AudioTrack[]): boolean =>
+type Tracks = readonly (AudioTrack | WordTrack)[];
+const isSameTracks = (a: Tracks, b: Tracks): boolean =>
   a.length === b.length &&
   a.every((track, index) => {
     const other = b[index];
@@ -137,6 +144,10 @@ export class Player {
   private chosenAudio: number | null = null;
   /** Whether the choice was already repeated since the stream opened. */
   private isAudioSet = false;
+  /** The same for the subtitles of the video. Undefined leaves it to the TV. */
+  private chosenWords: number | null | undefined;
+  /** How many there were when the choice was last repeated. They may come one by one. */
+  private wordsSet = 0;
 
   constructor(private readonly video: VideoElement) {}
 
@@ -153,7 +164,8 @@ export class Player {
       next.status === this.state.status &&
       next.target === this.state.target &&
       next.problem === this.state.problem &&
-      next.audio === this.state.audio;
+      next.audio === this.state.audio &&
+      next.words === this.state.words;
     if (isSame) return;
     this.state = next;
     this.listeners.forEach((listener) => listener());
@@ -167,6 +179,14 @@ export class Player {
     /** How far the user was, while the film did not get there again. */
     lostAt: this.place?.lostAt ?? null,
   });
+
+  /** Exact, for the subtitles: the place above is only noted from time to time. */
+  readonly getMoment = (): number => {
+    if (!this.place) return 0;
+    // Back from the background, a paused film only opens when the user goes on.
+    const isThere = !this.place.isMoving && this.video.readyState > 0;
+    return isThere ? this.video.currentTime : this.place.shown;
+  };
 
   /** A film or an episode, and not live TV. */
   get isRecorded(): boolean {
@@ -205,7 +225,10 @@ export class Player {
     this.target = target;
     const isOver = ['idle', 'failed', 'ended'].includes(this.state.status);
     if (isSame && (this.suspended || !isOver)) return;
-    if (!isSame && !isSameFilm) this.chosenAudio = null;
+    if (!isSame && !isSameFilm) {
+      this.chosenAudio = null;
+      this.chosenWords = undefined;
+    }
     if (!isSameFilm || !this.place) this.place = target.recorded ? new Place(from) : null;
     if (this.suspended) this.set({ ...IDLE, target: target.id });
     else this.start(target);
@@ -238,7 +261,7 @@ export class Player {
   suspend(): void {
     this.suspended = true;
     this.halt();
-    this.set({ status: 'idle', problem: null, audio: [] });
+    this.set({ status: 'idle', problem: null, ...NO_TRACKS });
   }
 
   /** Back to the front: live TV goes on from the present, and a film from its place. */
@@ -271,7 +294,31 @@ export class Player {
       enableAudio(this.video, this.chosenAudio);
       return;
     }
-    if (!isSameAudio(audio, this.state.audio)) this.set({ audio });
+    if (!isSameTracks(audio, this.state.audio)) this.set({ audio });
+  }
+
+  /** Null shows none of those that the video brings. */
+  chooseWords(index: number | null): void {
+    this.chosenWords = index;
+    enableWords(this.video, index);
+    this.wordsSet = wordsOf(this.video).length;
+    this.readWords();
+  }
+
+  private readWords(): void {
+    // They may arrive after the picture.
+    const words = wordsOf(this.video);
+    if (this.chosenWords !== undefined && words.length !== this.wordsSet) {
+      this.wordsSet = words.length;
+      enableWords(this.video, this.chosenWords);
+      return;
+    }
+    if (!isSameTracks(words, this.state.words)) this.set({ words });
+  }
+
+  private readTracks(): void {
+    this.readAudio();
+    this.readWords();
   }
 
   private halt(): void {
@@ -298,7 +345,7 @@ export class Player {
     this.running = controller;
     // It only opens again when the user goes on.
     const status = this.place?.isPaused ? 'paused' : 'tuning';
-    this.set({ status, target: target.id, problem: null, audio: [] });
+    this.set({ status, target: target.id, problem: null, ...NO_TRACKS });
     void this.run(target, controller.signal, isHurried ? SETTLE_MS : 0);
   }
 
@@ -405,7 +452,7 @@ export class Player {
           const at = place?.shown ?? 0;
           const isSame = cutAt !== null && Math.abs(at - cutAt) <= NEAR_SECONDS;
           if (isSame || place?.isOver()) {
-            this.set({ status: 'ended', audio: [] });
+            this.set({ status: 'ended', ...NO_TRACKS });
             return;
           }
           cutAt = at;
@@ -414,7 +461,7 @@ export class Player {
         // some tries, it opens from the beginning.
         if (!seen && place?.isGoing) continue;
         // The search for the cause takes a while, and the picture is gone.
-        if (seen) this.set({ status: 'reconnecting', audio: [] });
+        if (seen) this.set({ status: 'reconnecting', ...NO_TRACKS });
         if (!seen && result.outcome === 'refused') {
           refusals += 1;
           // The provider may not have noticed yet that the last channel ended.
@@ -431,7 +478,7 @@ export class Player {
         let problem = known ?? (await this.ask(target, stream, signal));
         if (signal.aborted) return;
         if (problem === 'offline') {
-          this.set({ status: 'failed', problem, audio: [] });
+          this.set({ status: 'failed', problem, ...NO_TRACKS });
           await this.untilOnline(target, stream, signal);
           failures = 0;
           refusals = 0;
@@ -456,7 +503,7 @@ export class Player {
         // What never opened was already tried again. The service may be starting.
         const tries = seen ? WAITS_MS.length : stream ? 1 : 2;
         if (FINAL.includes(problem) || failures >= tries) {
-          this.set({ status: 'failed', problem, audio: [] });
+          this.set({ status: 'failed', problem, ...NO_TRACKS });
           return;
         }
       }
@@ -518,7 +565,7 @@ export class Player {
           place.note(video.currentTime, now);
           movedAt = now;
           this.set({ status: 'paused' });
-          this.readAudio();
+          this.readTracks();
           return;
         }
         // A refusal to play, or something else of the TV, may have paused it.
@@ -535,7 +582,7 @@ export class Player {
           place?.note(position, now);
           if (now - (picture ?? now) > STABLE_MS) onStable();
           this.set({ status: 'playing' });
-          this.readAudio();
+          this.readTracks();
           return;
         }
         if (picture === null) {
@@ -563,6 +610,7 @@ export class Player {
       video.addEventListener('error', onStop);
       video.addEventListener('ended', onEnd);
       this.isAudioSet = false;
+      this.wordsSet = 0;
       try {
         this.detach = attach(video, engine, stream, onStop);
         if (!place?.isPaused) this.begin();
