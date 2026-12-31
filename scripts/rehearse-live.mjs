@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -13,6 +13,8 @@ import { bridgeService } from './service-bridge.mjs';
 // decodes.
 const root = path.resolve(import.meta.dirname, '..');
 const page = pathToFileURL(path.join(root, 'app/dist/index.html')).href;
+/** The app ignores what another version saved. */
+const { version } = JSON.parse(readFileSync(path.join(root, 'app/package.json'), 'utf8'));
 const output = path.join(root, 'build/rehearsal-live');
 const CHROME = process.env.CHROME ?? '/usr/bin/google-chrome';
 if (!existsSync(path.join(root, 'app/dist/index.html')) || !existsSync(CHROME)) {
@@ -70,7 +72,7 @@ async function rehearse(name, profile, steps, screen = 'live') {
     const size = { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false };
     await tab.send('Emulation.setDeviceMetricsOverride', size);
     const session = JSON.stringify({
-      version: '0.0.1',
+      version,
       at: Date.now(),
       stack: [
         { route: { screen: 'home' }, memory: [] },
