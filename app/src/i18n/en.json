@@ -250,7 +250,7 @@
     "saved": "On the TV",
     "searching": "Looking for subtitles",
     "none": "No subtitles found for this title, in Portuguese or English.",
-    "noProvider": "This copy of the app has no access to OpenSubtitles.com. Everything else works. To search for subtitles, save a SubDL key in Settings, Subtitles, or install the published version of Sintonia.",
+    "noProvider": "This copy of the app has no access to OpenSubtitles.com. Everything else works. To search for subtitles, save a SubDL key in Settings, Subtitles.",
     "searchTitle": "Search",
     "sample": "Sample",
     "account": "OpenSubtitles.com account",

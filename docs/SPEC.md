@@ -71,7 +71,7 @@ Regras de negócio do Sintonia. Cada regra tem um código, para que testes e rev
 
 Fonte: [termos para integradores](https://opensubtitles.stoplight.io/docs/opensubtitles-api/f43c0749230b3-terms-of-use-for-integrators) (13/10/2026) e [documentação](https://opensubtitles.stoplight.io/docs/opensubtitles-api/e3750fd63a100-getting-started).
 
-- **OSB-1** Uma chave por aplicativo, embutida no build. **O usuário nunca digita essa chave:** o provedor bane apps que exigem isso. Esta regra substitui o requisito original de chave configurável.
+- **OSB-1** Uma chave por aplicativo, embutida no build. A Release pública sai sem chave, por decisão do usuário em 31/12/2026: nela, só o SubDL busca legendas. **O usuário nunca digita essa chave:** o provedor bane apps que exigem isso. Esta regra substitui o requisito original de chave configurável.
 - **OSB-2** Login opcional do usuário, com a conta dele. Nunca embutir usuário e senha do desenvolvedor.
 - **OSB-3** 5 downloads por IP a cada 24 h sem login. Com login, a cota segue a conta (20 na gratuita). Renovação à meia-noite UTC. Os valores exibidos vêm da resposta da API, não do código.
 - **OSB-4** Crédito visível onde se busca ou escolhe legenda: "Subtitles provided by OpenSubtitles.com", com o endereço.

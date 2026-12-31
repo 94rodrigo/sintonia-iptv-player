@@ -104,7 +104,7 @@ No fim, se tiver liberado a porta no `ufw`, [remova a regra](#1-liberar-o-servid
 
 ## Legendas (Fase 8)
 
-Usa a sua lista e a cota real do OpenSubtitles.com: **5 downloads por dia sem conta**. O roteiro gasta 3. Leva cerca de 15 minutos. Antes, guarde a chave do app como explica o [README](../README.md#legendas).
+Usa a sua lista e a cota real do OpenSubtitles.com: **5 downloads por dia sem conta**. O roteiro gasta 3. Leva cerca de 15 minutos. Antes, guarde a chave do app como explica o [README](../README.md#subtitles).
 
 ```bash
 npm run package

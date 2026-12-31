@@ -1,101 +1,188 @@
 # Sintonia
 
-Player de IPTV para TVs LG com webOS 5.6.2 ou posterior. Reproduz listas Xtream e M3U **do próprio usuário**. Não inclui, distribui nem sugere conteúdo, listas ou provedores.
+An IPTV player for LG TVs with webOS. It plays the Xtream and M3U lists **you already have**. It does not include, distribute or suggest any content, lists or providers.
 
-**Estado: versão 1.0.0, com as nove fases concluídas.** Falta o teste de 4 horas seguidas na TV, e parte das teclas ainda responde acima da meta: veja os [critérios de aceite](docs/POC_RESULTS.md#critérios-de-aceite-spec-seção-10). Já dá para adicionar listas Xtream e M3U pelo celular, pelo computador ou pelo controle remoto; assistir a canais, filmes e séries; continuar de onde parou, e tirar do Início o que não interessa mais; guardar favoritos e buscar na lista inteira. Em filmes e séries, dá para buscar legendas no OpenSubtitles.com, ajustar a sincronia e escolher a aparência. Veja as fases em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+| | |
+|---|---|
+| ![Live TV, with categories, channels and a preview](docs/images/live-tv.jpg) | ![Grid of movies](docs/images/movies.jpg) |
+| ![Seasons and episodes of a series](docs/images/series.jpg) | ![Search across channels, movies and series](docs/images/search.jpg) |
+| ![Setup with a QR code and a PIN](docs/images/phone-setup.jpg) | ![Size, color and background of the subtitles](docs/images/subtitles.jpg) |
 
-## Começar (Ubuntu)
+The names in these screenshots are made up by the test server.
 
-Requer Node 22.12 ou posterior e `unzip`.
+## Features
+
+- Live TV with a preview, a program guide, favorites and channel zapping
+- Movies and series that resume where you stopped
+- Search across the whole list, ignoring accents
+- Setup from your phone or computer with a QR code, or with the remote
+- Subtitles from SubDL and OpenSubtitles.com, with timing, size, color and background ([a key is needed](#subtitles))
+- English and Brazilian Portuguese
+
+## Compatibility
+
+| webOS TV | Status |
+|---|---|
+| 5.6.2 (LG 50UN7310PSC) | Used on a real TV during development |
+| 6.0, 22, 23, 24, 25 and 26 | Opened and navigated in LG's Simulators only, not on real TVs |
+| Older than 5.6.2 | Not supported |
+
+**Not finished yet:** a 4-hour playback test on the TV. On the tested TV, some key presses also take longer than the 100 ms goal, and changing channels takes about 5 seconds.
+
+## Install on your TV
+
+You need Developer Mode, LG's free way to run apps from outside its store. Rooting the TV is not necessary.
+
+### 1. Turn on Developer Mode
+
+1. Create an account at [webostv.developer.lge.com](https://webostv.developer.lge.com).
+2. On the TV, open the LG store, search for **Developer Mode** and install it.
+3. Open it, sign in with that account and turn on **Dev Mode Status**. The TV restarts.
+4. Open it again and turn on **Key Server**. Leave this screen open: it shows the IP address of the TV and the **Passphrase**.
+
+> [!IMPORTANT]
+> Developer Mode expires after a limited time. When it does, the TV removes the app **together with your lists and history**. Extend it in the Developer Mode app before that.
+
+The TV and the computer must be on the same network. Then choose one of the options below.
+
+### 2. Option A: Device Manager, without a terminal
+
+[Device Manager for webOS](https://github.com/webosbrew/dev-manager-desktop) is a community app for Windows, macOS and Linux.
+
+1. Download the `.ipk` file from the [latest release of Sintonia](https://github.com/94rodrigo/sintonia-iptv-player/releases/latest).
+2. Install and open Device Manager, and add your TV with the IP address and the Passphrase.
+3. In **Apps**, press **Install** and choose the `.ipk` file.
+4. Back on the TV, turn off **Key Server**.
+
+### 2. Option B: Homebrew Channel
+
+[Homebrew Channel](https://github.com/webosbrew/webos-homebrew-channel) is a community store that runs on the TV. It is unrelated to Homebrew for macOS. Sintonia is not in its official catalog, so you add its repository once.
+
+1. Install Homebrew Channel. TVs with root usually have it. On the others, download its `.ipk` from its [releases](https://github.com/webosbrew/webos-homebrew-channel/releases/latest) and install it as in option A.
+2. On the TV, open Homebrew Channel, press the **gear**, and then **Add repository**.
+3. Type this address:
+
+   ```text
+   https://raw.githubusercontent.com/94rodrigo/sintonia-iptv-player/main/homebrew/apps.json
+   ```
+
+4. Go back, open **Sintonia** in the list and press **Install**. New versions show up in the same place.
+
+> [!NOTE]
+> The repository follows the format that Homebrew Channel reads, but installing this way has not been tested on a TV yet. If it fails, use option A or C and please open an issue.
+
+### 2. Option C: LG's command line
+
+With [Node.js](https://nodejs.org) 22.12 or later, install the tools of LG:
+
+```bash
+npm install -g @webos-tools/cli
+```
+
+Add the TV, replacing `TV_IP` with its address:
+
+```bash
+ares-setup-device -a tv -i "username=prisoner" -i "host=TV_IP" -i "port=9922"
+```
+
+Type the Passphrase when this command asks for it:
+
+```bash
+ares-novacom --device tv --getkey
+```
+
+Download the `.ipk` from the [latest release](https://github.com/94rodrigo/sintonia-iptv-player/releases/latest) and install it:
+
+```bash
+ares-install --device tv com.sintonia.tv_1.0.0_all.ipk
+```
+
+Then turn off **Key Server** on the TV.
+
+### 3. Add your list
+
+Open Sintonia and choose **Use your phone or computer**. Point the camera at the code and fill in the list there. The phone and the TV must be on the same network. You can also type everything with the remote.
+
+## Subtitles
+
+The app in the releases **has no OpenSubtitles.com key**, because anyone could extract it from the file. You have two ways to search for subtitles:
+
+- **SubDL, with any version of the app.** Create a free key at [subdl.com/panel/api](https://subdl.com/panel/api) and save it in **Settings → Subtitles**, on the TV or from your phone.
+- **OpenSubtitles.com, with an app that you build.** Create an account at [opensubtitles.com](https://www.opensubtitles.com), open **API consumers** in your profile and create one. Copy the template below, paste the key after the `=`, and [build the app](#build-it-yourself). Git ignores this file. Do not share a package built this way.
+
+```bash
+cp app/.env.example app/.env.local
+```
+
+**What leaves the TV:** when you open the subtitles of a movie or episode, the app sends its title, year, TMDB number and sometimes a code of the file to OpenSubtitles.com. SubDL gets the title, year and TMDB number. Your list and its account are never sent.
+
+Subtitles embedded in MKV files do not show up, because the TV does not hand them to the app.
+
+## Known limitations
+
+- Files that only have DTS audio play without sound, or do not open, on the tested TV.
+- Lists that need their own User-Agent work, but the video goes through the service of the app on the TV.
+- Passwords stay in the storage of the app, which is not an encrypted vault. Anyone with developer access to the TV can read them.
+- With an `http://` list, your account travels unprotected. The app warns you.
+- Images come from the servers that your list points to, and whoever runs them sees what was requested.
+- Setup from the phone uses HTTP with encrypted content. This protects against someone listening to the network, but not against someone able to change the page. Use a network you trust.
+- The TV may close the app in the background. It reopens where you were.
+
+## Build it yourself
+
+You need Node.js 22.12 or later and `unzip`. Development happens on Ubuntu.
+
+```bash
+git clone https://github.com/94rodrigo/sintonia-iptv-player.git
+```
+
+```bash
+cd sintonia-iptv-player
+```
 
 ```bash
 npm install
 ```
 
 ```bash
-npm run tools
-```
-
-O segundo comando baixa cerca de 115 MB para os testes: o Chromium 68 e o Node 8.12, as versões da TV.
-
-| Tarefa | Comando |
-|---|---|
-| Rodar no navegador, com recarga automática | `npm run dev` |
-| Verificar tudo | `npm run verify` |
-| Gerar o `.ipk` em `build/` | `npm run package` |
-| Ligar um provedor de testes para a TV, com canais e filmes fictícios | `npm run provider` |
-| Ensaiar canais e filmes com vídeo H.264, com Chrome instalado | `npm run build && npm run live:rehearse` |
-| Percorrer o app nos Simulators da LG, depois de [baixá-los](docs/TV_SETUP.md#simulators-e-emulador) | `npm run build && npm run simulators` |
-| Repetir o uso do app e procurar vazamento de memória, no Chromium 68 | `npm run build && npm run endurance` |
-| Medir o app enquanto alguém usa a TV | `npm run tv:measure` |
-| Gerar o diagnóstico e ligar o servidor de testes | `npm run poc` |
-| Ensaiar o diagnóstico no computador, com Chrome instalado | `npm run poc -- --build-only && npm run poc:rehearse` |
-| Ensaiar só as importações grandes, no Chromium 68 | `npm run poc -- --build-only && npm run poc:rehearse -- --data` |
-
-O relatório de cobertura fica em `coverage/index.html`, e as telas capturadas no Chromium 68, em `build/smoke/`.
-
-### Problemas comuns
-
-- **`Cannot find module '../rolldown-binding...'`**: o npm pulou um pacote opcional. Rode `npm install` de novo.
-- **Alertas do `npm audit`**: hoje vêm todos da CLI da LG (`@webos-tools/cli`), ferramenta de desenvolvimento que não entra no app.
-
-## Legendas
-
-A busca precisa de uma chave de aplicativo do OpenSubtitles.com, que entra no pacote na hora do build. Sem ela, o app funciona normalmente, e o painel de legendas explica por que a busca não está disponível.
-
-1. Crie uma conta em [opensubtitles.com](https://www.opensubtitles.com) e, no perfil, abra **API consumers** e crie um consumidor.
-2. Copie o modelo e cole a chave no arquivo novo, depois do `=`. O git o ignora.
-
-```bash
-cp app/.env.example app/.env.local
-```
-
-3. Gere o pacote de novo. Quem tem o `.ipk` consegue extrair a chave, então use uma só para isto.
-
-Quem usa o app não digita chave nenhuma. Entrar com a própria conta, em **Configurações → Legendas**, é opcional e aumenta os downloads por dia.
-
-**SubDL (opcional):** um segundo lugar para procurar. Cada pessoa usa a própria chave, gratuita, criada em [subdl.com/panel/api](https://subdl.com/panel/api) e colada em **Configurações → Legendas**, pelo celular ou na TV.
-
-**Antes de publicar o app:** leia os termos do SubDL, desmarque **Under dev** no consumidor do OpenSubtitles.com, se marcou para testar, e avise o suporte deles do nome do app (`Sintonia`).
-
-**O que sai da TV:** ao abrir as legendas de um filme ou episódio, o app envia o título, o ano, o número do TMDB e, às vezes, um código do arquivo ao OpenSubtitles.com. Com uma chave salva, o SubDL recebe o título, o ano e o número do TMDB. A lista e a conta dela nunca são enviadas.
-
-**Limitações:** legendas embutidas em MKV não aparecem, porque a TV não as entrega ao app. O app mostra o texto, mas ignora cores e posições do arquivo.
-
-## Na TV
-
-O passo a passo, da conta LG ao roteiro de testes, está em [docs/TV_SETUP.md](docs/TV_SETUP.md). Sem TV, veja a parte de [Simulators e emulador](docs/TV_SETUP.md#simulators-e-emulador).
-
-Com a TV já pareada, instalar é isto:
-
-```bash
 npm run package
 ```
 
+The `.ipk` file goes to `build/`. Install it as in option A or C.
+
+## Development
+
+The tests need about 115 MB more: Chromium 68 and Node 8.12, the versions in the TV.
+
 ```bash
-npx ares-install --device tv build/com.sintonia.tv_1.0.0_all.ipk
+npm run tools
 ```
 
-A sessão do Developer Mode tem prazo. Quando acaba, a TV remove o app **com as listas e os dados**. Renove antes.
+| Task | Command |
+|---|---|
+| Run in the browser, with live reload | `npm run dev` |
+| Check everything | `npm run verify` |
+| Build the `.ipk` in `build/` | `npm run package` |
+| Build the public `.ipk`, without any key, in `build/release/` | `npm run release` |
+| Start a test provider with made-up channels and movies | `npm run provider` |
+| Rehearse channels and movies with H.264, in an installed Chrome | `npm run build && npm run live:rehearse` |
+| Walk through the app in [LG's Simulators](docs/TV_SETUP.md#simulators-e-emulador) | `npm run build && npm run simulators` |
+| Look for memory leaks in Chromium 68 | `npm run build && npm run endurance` |
+| Measure the app while someone uses the TV | `npm run tv:measure` |
 
-## Limitações conhecidas
+The documents in `docs/` are in Portuguese: [requirements](docs/SPEC.md), [architecture](docs/ARCHITECTURE.md), [design system](docs/DESIGN_SYSTEM.md), [TV setup and test scripts](docs/TV_SETUP.md) and [results](docs/POC_RESULTS.md).
 
-- Arquivos só com áudio DTS tocam sem som ou não abrem na TV testada.
-- Uma lista pode definir o próprio User-Agent, mas aí o vídeo passa pelo serviço do app na TV.
-- As senhas ficam no armazenamento do app, que não é um cofre criptografado. Quem tiver acesso de desenvolvedor à TV pode lê-las.
-- Em uma lista com endereço `http://`, a conta trafega sem proteção. O app avisa.
-- As imagens vêm dos servidores que a lista indica, e quem os mantém vê o que foi pedido.
-- O pareamento usa HTTP, com o conteúdo cifrado. Isso protege contra quem só escuta a rede, não contra quem consiga alterar a página: use só em uma rede de confiança. Celular e TV precisam estar nela.
-- A TV pode encerrar o app em segundo plano. Ele reabre onde estava.
+**Common problems**
 
-## Segurança
+- `Cannot find module '../rolldown-binding...'`: npm skipped an optional package. Run `npm install` again.
+- Warnings from `npm audit`: today they all come from LG's command line (`@webos-tools/cli`), which is not part of the app.
 
-Nunca grave no repositório credenciais, URLs reais de listas ou chaves. Chaves locais ficam em `app/.env.local` (modelo em `app/.env.example`). Quem compila o próprio pacote usa a própria chave de desenvolvedor do OpenSubtitles.
+## Security
 
-O `npm install` ativa um hook que procura credenciais antes de cada commit. Ele pega os formatos mais comuns, não todos. Ao publicar no GitHub, ative também *secret scanning*, *push protection* e *private vulnerability reporting*.
+Never commit credentials, real list addresses or keys. `npm install` turns on a hook that looks for the most common ones before each commit. The known risks are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#segurança).
 
-Os riscos conhecidos estão em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#segurança). Achou uma falha? Relate em particular, pela aba **Security** do repositório, e não em uma issue pública.
+Found a vulnerability? Please report it privately, in the **Security** tab of the repository. If there is no such option, open an issue asking for a private contact, without the details.
 
-## Licença
+## License
 
-[MIT](LICENSE). A fonte Barlow segue a licença [OFL-1.1](app/public/barlow-license.txt). Projeto independente, sem vínculo com a LG.
+[MIT](LICENSE). The Barlow font has the [OFL-1.1](app/public/barlow-license.txt) license. Independent project, not affiliated with LG, webosbrew, OpenSubtitles.com or SubDL.

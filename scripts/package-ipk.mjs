@@ -28,14 +28,15 @@ export function stageService(id, diagnostic = false, folder = path.join(output, 
 }
 
 /** `diagnostic` adds the methods that only the test app uses. */
-export function packageIpk({ dist, serviceId, diagnostic = false }) {
-  mkdirSync(output, { recursive: true });
-  const folders = [dist, ...(serviceId ? [stageService(serviceId, diagnostic)] : [])];
+export function packageIpk({ dist, serviceId, diagnostic = false, folder = output }) {
+  mkdirSync(folder, { recursive: true });
+  const service = path.join(folder, 'service');
+  const folders = [dist, ...(serviceId ? [stageService(serviceId, diagnostic, service)] : [])];
   // The bundle is already minified for Chromium 68. A second pass by the CLI
   // could change its syntax, so it stays off.
   execFileSync(
     path.join(root, 'node_modules/.bin/ares-package'),
-    ['--no-minify', ...folders, '--outdir', output],
+    ['--no-minify', ...folders, '--outdir', folder],
     // The CLI records USER as the owner of every file in the public package.
     { stdio: 'inherit', cwd: root, env: { ...process.env, USER: 'sintonia' } },
   );

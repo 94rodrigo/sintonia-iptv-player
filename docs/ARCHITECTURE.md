@@ -43,7 +43,7 @@ Workspaces e bibliotecas entram quando houver código que os use.
 | D4 | TypeScript 6.0 | O typescript-eslint ainda não aceita a versão 7 |
 | D5 | Legendas com renderização própria | Controle de sincronia e estilo; WebVTT nativo é o plano B |
 | D6 | Configuração por servidor na própria TV | Sem nuvem. Confirmado na TV: celular e computador abriram a página |
-| D7 | Chave do OpenSubtitles embutida no build | Exigência dos termos. Pode ser extraída do .ipk público, então deve ser dedicada e revogável. Trocá-la exige um novo .ipk, e versões antigas ficam sem legendas. Um administrador do serviço [confirma esse modelo](https://forum.opensubtitles.com/t/proper-flow-and-quotas-for-integration-into-free-app/8038) |
+| D7 | Chave do OpenSubtitles embutida no build | Exigência dos termos. Pode ser extraída do .ipk, então deve ser dedicada e revogável, e a Release pública sai sem ela (`npm run release` confere). Trocá-la exige um novo .ipk, e versões antigas ficam sem legendas. Um administrador do serviço [confirma esse modelo](https://forum.opensubtitles.com/t/proper-flow-and-quotas-for-integration-into-free-app/8038) |
 | D8 | Player nativo, sem declarar o tipo do arquivo | A TV toca TS, HLS, MP4 e MKV. Declarar o tipo de MKV faz ela recusar o arquivo |
 | D9 | Vídeo com User-Agent passa pelo proxy do serviço | O app não consegue enviar esse cabeçalho. Só nos perfis que o definem, porque o serviço parado leva cerca de 4 s para responder |
 | D10 | Estado salvo a cada mudança | A TV encerrou o app em segundo plano ao abrir outro, e segurar Voltar também o fecha |

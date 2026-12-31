@@ -19,6 +19,7 @@ App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui,
 | Medir o app enquanto o usuário usa a TV | `npm run tv:measure` |
 | Servidor de canais de teste para a TV | `npm run provider` |
 | Gerar o .ipk em `build/` | `npm run package` |
+| Gerar o .ipk público, sem chave, em `build/release/` | `npm run release` |
 | Diagnóstico na TV e servidor de testes | `npm run poc` |
 | Ensaiar o diagnóstico no computador (só importações: `-- --data` no fim) | `npm run poc -- --build-only && npm run poc:rehearse` |
 | Instalar na TV | `npx ares-install --device <tv> build/<arquivo>.ipk` |
@@ -44,12 +45,12 @@ App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui,
 - `player/` não importa React nem conhece listas: recebe um `Target`. Só `player/screen.ts` cria o `<video>`; as telas usam `VideoSlot`.
 - Foco, Voltar e rolagem: use as marcas de `docs/DESIGN_SYSTEM.md`; não trate setas em cada tela.
 - Todo texto visível vem de `app/src/i18n/{en,pt-BR}.json`. Inglês é o fallback.
-- Código completo: sem TODO nem trechos omitidos. Código em inglês; docs e commits em português.
+- Código completo: sem TODO nem trechos omitidos. Código e `README.md` em inglês; `docs/` e commits em português.
 
 ## Credenciais
 
 - Nunca versionar credenciais, URLs reais de listas, chaves de API ou chave/passphrase do Developer Mode.
-- A chave do OpenSubtitles fica em `app/.env.local` e entra só no build. Nunca crie campo para o usuário digitá-la: os termos proíbem.
+- A chave do OpenSubtitles fica em `app/.env.local` e entra só no build local. A Release do GitHub sai sem ela, por decisão do usuário: publique só o que `npm run release` gera. Nunca crie campo para o usuário digitá-la: os termos proíbem.
 - Senhas e URLs com credenciais nunca aparecem em logs ou telas. Erros de dados usam `Failure`, só com código; todo outro texto passa por `maskSecrets`.
 
 ## Fechamento de fase
