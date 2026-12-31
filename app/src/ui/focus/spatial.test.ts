@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { distance, moveFocus, reveal } from './spatial';
+import { alignTop, distance, moveFocus, reveal } from './spatial';
 
 const box = (left: number, top: number, width = 100, height = 50) =>
   new DOMRect(left, top, width, height);
@@ -91,4 +91,31 @@ it('scrolls just enough to show the item, with its heading', () => {
   reveal(item);
   expect(horizontal.scrollLeft).toBe(320);
   expect(vertical.scrollTop).toBe(150);
+});
+
+it('puts the start of an element at the top of its area, going up or down', () => {
+  place(
+    '<div id="area" data-scroll="y" data-box="0,100"><section id="below" data-box="0,700"></section><section id="above" data-box="0,-250"></section></div>',
+  );
+  const area = document.getElementById('area') as HTMLElement;
+  const below = document.getElementById('below') as HTMLElement;
+  const above = document.getElementById('above') as HTMLElement;
+  area.scrollTop = 400;
+  alignTop(below);
+  expect(area.scrollTop).toBe(1000);
+  area.scrollTop = 400;
+  alignTop(above);
+  expect(area.scrollTop).toBe(50);
+});
+
+it('leaves everything in place when there is no area that goes up and down', () => {
+  place(
+    '<div id="row" data-scroll="x" data-box="0,100"><i id="item" data-box="0,700"></i></div><div id="alone" data-scroll="y" data-box="0,300"></div>',
+  );
+  const row = document.getElementById('row') as HTMLElement;
+  const alone = document.getElementById('alone') as HTMLElement;
+  alignTop(document.getElementById('item') as HTMLElement);
+  // An area is not inside itself.
+  alignTop(alone);
+  expect([row.scrollTop, alone.scrollTop]).toEqual([0, 0]);
 });

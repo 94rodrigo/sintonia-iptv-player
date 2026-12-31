@@ -188,6 +188,16 @@ it('keeps the version equal in every manifest', () => {
   const version = (file) => JSON.parse(readFileSync(path.join(root, file), 'utf8')).version;
   expect(version('app/package.json')).toBe(version('package.json'));
   expect(version('app/public/appinfo.json')).toBe(version('package.json'));
+  expect(version('service/package.json')).toBe(version('package.json'));
+  const { packages } = JSON.parse(readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
+  for (const name of ['', 'app', 'service']) {
+    expect(packages[name].version).toBe(version('package.json'));
+  }
+});
+
+it('has a version that the TV accepts: three numbers, and nothing else', () => {
+  const { version } = JSON.parse(readFileSync(path.join(root, 'app/public/appinfo.json'), 'utf8'));
+  expect(version).toMatch(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
 });
 
 describe('TV manifest', () => {

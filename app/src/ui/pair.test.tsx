@@ -192,13 +192,16 @@ it('shows every address of a TV with cable and Wi-Fi', async () => {
 });
 
 it('offers another try when the file goes quiet', async () => {
-  vi.stubGlobal('fetch', () => new Promise(() => undefined));
+  const ask = vi.fn(() => new Promise(() => undefined));
+  vi.stubGlobal('fetch', ask);
   await openPair();
   service().accept.mockResolvedValue(FILE_ADDRESS);
   service().tell(...READY, { type: 'received', list: FILE });
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
   choose(button(en.pair.confirm));
   await heading(en.importing.title);
+  // Before that, the clock would run out for the storage, which is still opening.
+  await waitFor(() => expect(ask).toHaveBeenCalled());
   screen.getByText(en.importing.keepOpen);
   expect(screen.queryByRole('button', { name: en.lists.resend })).toBeNull();
   await act(() => vi.advanceTimersByTimeAsync(15_100));

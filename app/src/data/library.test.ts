@@ -178,7 +178,7 @@ describe('M3U', () => {
     const inside = new AbortController();
     const job = { profile: { ...profile, id: 'other' }, proxy: null, source: null, now: 0 };
     await expect(
-      importCatalog(database, job, () => inside.abort(), inside.signal),
+      importCatalog(database, job, () => inside.abort(), { signal: inside.signal }),
     ).rejects.toMatchObject({ code: 'cancelled' });
     database.close();
   });
@@ -403,6 +403,37 @@ describe('profiles', () => {
     await library.removeProfile(second.id);
     expect(await library.defaultProfile()).toBeNull();
     expect(await spaces()).toEqual([]);
+  });
+
+  it('tells the import on its way to give way, and nobody when there is none', async () => {
+    const sent: unknown[] = [];
+    const watched = await Library.open({
+      ...options(),
+      createWorker: () => {
+        const worker = localWorker();
+        const { postMessage } = worker;
+        worker.postMessage = (message: unknown) => {
+          sent.push(message);
+          postMessage(message);
+        };
+        return worker;
+      },
+    });
+    const profile = m3uProfile(list(5000));
+    await watched.saveProfile(profile);
+    watched.giveWay(100);
+    expect(sent).toEqual([]);
+    let told = false;
+    await watched.importCatalog(profile, {
+      onProgress: () => {
+        if (!told) watched.giveWay(100);
+        told = true;
+      },
+    });
+    watched.giveWay(100);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toEqual({ task: 'rest', ms: 100 });
+    expect((await watched.catalog(profile.id))?.count('channels')).toBe(1000);
   });
 
   it('deletes the addresses of a list at once, also during the import of another', async () => {

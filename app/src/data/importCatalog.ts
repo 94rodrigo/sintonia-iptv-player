@@ -1,5 +1,5 @@
 import { isLocal, mayReachHome, secretsOf } from '../domain/address';
-import { CatalogBuilder, KINDS, type Categories, type Kind } from '../domain/catalog';
+import { CatalogBuilder, KINDS, type Categories, type Channel, type Kind } from '../domain/catalog';
 import { Failure, toFailure } from '../domain/failure';
 import { GuideBuilder, type GuideIndex } from '../domain/guide';
 import { JsonObjects } from '../domain/jsonObjects';
@@ -50,12 +50,18 @@ export interface Job {
 
 type OnProgress = (progress: Progress) => void;
 
+export interface Limits {
+  signal?: AbortSignal;
+  rest?: () => Promise<void>;
+}
+
 /** Counts what comes from the network, for the progress. */
-function meter(signal: AbortSignal | undefined, proxy: string | null, limit: number) {
+function meter({ signal, rest }: Limits, proxy: string | null, limit: number) {
   const spent = { received: 0, waiting: 0 };
   const route = { insecure: false };
   const options: RequestOptions = {
     signal,
+    rest,
     proxy,
     limit,
     onBytes: (bytes) => {
@@ -227,7 +233,7 @@ export function importCatalog(
   database: IDBDatabase,
   job: Job,
   onProgress: OnProgress = () => undefined,
-  signal?: AbortSignal,
+  limits: Limits = {},
 ): Promise<CatalogManifest> {
   const previous = read<CatalogManifest>(database, 'catalogs', job.profile.id);
   return replace<CatalogManifest>(
@@ -236,10 +242,10 @@ export function importCatalog(
     'catalogs',
     async (writer) => {
       const builder = new CatalogBuilder();
-      const { spent, route, options } = meter(signal, job.proxy, MAX_LIST_BYTES);
+      const { spent, route, options } = meter(limits, job.proxy, MAX_LIST_BYTES);
       const { categories } = builder;
       const save = async () => {
-        await writer.write(builder.take());
+        await writer.write(builder.take(), limits.rest);
         onProgress({
           channels: total(categories, 'channels'),
           movies: total(categories, 'movies'),
@@ -252,7 +258,7 @@ export function importCatalog(
       const readList = job.profile.type === 'xtream' ? readXtream : readM3u;
       const found = await readList(job, options, builder, save);
       if (job.profile.type === 'xtream') refuseEmptied(await previous, categories);
-      await writer.write(builder.finish());
+      await writer.write(builder.finish(), limits.rest);
       if (KINDS.every((kind) => categories[kind].length === 0)) throw new Failure('empty');
       return { categories, ...found, ...route };
     },
@@ -272,6 +278,8 @@ export function guideAddress(profile: Profile, catalog: CatalogManifest): string
 const MAX_GUIDE_BYTES = 8 * 1024 * 1024;
 const MIN_GUIDE_BYTES = 2 * 1024 * 1024;
 const MAX_PREFACE = 1024 * 1024;
+/** Some lists have 60 thousand, and the TV would stop for all of them. */
+const CHANNELS_AT_ONCE = 2000;
 /** Text of the guide that is read, most of which is thrown away. */
 const MAX_GUIDE_TEXT = 1024 * 1024 * 1024;
 
@@ -286,16 +294,23 @@ export async function importGuide(
   database: IDBDatabase,
   job: Job,
   onProgress: OnProgress = () => undefined,
-  signal?: AbortSignal,
+  limits: Limits = {},
 ): Promise<GuideManifest> {
   const catalog = await read<CatalogManifest>(database, 'catalogs', job.profile.id);
   if (!catalog) throw new Failure('empty');
   const address = guideAddress(job.profile, catalog);
   if (!address) throw new Failure('empty');
   const reader = new CatalogReader(database, catalog);
-  const channels = await reader
-    .items('channels', null, 0, reader.count('channels'))
-    .finally(() => reader.close());
+  const channels: Channel[] = [];
+  try {
+    const count = reader.count('channels');
+    for (let from = 0; from < count; from += CHANNELS_AT_ONCE) {
+      await limits.rest?.();
+      channels.push(...(await reader.items('channels', null, from, CHANNELS_AT_ONCE)));
+    }
+  } finally {
+    reader.close();
+  }
   return replace<GuideManifest>(
     database,
     job.profile,
@@ -308,7 +323,7 @@ export async function importGuide(
         covers: (start, stop) => builder.covers(start, stop),
         onProgramme: (id, programme) => builder.add(id, programme),
       });
-      const { spent, options } = meter(signal, job.proxy, MAX_GUIDE_TEXT);
+      const { spent, options } = meter(limits, job.proxy, MAX_GUIDE_TEXT);
       const limit = await guideLimit(database);
       // The user chose the others: only the list may name one with bad intentions.
       const isForeign = address === catalog.guide && !mayReachHome(address, job.profile.address);
@@ -316,7 +331,7 @@ export async function importGuide(
       let size = 0;
       for await (const text of readText(address, { ...options, isForeign })) {
         xmltv.push(text);
-        await writer.write(builder.take());
+        await writer.write(builder.take(), limits.rest);
         const { programmes } = builder;
         onProgress({
           channels: channels.length,
@@ -335,7 +350,7 @@ export async function importGuide(
         if (!complete) break;
       }
       if (!xmltv.valid) throw new Failure('format');
-      await writer.write(builder.finish());
+      await writer.write(builder.finish(), limits.rest);
       if (builder.programmes === 0) throw new Failure('empty');
       return { ...builder.index(), programmes: builder.programmes, complete };
     },

@@ -4,7 +4,13 @@ import { createServer, type RequestListener } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { emptyProfile, type Profile } from '../domain/profile';
 import { createReceiver } from '../workers/receive';
-import type { ImportReply, ImportRequest, SearchReply, SearchRequest } from './protocol';
+import type {
+  ImportReply,
+  ImportRequest,
+  RestRequest,
+  SearchReply,
+  SearchRequest,
+} from './protocol';
 
 /** Starts a server on a free port and gives its address. */
 export async function listen(server: Server | RequestListener): Promise<{
@@ -35,7 +41,8 @@ export function localWorker(): Worker {
     terminate: () => {
       stopped = true;
     },
-    postMessage: (request: ImportRequest | SearchRequest) => receive(structuredClone(request)),
+    postMessage: (request: ImportRequest | SearchRequest | RestRequest) =>
+      receive(structuredClone(request)),
   };
   return worker as unknown as Worker;
 }

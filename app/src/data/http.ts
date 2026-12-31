@@ -26,6 +26,8 @@ export interface RequestOptions {
   patience?: number;
   /** The same, until the server begins to answer. */
   connect?: number;
+  /** Between two pieces of a text, for who must not take the whole processor. */
+  rest?: (() => Promise<void>) | undefined;
   /** Where the redirects ended. */
   onAnswer?: (address: string) => void;
 }
@@ -251,6 +253,7 @@ export async function* readText(
   /** What does not show the character set yet. */
   let held: Uint8Array = new Uint8Array(0);
   for await (const bytes of unpacked(readBytes(address, options))) {
+    await options.rest?.();
     left -= bytes.length;
     if (left < 0) throw new Failure('too-large');
     if (decoder) {

@@ -2,7 +2,7 @@
 
 App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui, distribui nem sugere conteúdo, listas ou provedores.
 
-**Fase 8 (legendas) concluída e validada pelo usuário na TV em 30/12/2026. A Fase 9 (fechamento) espera o ok dele. Testes pendentes na TV: envio de arquivo M3U (Fase 5) e os das Fases 6 e 7, listados em `docs/POC_RESULTS.md`.** Fases e estado em `docs/ARCHITECTURE.md`.
+**As nove fases estão concluídas. Falta o teste de 4 horas na TV (`docs/TV_SETUP.md`, parte 2), adiado pelo usuário. Situação de cada critério em `docs/POC_RESULTS.md`.** Fases e estado em `docs/ARCHITECTURE.md`.
 
 ## Comandos
 
@@ -14,6 +14,9 @@ App web empacotado (.ipk) que reproduz listas do próprio usuário. Não inclui,
 | Baixar Chromium 68 e Node 8.12 (uma vez) | `npm run tools` |
 | Teste de fumaça no Chromium 68 (só uma parte: `-- pair`) | `npm run build && npm run smoke` |
 | Ensaiar canais e filmes com H.264 no Chrome (só uma parte: `-- hls`) | `npm run live:rehearse` |
+| Percorrer o app nos Simulators da LG (só um: `-- 26 films`) | `npm run build && npm run simulators` |
+| Procurar vazamento de memória no Chromium 68 (lista gigante: `-- large`; minutos: `-- 5`) | `npm run build && npm run endurance` |
+| Medir o app enquanto o usuário usa a TV | `npm run tv:measure` |
 | Servidor de canais de teste para a TV | `npm run provider` |
 | Gerar o .ipk em `build/` | `npm run package` |
 | Diagnóstico na TV e servidor de testes | `npm run poc` |

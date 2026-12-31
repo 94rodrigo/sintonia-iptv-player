@@ -1,8 +1,15 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Channel } from '../../domain/catalog';
 import { nowAndNext } from '../../domain/guide';
-import { FAVORITES, partOf, resumeOf, type Favorite, type Watched } from '../../domain/marks';
+import {
+  FAVORITES,
+  isOffered,
+  partOf,
+  resumeOf,
+  type Favorite,
+  type Watched,
+} from '../../domain/marks';
 import { readLastChannel, type LastChannel } from '../../state/lastChannel';
 import { countOf, type Catalog } from '../../state/lists';
 import { useLists, useListsState } from '../../state/ListsContext';
@@ -11,13 +18,17 @@ import { useFound } from '../../state/useTitle';
 import { Button } from '../components/Button';
 import { ChannelMark } from '../components/ChannelMark';
 import { progressOf } from '../components/ChannelRow';
+import { FileName } from '../components/FileName';
 import { listErrorOf, useCounts, WithCatalog } from '../components/ListStatus';
 import { Page } from '../components/Menu';
 import { Notice } from '../components/Notice';
-import { Card, Row } from '../components/Row';
+import { Option } from '../components/Option';
+import { Panel } from '../components/Overlay';
+import { ActionCard, Card, Row } from '../components/Row';
 import { Scale } from '../components/Scale';
+import { focusFirst } from '../focus/spatial';
 import { useFormat, useNow } from '../format';
-import { useNavigation } from '../navigation';
+import { useFocusOnArrival, useNavigation } from '../navigation';
 import { useScreen } from '../PlayerContext';
 import { useEpisodeCode } from './Title';
 
@@ -29,6 +40,8 @@ const SECTIONS = [
 
 /** Each row begins with the newest. The rest is in its own section. */
 const MAX_CARDS = 20;
+/** With more posters than this, the end of the row is out of sight. */
+const CARDS_IN_SIGHT = 5;
 
 /** The list on the screen is older than it should be. */
 function Outdated({ catalog }: { catalog: Catalog }) {
@@ -55,6 +68,7 @@ function Outdated({ catalog }: { catalog: Catalog }) {
 
 /** Before anything was watched. */
 function Welcome({ catalog }: { catalog: Catalog }) {
+  useFocusOnArrival();
   const { t } = useTranslation();
   const { openSection } = useNavigation();
   const name = useListsState(
@@ -132,7 +146,7 @@ function Hero({ channel, last }: { channel: Channel | undefined; last: LastChann
           <Button primary icon="play" autoFocus focusId="watch" onClick={watch}>
             {t('home.watchChannel')}
           </Button>
-          <Button icon="list" focusId="guide" onClick={() => openSection('live')}>
+          <Button icon="live" focusId="guide" onClick={() => openSection('live')}>
             {t('home.openGuide')}
           </Button>
         </div>
@@ -141,32 +155,76 @@ function Hero({ channel, last }: { channel: Channel | undefined; last: LastChann
   );
 }
 
-function WatchedCard({ mark, autoFocus }: { mark: Watched; autoFocus: boolean }) {
+/** The episode, and how much is left of it. */
+function Remaining({ mark }: { mark: Watched }) {
   const { t } = useTranslation();
-  const { go } = useNavigation();
-  const { titles } = useLists();
   const format = useFormat();
   const codeOf = useEpisodeCode();
   const point = resumeOf(mark);
   if (!point) return null;
   const { episode, position, duration } = point;
-  const { profile: list, kind, id, item, origin } = mark;
   const left = duration === null ? 0 : Math.ceil((duration - position) / 60);
   return (
+    <>
+      {episode && <span>{codeOf(episode)}</span>}
+      {left > 0 && (
+        <span>{t('home.minutesLeft', { count: left, number: format.number(left) })}</span>
+      )}
+    </>
+  );
+}
+
+const keyOf = ({ kind, id }: Watched): string => `${kind}:${id}`;
+
+/**
+ * Chooses what to take away from the row. Nothing moves while it is open, so
+ * that the same press puts it back.
+ */
+function Tidy({ marks, onClose }: { marks: readonly Watched[]; onClose: () => void }) {
+  const { t } = useTranslation();
+  const { titles } = useLists();
+  const watched = useListsState((state) => state.marks.watched);
+  return (
+    <Panel title={t('home.tidy')} onClose={onClose}>
+      <p className="panel__note">{t('home.tidyHelp')}</p>
+      <div className="panel__list">
+        {marks.map((mark, index) => {
+          const saved = watched.find((other) => keyOf(other) === keyOf(mark));
+          const isGone = !saved || saved.hidden === true;
+          const name = <FileName name={mark.item.name} />;
+          return (
+            <Option
+              key={keyOf(mark)}
+              title={isGone ? <span className="option__gone">{name}</span> : name}
+              detail={isGone ? t('home.tidied') : <Remaining mark={mark} />}
+              value={saved && t(isGone ? 'home.undo' : 'home.takeAway')}
+              autoFocus={index === 0}
+              onClick={() => titles.setHidden(mark.kind, mark.id, !isGone)}
+            />
+          );
+        })}
+      </div>
+      <Button onClick={onClose}>{t('common.close')}</Button>
+    </Panel>
+  );
+}
+
+function WatchedCard({ mark, autoFocus }: { mark: Watched; autoFocus: boolean }) {
+  const { t } = useTranslation();
+  const { go } = useNavigation();
+  const { titles } = useLists();
+  const point = resumeOf(mark);
+  if (!point) return null;
+  const { episode } = point;
+  const { profile: list, kind, id, item, origin } = mark;
+  return (
     <Card
-      focusId={`${kind}:${id}`}
+      focusId={keyOf(mark)}
       autoFocus={autoFocus}
       title={item.name}
       logo={item.logo}
       tall
-      detail={
-        <>
-          {episode && <span>{codeOf(episode)}</span>}
-          {left > 0 && (
-            <span>{t('home.minutesLeft', { count: left, number: format.number(left) })}</span>
-          )}
-        </>
-      }
+      detail={<Remaining mark={mark} />}
       progress={{
         value: partOf(point),
         label: t('common.percent', { number: Math.round(partOf(point) * 100) }),
@@ -195,14 +253,20 @@ function ChannelCard({
   );
 }
 
-function Rows({ hasHero, children }: { hasHero: boolean; children: ReactNode }) {
+interface RowsProps {
+  hasHero: boolean;
+  onTidy: () => void;
+  children: ReactNode;
+}
+
+function Rows({ hasHero, onTidy, children }: RowsProps) {
   const { t } = useTranslation();
   const { go } = useNavigation();
   const { titles } = useLists();
   const screen = useScreen();
   const { channels, movies, series, watched } = useListsState(({ marks }) => marks);
   const generation = useListsState(({ catalog }) => catalog?.manifest.generation ?? 0);
-  const resumable = watched.filter((mark) => resumeOf(mark) !== null).slice(0, MAX_CARDS);
+  const resumable = watched.filter(isOffered).slice(0, MAX_CARDS);
   const saved = [...movies, ...series].sort((a, b) => b.at - a.at).slice(0, MAX_CARDS);
   /** The cards of the channels are not as tall as the posters. */
   const endsLow = saved.length === 0 && channels.length > 0;
@@ -211,14 +275,20 @@ function Rows({ hasHero, children }: { hasHero: boolean; children: ReactNode }) 
     <>
       {children}
       {resumable.length > 0 && (
-        <Row title={t('home.continue')}>
+        <Row
+          title={t('home.continue')}
+          action={
+            resumable.length > CARDS_IN_SIGHT && (
+              <Button icon="remove" focusId="tidy" onClick={onTidy}>
+                {t('home.tidy')}
+              </Button>
+            )
+          }
+        >
           {resumable.map((mark, index) => (
-            <WatchedCard
-              key={`${mark.kind}:${mark.id}`}
-              mark={mark}
-              autoFocus={isFirst(index, 0)}
-            />
+            <WatchedCard key={keyOf(mark)} mark={mark} autoFocus={isFirst(index, 0)} />
           ))}
+          <ActionCard icon="remove" title={t('home.tidy')} focusId="tidy" onClick={onTidy} />
         </Row>
       )}
       {channels.length > 0 && (
@@ -277,19 +347,31 @@ function Home({ catalog }: { catalog: Catalog }) {
   const channel = useFound('channels', last?.id, last ?? undefined);
   const hasMarks = useListsState(
     ({ marks: { channels, movies, series, watched } }) =>
-      channels.length + movies.length + series.length > 0 ||
-      watched.some((mark) => resumeOf(mark) !== null),
+      channels.length + movies.length + series.length > 0 || watched.some(isOffered),
   );
+  const watched = useListsState(({ marks }) => marks.watched);
+  const [tidying, setTidying] = useState<readonly Watched[] | null>(null);
+  const screen = useRef<HTMLDivElement>(null);
+  // The row that opened the panel may be gone when it closes.
+  const wasTidying = useRef(false);
+  useLayoutEffect(() => {
+    const isLost = wasTidying.current && !tidying && document.activeElement === document.body;
+    if (isLost && screen.current) focusFirst(screen.current);
+    wasTidying.current = tidying !== null;
+  }, [tidying]);
   // It left the list.
   const hasHero = last !== null && channel !== null;
-  if (!hasHero && !hasMarks) return <Welcome catalog={catalog} />;
+  if (!hasHero && !hasMarks && !tidying) return <Welcome catalog={catalog} />;
   return (
-    <div className="home" data-scroll="y">
-      <Rows hasHero={hasHero}>
-        {hasHero && <Hero channel={channel} last={last} />}
-        <Outdated catalog={catalog} />
-      </Rows>
-    </div>
+    <>
+      <div className="home" data-scroll="y" ref={screen}>
+        <Rows hasHero={hasHero} onTidy={() => setTidying(watched.filter(isOffered))}>
+          {hasHero && <Hero channel={channel} last={last} />}
+          <Outdated catalog={catalog} />
+        </Rows>
+      </div>
+      {tidying && <Tidy marks={tidying} onClose={() => setTidying(null)} />}
+    </>
   );
 }
 

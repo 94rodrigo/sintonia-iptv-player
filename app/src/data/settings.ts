@@ -14,6 +14,8 @@ export type SettingName =
   | 'subtitles'
   /** The last channel that was watched. */
   | 'channel'
+  /** `1` shows every component and message in Settings. For who tests the app. */
+  | 'review'
   /**
    * A stream is being opened: if the TV ends the app now, it may be the cause.
    * `once` after the first time, and `2` while another one opens after that.

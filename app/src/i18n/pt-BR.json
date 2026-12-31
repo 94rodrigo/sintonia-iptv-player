@@ -6,7 +6,7 @@
     "brokenDetail": "Suas listas estão salvas. Tente de novo."
   },
   "language": {
-    "current": "Português",
+    "current": "Português (Brasil)",
     "title": "Escolha o idioma",
     "en": "English",
     "pt-BR": "Português (Brasil)",
@@ -112,7 +112,12 @@
     "firstTitle": "Explore sua lista",
     "openMovies": "Ver os filmes",
     "openSeries": "Ver as séries",
-    "savedTitles": "Filmes e séries favoritos"
+    "savedTitles": "Filmes e séries favoritos",
+    "tidy": "Tirar títulos",
+    "tidyHelp": "Escolha o que tirar de “Continuar assistindo”. O ponto em que você parou fica guardado, e o título volta se você assistir de novo.",
+    "takeAway": "Tirar",
+    "tidied": "Fora da fileira",
+    "undo": "Desfazer"
   },
   "live": {
     "channels": "Canais",

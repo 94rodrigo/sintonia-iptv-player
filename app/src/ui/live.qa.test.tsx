@@ -426,3 +426,21 @@ describe('any order of keys', () => {
     }
   });
 });
+
+// `npm run tv:measure` tells a preview from a channel by this, and a missing one is a preview.
+it('says to the measure what is on the whole screen, and nothing beside the list', async () => {
+  const watching = () =>
+    document.querySelector('[data-watching]')?.getAttribute('data-watching') ?? null;
+  await watch(2);
+  expect(watching()).toBe('channel');
+  await isPlaying();
+  press(KEY.channelUp);
+  await waitFor(() => expect(video().className).not.toContain('video--on'));
+  await isPlaying();
+  expect(watching()).toBe('channel');
+  // The first one only puts the controls away.
+  press(KEY.back);
+  press(KEY.back);
+  await waitFor(channels);
+  expect(watching()).toBeNull();
+});

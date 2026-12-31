@@ -112,7 +112,12 @@
     "firstTitle": "Explore your list",
     "openMovies": "See the movies",
     "openSeries": "See the series",
-    "savedTitles": "Favorite movies and series"
+    "savedTitles": "Favorite movies and series",
+    "tidy": "Remove titles",
+    "tidyHelp": "Choose what to remove from “Continue watching”. Your place is kept, and the title comes back if you watch it again.",
+    "takeAway": "Remove",
+    "tidied": "Not in the row",
+    "undo": "Undo"
   },
   "live": {
     "channels": "Channels",
@@ -280,7 +285,7 @@
     "again": "Search again",
     "searchingAgain": "Searching…",
     "more": "Show {{number}} more",
-    "privacy": "When you open the subtitles of a film or episode, the app sends its title, its year and a code of the file to OpenSubtitles.com. It never sends your list.",
+    "privacy": "When you open the subtitles of a movie or episode, the app sends its title, its year and a code of the file to OpenSubtitles.com. It never sends your list.",
     "missingUsername": "Fill in the username.",
     "missingPassword": "Fill in the password.",
     "signOutTitle": "Sign out of OpenSubtitles.com?",

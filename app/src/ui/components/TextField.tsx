@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { KEY } from '../../platform/keys';
-import { directionOf, focusElement } from '../focus/spatial';
+import { alignTop, directionOf, focusElement } from '../focus/spatial';
 import { Icon } from './Icon';
 
 interface Props {
@@ -118,9 +118,7 @@ export function TextField(props: Props) {
             event.currentTarget.setSelectionRange(value.length, value.length);
             // Goes to the top, because the keyboard covers the bottom.
             const field = event.currentTarget.closest('.field');
-            const area = field?.closest<HTMLElement>('[data-scroll="y"]');
-            if (!field || !area) return;
-            area.scrollTop += field.getBoundingClientRect().top - area.getBoundingClientRect().top;
+            if (field) alignTop(field);
           }}
           onBlur={() => {
             setEditing(false);

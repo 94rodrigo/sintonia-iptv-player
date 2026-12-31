@@ -18,7 +18,8 @@ export async function poll(read, accept, attempts = 50) {
   return read();
 }
 
-function connect(url) {
+/** Listens only to the `domains`: some of them keep what the page writes. */
+export function connect(url, domains = ['Page', 'Runtime', 'Log']) {
   const socket = new WebSocket(url);
   const pending = new Map();
   const errors = [];
@@ -60,10 +61,11 @@ function connect(url) {
     return result.value;
   };
   const on = (method, listener) => listeners.set(method, listener);
+  const closed = new Promise((resolve) => socket.addEventListener('close', resolve));
   return new Promise((resolve, reject) => {
     socket.addEventListener('open', async () => {
-      for (const domain of ['Page', 'Runtime', 'Log']) await send(`${domain}.enable`);
-      resolve({ send, evaluate, on, errors, close: () => socket.close() });
+      for (const domain of domains) await send(`${domain}.enable`);
+      resolve({ send, evaluate, on, errors, closed, close: () => socket.close() });
     });
     socket.addEventListener('error', () => reject(new Error('Falha ao conectar no navegador.')));
   });
@@ -136,7 +138,7 @@ export async function openBrowser(binary, extraArguments = []) {
       const { targetId } = await page.send('Target.createTarget', { url: 'about:blank' });
       return connect(`ws://127.0.0.1:${port}/devtools/page/${targetId}`);
     };
-    return { page, newPage, close };
+    return { page, newPage, close, pid: browser.pid, inspect: first.webSocketDebuggerUrl };
   } catch (error) {
     await close();
     throw error;

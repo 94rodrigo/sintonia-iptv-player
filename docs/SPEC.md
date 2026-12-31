@@ -119,16 +119,17 @@ Fonte: [termos para integradores](https://opensubtitles.stoplight.io/docs/opensu
 - **UX-4** O foco nunca se perde e está sempre visível.
 - **UX-5** Contraste mínimo WCAG AA. Cor nunca é o único indicador.
 - **UX-6** Telas: onboarding, perfis, início, TV ao vivo, filmes, séries, busca, player e configurações.
+- **UX-7** O usuário tira um filme ou série específico de "Continuar assistindo". O ponto em que parou fica guardado, e o título volta à fileira quando é assistido de novo. Pedido do usuário em 31/12/2026.
 
 ## 9. Metas de desempenho
 
-Medidas na TV e revistas após a Fase 1.
+Medidas na TV e revistas após a Fase 1. A da troca de canal era de 3 s: o usuário a mudou em 31/12/2026, porque a [medição](POC_RESULTS.md#medidas-na-tv-fase-9) mostrou que a maior parte da espera é da TV.
 
 | Medida | Meta |
 |---|---|
 | Abertura até o Início utilizável, com cache | até 4 s |
 | Resposta visual a uma tecla | até 100 ms |
-| Troca de canal em HLS até a primeira imagem | até 3 s |
+| Troca de canal em tela cheia até a imagem andar | até 5 s em metade das trocas |
 | Importar 50 mil itens, com progresso | até 30 s |
 | Reprodução contínua | 4 h sem travar nem crescer a memória continuamente |
 

@@ -9,6 +9,12 @@ export interface ImportRequest {
   job: Job;
 }
 
+/** Sent at any time: for this long, somebody else needs the processor. */
+export interface RestRequest {
+  task: 'rest';
+  ms: number;
+}
+
 export type ImportReply =
   | { type: 'progress'; progress: Progress }
   | { type: 'done'; manifest: CatalogManifest | GuideManifest }

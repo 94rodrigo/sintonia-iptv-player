@@ -1,6 +1,6 @@
 # Design system
 
-Os valores estão em `app/src/styles/tokens.css`; os componentes, em `app/src/ui/components`. No app, **Configurações → Componentes e mensagens** mostra letras, cores, espera, tela vazia e todos os erros.
+Os valores estão em `app/src/styles/tokens.css`; os componentes, em `app/src/ui/components`. A tela **Configurações → Componentes e mensagens** mostra letras, cores, espera, tela vazia e todos os erros. Ela não aparece para quem usa o app: para vê-la, rode `localStorage.setItem('sintonia:review', '1')` no console e reabra Configurações.
 
 ## Ideia
 
@@ -107,7 +107,7 @@ As setas param na moldura do campo, não no `<input>`, porque a TV abre o teclad
 - **Vídeo atrás da tela.** A imagem fica por baixo de tudo: nada com fundo pode cobrir o lugar dela (`VideoSlot`). A prévia não tem moldura.
 - **Estados do canal:** abrindo e reconectando usam o olho mágico no centro; uma parada curta, só um aviso no canto, com a última imagem à vista. Na prévia, o aviso fica sobre as iniciais do canal.
 - **Troca de canal:** ↑ é o próximo e ↓ o anterior, como Canal + e −. Depois do último vem o primeiro, também no dial. Com o Magic Remote, clicar em uma estação ou girar a roda sobre o dial troca de canal. Com um erro na tela, as setas continuam trocando.
-- **Início:** o último canal em destaque; abaixo, "Continuar assistindo", canais favoritos, e filmes e séries favoritos, até 20 por fileira. Fileira vazia não aparece. Sem nada disso, um convite para explorar a lista. Um cartão de "Continuar assistindo" abre direto no vídeo.
+- **Início:** o último canal em destaque; abaixo, "Continuar assistindo", canais favoritos, e filmes e séries favoritos, até 20 por fileira. Fileira vazia não aparece. Sem nada disso, um convite para explorar a lista. Um cartão de "Continuar assistindo" abre direto no vídeo. O último cartão dessa fileira, "Tirar títulos", abre um painel com todos eles: OK tira, e OK de novo desfaz. Com mais de cinco títulos, esse cartão some da vista, e a mesma ação aparece também ao lado do nome da fileira. Nada muda de lugar com o painel aberto. O ponto em que o usuário parou fica guardado, por isso não há pergunta antes, e o título volta à fileira quando é assistido de novo.
 - **Fileiras e cartões** (`Row`, `Card`): canal tem imagem deitada (320 × 180); filme e série, em pé (220 × 300). O nome ocupa até duas linhas de 26 px. O que é preciso saber para escolher vem abaixo: programa, ano, episódio e minutos que faltam.
 - **Página do filme:** pôster à esquerda; nome em até duas linhas, dados, ação principal, sinopse e elenco. Se já começou, a ação é "Continuar de 0:42", ao lado de "Do início".
 - **Página da série:** a ação principal já é o episódio certo. Abaixo, temporadas e episódios lado a lado, como categorias e canais: a seta troca a temporada, e OK entra nos episódios. "Sobre a série" abre o texto completo num painel, que ↑ e ↓ rolam com o foco parado em "Fechar". OK antes de os episódios chegarem mostra "Abrindo" e vale enquanto o foco ficar no botão.

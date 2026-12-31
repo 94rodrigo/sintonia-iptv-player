@@ -94,6 +94,16 @@ export default tseslint.config(
     },
   },
   {
+    // An address of a list carries its password.
+    files: ['app/src/**/*.{ts,tsx}', 'service/src/**/*.js'],
+    rules: { 'no-console': 'error' },
+  },
+  {
+    // Loaded by the tools of LG, which are CommonJS.
+    files: ['scripts/**/*.cjs'],
+    languageOptions: { sourceType: 'commonjs' },
+  },
+  {
     // Pure rules: they must run in the worker and in tests without a browser.
     files: ['app/src/domain/**/*.ts'],
     rules: {

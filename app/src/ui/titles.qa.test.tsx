@@ -7,6 +7,7 @@ import { CatalogReader } from '../data/catalogReader';
 import { Library } from '../data/library';
 import { writeSetting } from '../data/settings';
 import { localWorker, m3uProfile, xtreamProfile } from '../data/testing';
+import type { Items } from '../domain/catalog';
 import type { Profile } from '../domain/profile';
 import { createI18n } from '../i18n';
 import en from '../i18n/en.json';
@@ -595,6 +596,157 @@ it('keeps the focus when the season in focus leaves the list', async () => {
   screen.getByText('Season 1');
 });
 
+describe('taking titles away from Home', () => {
+  const origin = { category: null, index: 0, generation: 1 };
+  type Film = Items['movies'];
+  const names = (total: number) =>
+    Array.from({ length: total }, (_, index) => `Filme ${index + 1}`);
+
+  /** Home of a list whose films were all left halfway, the first one last. */
+  async function openHome(total = 3, profile = sala) {
+    answers[LIST] = m3u(names(total).map((_, index) => film(index + 1)));
+    const app = await openApp({ screen: 'home' }, [profile]);
+    const items = (await app.lists.getState().catalog?.items('movies', null, 0, total)) ?? [];
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() });
+    act(() =>
+      [...items].reverse().forEach((item) => {
+        vi.advanceTimersByTime(1);
+        app.lists.titles.noteProgress(
+          { list: profile.id, kind: 'movies', item, origin, episode: null },
+          { position: 600, duration: 6000 },
+        );
+      }),
+    );
+    vi.useRealTimers();
+    return { ...app, items };
+  }
+  const rowOf = (title: string) =>
+    screen.getByRole('heading', { name: title }).closest('section') as HTMLElement;
+  const cards = () =>
+    [...rowOf(en.home.continue).querySelectorAll('.card')].map(
+      (card) => card.querySelector('.card__title')?.textContent,
+    );
+  const panel = () => screen.queryByRole('dialog', { name: en.home.tidy });
+  const options = () =>
+    within(panel() as HTMLElement)
+      .getAllByRole('button')
+      .filter((option) => option.classList.contains('option'));
+  const openPanel = async () => {
+    // The last one ends the row, and with many there is another by the heading.
+    const openers = await screen.findAllByRole('button', { name: en.home.tidy });
+    choose(openers.pop() as HTMLElement);
+  };
+  /** What the TV does when Back is pressed at the first screen. */
+  const watchExit = () => {
+    const platformBack = vi.fn();
+    vi.stubGlobal('webOSSystem', { platformBack });
+    return platformBack;
+  };
+
+  it('has all of them in the panel, and fills the row with the ones that follow', async () => {
+    await openHome(25);
+    expect(cards()).toEqual([...names(20), en.home.tidy]);
+    await openPanel();
+    expect(options()).toHaveLength(25);
+    expect(focused()).toBe(options()[0]);
+    options().slice(0, 6).forEach(choose);
+    expect(options()).toHaveLength(25);
+    expect(focused()).toBe(options()[5]);
+    press(KEY.back);
+    expect(cards()).toEqual([...names(25).slice(6), en.home.tidy]);
+    expect(focused().textContent).toBe(en.home.tidy);
+    expect(focused().className).toContain('card');
+  });
+
+  it('puts the focus on what is left when the row goes away', async () => {
+    const exit = watchExit();
+    const { lists, items } = await openHome(2);
+    act(() => lists.titles.toggleFavorite('movies', items[1] as Film, origin));
+    await openPanel();
+    options().forEach(choose);
+    press(KEY.back);
+    expect(panel()).toBeNull();
+    expect(screen.queryByRole('button', { name: en.home.tidy })).toBeNull();
+    await waitFor(() => expect(focused().textContent).toContain('Filme 2'));
+    expect(exit).not.toHaveBeenCalled();
+    press(KEY.back);
+    expect(exit).toHaveBeenCalledOnce();
+  });
+
+  it('changes nothing under the user when the list updates behind the panel', async () => {
+    const { lists } = await openHome(3);
+    await openPanel();
+    choose(options()[1] as HTMLElement);
+    const before = options();
+    answers[LIST] = m3u([film(7, 'bia'), film(3, 'bia'), film(2, 'bia')]);
+    await update(lists);
+    await waitFor(() => expect(JSON.stringify(lists.getState().marks.watched)).toContain('/bia/'));
+    expect(options()).toEqual(before);
+    expect(focused()).toBe(before[1]);
+    choose(before[2] as HTMLElement);
+    press(KEY.back);
+    expect(cards()).toEqual(['Filme 1', en.home.tidy]);
+  });
+
+  it('survives the end of a title that is in the open panel', async () => {
+    const { lists, items } = await openHome(2);
+    await openPanel();
+    act(() =>
+      lists.titles.noteProgress(
+        { list: 'sala', kind: 'movies', item: items[0] as Film, origin, episode: null },
+        { position: 6000, duration: 6000 },
+      ),
+    );
+    expect(options()).toHaveLength(2);
+    choose(options()[0] as HTMLElement);
+    expect(lists.titles.watchedOf('movies', (items[0] as Film).id)).toBeUndefined();
+    hasFocus();
+    press(KEY.back);
+    expect(cards()).toEqual(['Filme 2', en.home.tidy]);
+    expect(focused()).toBe(button(en.home.tidy));
+  });
+
+  it('closes only the panel with Back in a hurry, as soon as each change is drawn', async () => {
+    const exit = watchExit();
+    await openHome(2);
+    const tidy = await screen.findByRole('button', { name: en.home.tidy });
+    const seen: string[] = [];
+    const watcher = new MutationObserver(() => {
+      if (seen.length === 0 && panel()) {
+        seen.push('open');
+        press(KEY.back);
+      } else if (seen.length === 1 && !panel()) {
+        seen.push('closed');
+        watcher.disconnect();
+      }
+    });
+    watcher.observe(document.body, { childList: true, subtree: true });
+    choose(tidy);
+    await waitFor(() => expect(seen).toEqual(['open', 'closed']));
+    expect(exit).not.toHaveBeenCalled();
+    expect(focused()).toBe(tidy);
+    press(KEY.back);
+    expect(exit).toHaveBeenCalledOnce();
+  });
+
+  it('gives Back to the panel, then to the menu, then to the TV', async () => {
+    const exit = watchExit();
+    await openHome(2);
+    await openPanel();
+    press(KEY.back);
+    act(() => button(en.menu.home).focus());
+    press(KEY.back);
+    expect(focused()).toBe(button(en.home.tidy));
+    choose(focused());
+    expect(panel()).not.toBeNull();
+    press(KEY.back);
+    expect(panel()).toBeNull();
+    expect(exit).not.toHaveBeenCalled();
+    press(KEY.back);
+    expect(exit).toHaveBeenCalledOnce();
+  });
+});
+
 describe('what the TV kept of the last time', () => {
   const origin = { category: null, index: 0, generation: 1 };
   const restore = (stack: unknown) =>
@@ -666,4 +818,20 @@ it('speaks Portuguese from the page to the player', async () => {
   screen.getByRole('button', { name: pt.player.pause });
   // Neither the name of a text nor a gap that was not filled in.
   expect(document.body.textContent).not.toMatch(/\{\{|\b(title|player|common)\.[a-z]/);
+});
+
+// `npm run tv:measure` counts by this what a film takes to open.
+it('says to the measure that a film is on the whole screen', async () => {
+  const watching = () =>
+    document.querySelector('[data-watching]')?.getAttribute('data-watching') ?? null;
+  await openTitle('movies');
+  expect(watching()).toBeNull();
+  choose(button(en.title.watch));
+  await isPlaying();
+  expect(watching()).toBe('title');
+  // The first one only puts the controls away.
+  press(KEY.back);
+  press(KEY.back);
+  await screen.findByRole('heading', { name: 'Filme 1' });
+  expect(watching()).toBeNull();
 });

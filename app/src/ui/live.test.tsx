@@ -444,7 +444,7 @@ it('tells apart two audios of the same language', async () => {
   screen.getByRole('radio', { name: en.languages.english });
 });
 
-it('leaves the updates for when the picture does not need the network', async () => {
+it('leaves the updates for when the picture has what it needs', async () => {
   vi.useFakeTimers({
     shouldAdvanceTime: true,
     toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance'],
@@ -454,17 +454,13 @@ it('leaves the updates for when the picture does not need the network', async ()
   const list = vi.spyOn(lists, 'refresh');
   await heading('Canal 1');
   press(KEY.ok);
-  await act(() => vi.advanceTimersByTimeAsync(10 * 60_000));
+  await act(() => vi.advanceTimersByTimeAsync(25_000));
   expect(list).not.toHaveBeenCalled();
   expect(guide).not.toHaveBeenCalled();
-  // Who only watches also needs them, some time.
-  await act(() => vi.advanceTimersByTimeAsync(2 * HOUR));
-  expect(list).toHaveBeenCalledTimes(1);
-  guide.mockClear();
-  press(KEY.back);
+  // The picture has been playing for a while, and nobody uses the remote.
   await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
-  expect(guide).toHaveBeenCalled();
   expect(list).toHaveBeenCalledTimes(1);
+  expect(guide).toHaveBeenCalled();
   vi.useRealTimers();
 }, 20_000);
 

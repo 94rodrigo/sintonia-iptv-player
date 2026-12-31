@@ -1,14 +1,21 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { focusables, focusQuietly } from '../focus/spatial';
 import { ChannelMark } from './ChannelMark';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 import { Scale } from './Scale';
 
 /** A card this close to the end of the row counts as whole. */
 const END = 48;
 
+interface RowProps {
+  title: string;
+  /** Beside the heading, in sight when the end of the row is not. */
+  action?: ReactNode;
+  children: ReactNode;
+}
+
 /** A heading over cards that slide sideways. */
-export function Row({ title, children }: { title: string; children: ReactNode }) {
+export function Row({ title, action, children }: RowProps) {
   const items = useRef<HTMLDivElement>(null);
   const note = () => {
     const area = items.current;
@@ -34,7 +41,10 @@ export function Row({ title, children }: { title: string; children: ReactNode })
   };
   return (
     <section className="row" data-scroll-section="">
-      <h2 className="row__title">{title}</h2>
+      <div className="row__head">
+        <h2 className="row__title">{title}</h2>
+        {action}
+      </div>
       <div className="row__window">
         <div className="row__items" data-scroll="x" ref={items} onScroll={note}>
           {children}
@@ -61,6 +71,25 @@ interface CardProps {
   autoFocus?: boolean;
   focusId: string;
   onClick: () => void;
+}
+
+interface ActionCardProps {
+  title: string;
+  icon: IconName;
+  focusId: string;
+  onClick: () => void;
+}
+
+/** Ends a row of posters with something to do about them. */
+export function ActionCard({ title, icon, focusId, onClick }: ActionCardProps) {
+  return (
+    <button type="button" className="card card--tall" data-focus-id={focusId} onClick={onClick}>
+      <span className="card__picture card__picture--action">
+        <Icon name={icon} />
+      </span>
+      <span className="card__title">{title}</span>
+    </button>
+  );
 }
 
 export function Card(props: CardProps) {

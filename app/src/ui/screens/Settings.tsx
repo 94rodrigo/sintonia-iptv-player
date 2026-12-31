@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { version } from '../../../package.json';
+import { readSetting } from '../../data/settings';
 import { useListsState } from '../../state/ListsContext';
 import { useSubtitlesState } from '../../state/SubtitlesContext';
 import { Page } from '../components/Menu';
@@ -49,14 +50,18 @@ export function SettingsScreen() {
           opens
           onClick={() => go({ screen: 'subtitles' })}
         />
-        <h2 className="settings__heading">{t('settings.review')}</h2>
-        <Option
-          title={t('settings.gallery')}
-          detail={t('settings.galleryDetail')}
-          focusId="gallery"
-          opens
-          onClick={() => go({ screen: 'gallery' })}
-        />
+        {readSetting('review') === '1' && (
+          <>
+            <h2 className="settings__heading">{t('settings.review')}</h2>
+            <Option
+              title={t('settings.gallery')}
+              detail={t('settings.galleryDetail')}
+              focusId="gallery"
+              opens
+              onClick={() => go({ screen: 'gallery' })}
+            />
+          </>
+        )}
         <p className="settings__about">{t('settings.aboutDetail', { version })}</p>
       </div>
       {choosing && (

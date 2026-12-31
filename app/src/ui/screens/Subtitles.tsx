@@ -11,7 +11,7 @@ import { SubtitleLook, SubtitleText } from '../components/Subtitles';
 import { TextField } from '../components/TextField';
 import { SubdlKey } from '../components/SubdlKey';
 import { useProblemText } from '../components/useProblemText';
-import { focusNamed, focusNamedLate } from '../focus/spatial';
+import { alignTop, focusNamed, focusNamedLate } from '../focus/spatial';
 
 /** An account of the user. The key of the app is never asked for: the provider forbids it. */
 function Account() {
@@ -31,7 +31,13 @@ function Account() {
   const isIn = account !== null && !account.isRejected;
   const wasIn = useRef(isIn);
   useEffect(() => {
-    if (wasIn.current !== isIn) focusNamedLate('account');
+    if (wasIn.current !== isIn) {
+      focusNamedLate('account');
+      // The field that had the focus is gone, and left the text above it in half.
+      const item = document.activeElement?.closest('[data-focus-id="account"]');
+      const section = item?.closest('.account');
+      if (section) alignTop(section);
+    }
     wasIn.current = isIn;
   }, [isIn]);
 

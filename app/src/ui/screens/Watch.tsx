@@ -229,7 +229,11 @@ function Watching({ catalog, list, category: asked, place }: WatchProps) {
   const around = own ? own.name || t('common.uncategorized') : t('player.channelList');
 
   return (
-    <main className={panel ? 'player player--panel' : 'player'} onKeyDown={onKeyDown}>
+    <main
+      className={panel ? 'player player--panel' : 'player'}
+      data-watching="channel"
+      onKeyDown={onKeyDown}
+    >
       <VideoSlot whole className="stage__video" />
       <div className="stage" ref={stage} tabIndex={-1} onMouseMove={onPointer} onClick={wake}>
         {needsOk && (

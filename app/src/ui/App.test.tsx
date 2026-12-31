@@ -195,7 +195,8 @@ it('loads the stretch of a long list that is in sight', async () => {
   await screen.findByRole('heading', { name: 'Canal 641' });
   for (let step = 0; step < 640; step += 1) press(KEY.up);
   await screen.findByRole('heading', { name: 'Canal 1' });
-});
+  // So many keys take a while in a busy computer.
+}, 20_000);
 
 it('says why the list failed, and tries again', async () => {
   answers = {};
@@ -253,6 +254,26 @@ it('goes on downloading the first list when Back leaves the progress', async () 
   await waitFor(() => expect(focused()).toBe(button(en.lists.follow)));
   screen.getByRole('heading', { name: en.menu.home });
   expect(lists.getState().importing).not.toBeNull();
+});
+
+it('does not leave Back to the form that is gone', async () => {
+  answers[LIST] = never;
+  await openApp();
+  choose(button(new RegExp(en.method.tv)));
+  fireEvent.click(screen.getByRole('radio', { name: new RegExp(en.profiles.m3u) }));
+  type(en.profile.name, 'Praia');
+  type(en.profile.listAddress, LIST);
+  // Told right after the change of the page, before anything else runs.
+  const watcher = new MutationObserver(() => {
+    if (!screen.queryByText(en.importing.title)) return;
+    watcher.disconnect();
+    focused().dispatchEvent(
+      new KeyboardEvent('keydown', { keyCode: KEY.back, bubbles: true, cancelable: true }),
+    );
+  });
+  watcher.observe(document.body, { childList: true, subtree: true });
+  choose(button(en.common.save));
+  await screen.findByRole('button', { name: en.lists.follow });
 });
 
 it('goes to the saved list when the import is cancelled, not to the form again', async () => {
@@ -601,7 +622,14 @@ it('says when the storage does not open, and tries again', async () => {
   await screen.findByText(en.method.title);
 });
 
+it('keeps the gallery of messages out of the way of who uses the app', async () => {
+  await openApp({ downloaded: [sala], start: { screen: 'settings' } });
+  expect(screen.queryByText(en.settings.gallery)).toBeNull();
+  expect(screen.queryByText(en.settings.review)).toBeNull();
+});
+
 it('shows every message in the gallery', async () => {
+  localStorage.setItem('sintonia:review', '1');
   await openApp({ downloaded: [sala], start: { screen: 'settings' } });
   choose(button(new RegExp(en.settings.gallery)));
   for (const [title, detail] of [

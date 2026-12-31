@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { focusElement, focusFirst } from '../focus/spatial';
+import { focusables, focusElement, focusFirst } from '../focus/spatial';
 import { useBack } from '../navigation';
 
 interface Props {
@@ -19,7 +19,12 @@ function useOverlay(onClose: () => void) {
     if (scope.current && id) scope.current.dataset['focusId'] = id;
     if (scope.current) focusFirst(scope.current);
     return () => {
-      if (opener instanceof HTMLElement && opener.isConnected) focusElement(opener);
+      // What opened it may have left the screen and come back meanwhile.
+      const again =
+        id && !opener?.isConnected
+          ? focusables(document.body).find((item) => item.dataset['focusId'] === id)
+          : opener;
+      if (again instanceof HTMLElement && again.isConnected) focusElement(again);
     };
   }, []);
   return scope;

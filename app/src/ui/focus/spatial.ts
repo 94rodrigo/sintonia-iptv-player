@@ -83,6 +83,13 @@ export function reveal(element: HTMLElement) {
   }
 }
 
+/** Puts the start of the element at the top of its area. */
+export function alignTop(element: Element) {
+  const area = element.parentElement?.closest<HTMLElement>('[data-scroll="y"]');
+  if (area)
+    area.scrollTop += element.getBoundingClientRect().top - area.getBoundingClientRect().top;
+}
+
 /** Focuses without scrolling. */
 export const focusQuietly = (element: HTMLElement) => element.focus({ preventScroll: true });
 

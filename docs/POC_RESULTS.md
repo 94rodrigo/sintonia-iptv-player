@@ -156,7 +156,7 @@ Em 29/12/2026, o usuário testou o [roteiro da Fase 6](TV_SETUP.md#tv-ao-vivo-fa
 **A troca ficou no limite da meta de 3 s**, pela estimativa do usuário, depois da mudança descrita abaixo. O que se sabe da espera:
 
 - **O player da TV.** Na Fase 1, com HLS ao vivo na rede local, ele avisou que tocava aos 2,4 s, parou para carregar e só voltou aos 7,6 s.
-- **O app.** São 0,5 s para soltar o decodificador, que a TV exige. Ele também mantinha o "Sintonizando" até o relógio do vídeo avançar duas vezes. Depois deste teste, passou a bastar 0,2 s de vídeo. Com essa mudança, no mesmo dia, o usuário viu a imagem andar em 3 a 4 s, e o aviso sumir quase junto. Comparou HLS com MPEG-TS nos canais dele: a mesma duração, cerca de 3 s, sem chegar a 4 s.
+- **O app.** São 0,5 s para a TV soltar o decodificador. Funciona, mas nunca se testou menos do que isso. Ele também mantinha o "Sintonizando" até o relógio do vídeo avançar duas vezes. Depois deste teste, passou a bastar 0,2 s de vídeo. Com essa mudança, no mesmo dia, o usuário viu a imagem andar em 3 a 4 s, e o aviso sumir quase junto. Comparou HLS com MPEG-TS nos canais dele: a mesma duração, cerca de 3 s, sem chegar a 4 s.
 - **A rede e o servidor.** Não medidos.
 
 **Ainda sem registro:** troca de áudio, Magic Remote, canais de teste com defeito, proteção de tela com a prévia parada e uso por várias horas.
@@ -195,7 +195,7 @@ Em 29/12/2026, o usuário seguiu o [roteiro da Fase 7](TV_SETUP.md#filmes-série
 - **Faltava recolher a barra com Voltar.** Ela só sumia sozinha, em 6 s. Agora a primeira pressão a recolhe, e a seguinte sai. Conferido na TV.
 - **O Developer Mode saiu da conta sozinho**, e a TV removeu o app com os dados. Por isso, a abertura de um banco da Fase 6 pela versão nova só foi testada no computador, com um banco simplificado.
 
-**Ainda sem registro:** conta com uma só conexão, pausa longa, arquivo só com áudio DTS, Magic Remote, queda do servidor no meio de um filme e volta depois de segurar Voltar.
+**Ainda sem registro:** conta com uma só conexão, pausa longa, arquivo só com áudio DTS, Magic Remote, queda do servidor no meio de um filme e volta depois de segurar Voltar. A pausa longa e a volta depois de segurar Voltar foram conferidas na [Fase 9](#medidas-na-tv-fase-9).
 
 # Legendas no computador (Fase 8)
 
@@ -222,3 +222,150 @@ Ensaio de 30/12/2026, contra um provedor simulado. **Nenhuma chave real foi usad
 Roteiro executado pelo usuário em 30/12/2026, com uma chave dele: **tudo certo**. O roteiro inclui salvar a chave, baixar a legenda de um filme e conferir a de um episódio. O usuário não deu detalhes de cada parte.
 
 Não verificado: se o download do SubDL redireciona para outro servidor, e como o app reage na TV a um arquivo RAR ou ao fim do limite diário.
+
+# Desempenho e uso prolongado no computador (Fase 9)
+
+Ensaio de 30/12/2026, no Chromium 68, com `npm run endurance`. **Esta parte é só do computador**: os tempos não valem para a TV. O ensaio repete canais, filmes, séries e páginas, com o processador 4 vezes mais lento.
+
+| O quê | Resultado |
+|---|---|
+| 15 voltas em 5 minutos | Elementos e ouvintes da página iguais em todas. Memória da página de 8,2 para 9,0 MB, cada vez mais devagar |
+| Memória do processo inteiro, com capas de 342x513 | Sobe até 595 MB na 7ª volta e fica entre 593 e 598 MB até a última |
+| O mesmo, com capas de 16x24 | Fica perto de 160 MB. **A diferença é o cache de imagens do navegador**, que tem limite |
+| Resposta às teclas | 37 ms em 9 de 10, pior 84 ms, em 384 teclas |
+| Troca de canal, da tecla à imagem que anda | 0,9 s, com servidor no próprio computador. Desse tempo, 0,5 s é a espera para a TV soltar o decodificador |
+| Maior pausa da tela | 60 ms |
+| Lista de 228 mil itens | Busca em 0,9 s. A página cresceu 1 MB, e o processo, cerca de 50 MB, com capas pequenas |
+
+- **O teto do cache de imagens na TV é outro** e não se conhece. `npm run tv:measure` lê a memória do processo lá.
+- **O medidor da TV** foi ensaiado só contra o Chromium 68 do computador, inclusive com uma conexão que cai sem avisar. Falta saber se o inspetor e o monitor da LG respondem na TV do usuário.
+- **Limite do medidor:** outra tecla apertada durante a troca, ou logo antes de uma queda sozinha, confunde a conta. Por isso, o roteiro pede para esperar cada imagem.
+- **Ele conta a imagem quando o vídeo anda**, e não pelo aviso do player, que na TV chega segundos antes.
+- `will-change` foi retirado do único lugar que o usava: a animação já ganha camada própria enquanto roda. Não há mais o que medir.
+- **Relógio uma hora adiantado, corrigido:** o Chromium 68 ainda aplica o horário de verão do Brasil, que acabou em 2019. Afetava também os horários da programação, de novembro a fevereiro. Não se sabe se a TV tinha o mesmo erro.
+- **Cancelar uma importação, corrigido:** quem cancelasse no instante em que a tela aparecia não cancelava nada. E o celular só era avisado depois da limpeza, que pode levar segundos.
+- **Voltar no instante da troca de tela, corrigido:** por um momento, a tecla ainda ia para a tela que tinha saído, e nada acontecia. Era raro, e só o computador ocupado o mostrou.
+- **Filme que demora de 10 a 15 s:** nada foi mudado no app. Um filme local abre em 1 a 2 s na mesma TV.
+
+- **Próximo episódio perdido, corrigido:** se a lista terminasse de atualizar enquanto o app buscava o episódio seguinte, a série sumia de "Continuar assistindo".
+
+# Medidas na TV (Fase 9)
+
+Em 31/12/2026, o usuário usou o app na 50UN7310PSC por 14 minutos, com a própria lista, e `npm run tv:measure` mediu.
+
+| Medida | Resultado | Meta |
+|---|---|---|
+| Abertura | 3,4 s, sem contar o que a TV leva antes de abrir a página | 4 s: cumprida |
+| Resposta às teclas, 290 vezes | 63 ms na metade, 183 ms em 9 de 10, pior 1,3 s. 74% dentro da meta | 100 ms: **não cumprida** |
+| Troca de canal em tela cheia, 15 vezes | De 3,2 a 5,6 s, 4,5 s na metade. Nenhuma dentro da meta | 3 s: **não cumprida** |
+| Abrir filme ou episódio, 2 vezes | 4,6 s e 7,9 s | Sem meta |
+| Memória da página | De 8,2 a 8,5 MB nas leituras depois da limpeza | Faltam as 4 horas |
+| Memória do processo | De 46 a 126 MB, 50 MB no fim | Faltam as 4 horas |
+
+Nenhum erro de vídeo e nenhuma queda de imagem.
+
+**Teclas lentas: causa provável corrigida, falta medir de novo na TV.** Elas se juntaram em dois momentos: logo depois de abrir o app e na grade de filmes, ao sair do canal. São os momentos em que a atualização da lista e da programação costuma rodar, mas a medição não registra se ela rodava. No Chromium 68 do computador, 4 vezes mais lento e preso a um só núcleo, a mesma grade deu:
+
+| Grade de filmes, uma tecla a cada 0,25 s | Na metade | 9 de 10 | Acima de 100 ms |
+|---|---|---|---|
+| Sem atualização | 25 a 27 ms | 33 a 47 ms | 0 de 30 |
+| Com a lista atualizando, antes | 123 ms | 179 ms | 43 de 60 |
+| Com a lista atualizando, agora (duas rodadas) | 29 e 42 ms | 41 e 69 ms | 0 e 1 de 60 |
+
+A atualização agora cede a vez enquanto alguém usa o controle. Em troca, demora até 5 minutos a mais para terminar. O medidor passou a separar as teclas apertadas durante uma atualização, para a TV confirmar ou não a causa. As pausas de mais de 1 s na página podem ter também outra origem.
+
+**Segunda rodada, no mesmo dia, com a correção.** O usuário informou o formato de cada uma.
+
+| | HLS, 10h57 | HLS, 11h07 | MPEG-TS, 11h18 |
+|---|---|---|---|
+| Lista atualizando durante as trocas | Sim | Não | Não |
+| Trocas em tela cheia | 18 | 16 | 14 |
+| Da tecla à imagem, na metade | 5,5 s | 6,7 s | 4,8 s |
+| Até o app pedir o canal | 0,6 s | 0,6 s | 0,6 s |
+| Até a TV abrir o vídeo | 3,5 s | 3,6 s | 2,6 s |
+| Até a imagem andar | 1,0 s | 2,3 s | 1,7 s |
+| Troca mais rápida | 3,4 s | 5,3 s | 3,6 s |
+| Teclas sem atualização, dentro da meta | 85% | 82% | 92% |
+| Teclas durante a atualização, dentro da meta | 38% de 170 | Nenhuma tecla | Uma só, de 22 s, sem explicação |
+| Abertura | 3,4 s | **4,5 s** | 2,9 s |
+
+- **A troca não chega à meta de 3 s em nenhum formato.** O app responde por 0,6 s. O resto se passa depois que ele pede o canal: provedor, rede e player da TV. A medição não separa os três.
+- **MPEG-TS foi cerca de 2 s mais rápido** que o HLS medido dez minutos antes, mas só 0,7 s mais rápido que o HLS das 10h57. O próprio HLS variou mais de 1 s entre as rodadas, então a diferença é um indício, não uma prova.
+- **As teclas durante a atualização continuaram lentas, e a causa foi a própria correção.** O descanso tinha um limite de 2 minutos ao todo, e as trocas de canal pediam 6 s cada uma. Pelos horários, o limite acabou perto das 11h01, e a grade de filmes, um minuto depois, não teve descanso nenhum: 132 teclas, a maioria acima de 100 ms. Agora só o controle pede descanso, e o limite é de 5 minutos. Falta medir na TV.
+
+**Terceira rodada, às 11h35, só na grade de filmes, com o descanso corrigido.**
+
+| Teclas | Com a lista atualizando (846) | Sem atualização (133) |
+|---|---|---|
+| Na metade | 62 ms | 49 ms |
+| Dentro da meta de 100 ms | 79% | 92% |
+| Acima de 0,5 s | 20, a pior de 6,8 s | Nenhuma |
+
+- **A atualização é a principal causa das travadas:** sem ela, nenhuma nesta rodada. Em outras, sem ela, já houve teclas de 1,2 e 1,3 s.
+- **O descanso melhora a média, mas não evita as travadas.** Elas aconteceram enquanto ele agia e sumiram perto da hora em que o limite de 5 minutos acabou. Não se sabe por quê. O que prende a página não foi achado: salvar a posição a cada tecla foi testado no Chromium 68 e descartado.
+- **O que mudou:** a atualização começava ao sair do canal, justo quando o usuário ia navegar. Agora começa após 30 s sem tecla ou com um canal tocando há 1 minuto. Na segunda rodada, ela correu junto com 18 trocas de canal, sem erro nem queda da imagem.
+
+**Quarta rodada, às 11h54, com a nova hora da atualização.** Seis minutos: grade de filmes e depois um canal em tela cheia.
+
+- **A hora está certa:** nenhuma atualização durante a navegação. Ela começou com um canal tocando em tela cheia.
+- **Imagem durante a atualização:** nenhum erro nem volta da imagem. A atualização inteira coube em cerca de 3 minutos de canal. O medidor não vê engasgos curtos: falta a resposta de quem assistiu.
+- **Teclas, sem atualização (76):** 53 ms na metade e 74% na meta, menos que os 92% da rodada anterior. São poucas teclas, e incluem abrir telas e o canal.
+- **Uma tecla de 12,4 s, sem atualização.** A pior tarefa da página naquele minuto durou 0,4 s. O mesmo houve às 11h19 (22,4 s). Hipótese, não provada: a TV cobriu o app, por exemplo com Voltar na primeira tela. O medidor agora mostra, para teclas acima de 1 s, onde elas esperaram, se era Voltar e se o app perdeu o foco.
+
+**Quinta rodada, às 12h11, com os canais do computador.** 12 trocas em tela cheia. O roteiro pedia a lista de testes em MPEG-TS; o medidor não registra a lista nem o formato.
+
+| | Canais do computador | Provedor, MPEG-TS, 11h18 |
+|---|---|---|
+| Da tecla à imagem, na metade | 4,5 s | 4,8 s |
+| Até o app pedir o canal | 0,6 s | 0,6 s |
+| Até a TV abrir o vídeo | 1,0 s | 2,6 s |
+| Até a imagem andar | 2,8 s | 1,7 s |
+| Troca mais rápida | 3,5 s | 3,6 s |
+
+- **Sem internet nem provedor, a troca quase não melhora.** A maior parte da espera se passa na TV: 3,8 s dos 4,5 s vêm depois que o app pede o canal. A rede da casa está nessa conta.
+- **Não é um piso exato.** O servidor de testes manda 2 s de vídeo de uma vez e o resto em tempo real. Um provedor que adianta mais pode encurtar a última etapa, como a coluna da direita sugere.
+- **Nenhuma troca ficou em 3 s**, nem aqui nem na rodada das 11h18. Por isso, o usuário mudou a meta para 5 s em metade das trocas.
+- **Com a nova meta:** cumprida em MPEG-TS (4,8 s no provedor). Em HLS, uma rodada ficou dentro (4,5 s) e duas fora (5,5 e 6,7 s).
+- **Teclas:** 28, com 68% na meta. Quase todas trocam de canal ou abrem telas.
+- **Teclas acima de 1 s:** nenhuma. A hipótese do Voltar segue sem prova.
+
+**Conferência rápida (parte 3 do roteiro).** O usuário fez os cinco testes e disse que estão corretos: relógio e programação, idioma, retomada de um filme depois de fechar o app, pausa de 10 minutos e "Tirar títulos".
+
+**Depois da validação, só com testes no computador.** A última revisão achou que o tempo de um filme contava como navegação: ao sair dele, a atualização podia começar com o usuário na grade. Corrigido, junto com a atualização esquecida enquanto outra lista chegava, o aviso de rede de volta perdido e a atualização com o app escondido. A TV ainda não rodou esta versão.
+
+**Troca de canal: onde está a demora, antes da segunda rodada.** O app gasta 0,5 s para a TV soltar o decodificador. O resto se divide entre provedor, rede e player da TV, e esta medição não separava as partes. O medidor agora mostra três: até o app pedir o canal, até a TV abrir o vídeo e até a imagem andar. Em duas trocas de 4,7 e 4,8 s, a página não teve nenhuma pausa longa: ali, a espera foi da TV, da rede ou do provedor.
+
+# Simulators da LG (Fase 9)
+
+Rodada de 31/12/2026, no Ubuntu 24.04, com `npm run simulators`: as telas do app, filmes e séries, e TV ao vivo, só com teclas de controle remoto. **Todas as partes passaram nas seis versões**, cada parte em um dos dois idiomas. A LG só garante o 26 neste Ubuntu, mas os outros também abriram.
+
+| Simulator | Motor que ele usa de fato |
+|---|---|
+| webOS TV 26 e 25 | Chrome 120. O 26 se apresenta ao app como 132 |
+| webOS TV 24 | Chrome 108 |
+| webOS TV 23 | Chrome 94 |
+| webOS TV 22 | Chrome 87 |
+| webOS TV 6.0 | Chrome 79 |
+
+**O que os Simulators não provam:**
+
+- Vídeo de verdade: o teste usa um WebM pequeno. HLS nativo, TS, MKV e troca de áudio dependem da TV.
+- O serviço do app: a configuração pelo celular e as listas com User-Agent próprio não foram testadas neles.
+- A rede: eles sempre dizem que a TV está desconectada, e o teste troca essa resposta.
+- Voltar com o teclado na tela: ele vai para o teclado do Simulator, que o teste não alcança. O campo é deixado com OK.
+- Voltar na primeira tela, que sai do app, e o Magic Remote de verdade.
+- O webOS 5, que não tem Simulator. O Chromium 68 e a TV do usuário cobrem essa versão.
+
+# Critérios de aceite (SPEC, seção 10)
+
+Situação em 31/12/2026.
+
+| # | Critério | Situação |
+|---|---|---|
+| 1 | Telas em inglês e pt-BR, sem texto fixo nem cortado | Cumprido: conferido no Chromium 68, nos Simulators e, pelo usuário, na TV |
+| 2 | `ux-reviewer` sem pendência crítica ou importante | Cumprido na revisão final, depois de tirar das Configurações a tela interna "Avaliação do app". A opção "Tirar títulos" foi revista depois, e os 4 achados importantes foram corrigidos |
+| 3 | Instala e roda na UN7310PSC sem travar | Validado fase a fase. **Faltam as 4 horas**, que o usuário não pôde fazer ainda |
+| 4 | Simulators, com registro do que não pôde ser validado | Cumprido nas seis versões, de 6.0 a 26. [O que eles não provam](#simulators-da-lg-fase-9) |
+| 5 | PAR-6 (primeira lista em 2 minutos) e ESC-4 | PAR-6 validado na TV. ESC-4 conferido pelos testes |
+| 6 | Metas medidas na TV | Importação medida e abertura cumprida. Troca de canal na meta, revista para 5 s, em [MPEG-TS](#medidas-na-tv-fase-9), e em HLS só em uma de três rodadas. **Teclas fora da meta em parte das vezes.** Sem atualização, de 74% a 92% das teclas na meta, conforme a rodada. A nova hora da atualização foi medida e não atrapalha a navegação. Faltam explicar as teclas acima de 10 s e medir as 4 horas. O usuário fechou a fase com isso em aberto |
+| 7 | Testes automatizados | `npm run verify` |

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Library } from '../data/library';
 import { localWorker, m3uProfile } from '../data/testing';
 import type { Items } from '../domain/catalog';
-import { FAVORITES } from '../domain/marks';
+import { FAVORITES, isOffered } from '../domain/marks';
 import type { SeriesEpisode } from '../domain/xtream';
 import { Lists } from './lists';
 
@@ -232,6 +232,201 @@ describe('what was watched', () => {
       { position: 100, duration: 100 },
     );
     expect(lists.getState().marks.watched[0]?.next).toBeNull();
+  });
+});
+
+/** Holds what the catalog answers, which is where a refresh of the marks waits. */
+function holdCatalog() {
+  let release: () => void = () => undefined;
+  const opens = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const reached = vi.fn();
+  const read = library.catalog.bind(library);
+  vi.spyOn(library, 'catalog').mockImplementation(async (id) => {
+    const reader = await read(id);
+    if (!reader) return reader;
+    const find = reader.find.bind(reader);
+    vi.spyOn(reader, 'find').mockImplementation(async (...place) => {
+      reached();
+      await opens;
+      return find(...place);
+    });
+    return reader;
+  });
+  return { release, isReached: () => vi.waitFor(() => expect(reached).toHaveBeenCalled()) };
+}
+
+describe('taken away from Home', () => {
+  const note = (item: Items['movies'], position: number) =>
+    lists.titles.noteProgress(
+      { list: 'sala', kind: 'movies', item, origin: origin(0), episode: null },
+      { position, duration: 6000 },
+    );
+  const offered = () =>
+    lists
+      .getState()
+      .marks.watched.filter(isOffered)
+      .map(({ item }) => item.name)
+      .sort();
+  const savedOffered = async () => {
+    const all = await library.marks('sala');
+    return all.flatMap((mark) => (mark.type === 'watched' && isOffered(mark) ? [mark.id] : []));
+  };
+  const watched = () => lists.getState().marks.watched[0];
+  const chapters = (user: string, total: number) =>
+    text(
+      Array.from({ length: total }, (_, index) => ({
+        name: `Novela S01E0${index + 1}`,
+        path: `/series/${user}/segredo/${index}.mkv`,
+      })),
+    );
+  async function novela(total = 3) {
+    answers[LIST] = () => chapters('ana', total);
+    await lists.update('sala');
+    await settled();
+    const [item] = (await lists.getState().catalog?.items('series', null, 0, 1)) ?? [];
+    if (!item) throw new Error('no series');
+    const { episodes } = await lists.titles.seriesPage(item);
+    const see = (index: number, position: number) =>
+      lists.titles.noteProgress(
+        { list: 'sala', kind: 'series', item, origin: origin(0), episode: episodes[index] ?? null },
+        { position, duration: 100 },
+      );
+    return { item, episodes, see };
+  }
+
+  it('stays away with the new address when it was taken before an update', async () => {
+    const item = await movie(0);
+    note(item, 900);
+    lists.titles.setHidden('movies', item.id, true);
+    answers[LIST] = () => text([film(9, 'bia'), film(1, 'bia')]);
+    await lists.update('sala');
+    await vi.waitFor(() =>
+      expect(watched()?.item).toMatchObject({ url: expect.stringContaining('/bia/') }),
+    );
+    expect(watched()).toMatchObject({ hidden: true, last: { position: 900 } });
+    await vi.waitFor(async () =>
+      expect(await library.marks('sala')).toMatchObject([
+        { hidden: true, last: { position: 900 } },
+      ]),
+    );
+  });
+
+  it.each([
+    ['taken away', false, true],
+    ['put back', true, false],
+  ])('keeps what is %s while the marks take the new addresses', async (_, before, after) => {
+    const item = await movie(0);
+    note(item, 900);
+    lists.titles.setHidden('movies', item.id, before);
+    const catalog = holdCatalog();
+    answers[LIST] = () => text([film(9, 'bia'), film(1, 'bia')]);
+    const updating = lists.update('sala');
+    await catalog.isReached();
+    lists.titles.setHidden('movies', item.id, after);
+    catalog.release();
+    await updating;
+    await vi.waitFor(() => expect(JSON.stringify(watched()?.item)).toContain('/bia/'));
+    expect(offered()).toEqual(after ? [] : ['Filme 1']);
+    await vi.waitFor(async () => {
+      const [saved] = await library.marks('sala');
+      expect(saved).toMatchObject({ hidden: after, last: { position: 900 } });
+      expect(JSON.stringify(saved?.item)).toContain('/bia/');
+    });
+  });
+
+  it('comes back when it is watched while the marks take the new addresses', async () => {
+    const item = await movie(0);
+    note(item, 900);
+    lists.titles.setHidden('movies', item.id, true);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const catalog = holdCatalog();
+    answers[LIST] = () => text([film(9), film(1)]);
+    const updating = lists.update('sala');
+    await catalog.isReached();
+    note(item, 1200);
+    catalog.release();
+    await updating;
+    await settled();
+    expect(watched()).toMatchObject({ last: { position: 1200 } });
+    expect(offered()).toEqual(['Filme 1']);
+    await vi.waitFor(async () => expect(await savedOffered()).toEqual([item.id]));
+  });
+
+  it('stays away after another list, a new opening and a new address', async () => {
+    const item = await movie(0);
+    note(item, 900);
+    lists.titles.setHidden('movies', item.id, true);
+    await lists.use('casa');
+    expect(lists.getState().marks.watched).toEqual([]);
+    // Another list has nothing with this name, and nothing happens to it.
+    lists.titles.setHidden('movies', item.id, false);
+    await lists.use('sala');
+    expect(offered()).toEqual([]);
+    const again = new Lists(() => Promise.resolve(library));
+    await again.start();
+    expect(again.getState().marks.watched).toMatchObject([{ hidden: true }]);
+    const moved = 'https://tv.example.com/moved.m3u';
+    answers[moved] = () => text([film(1, 'bia')]);
+    await lists.save({ ...sala, address: moved });
+    await lists.update('sala');
+    await settled();
+    expect(watched()).toMatchObject({ hidden: true, last: { position: 900 } });
+  });
+
+  it.each([
+    [40, ['Filme 1']],
+    [41, []],
+  ])('saves what is on the screen after %i presses', async (presses, expected) => {
+    const item = await movie(0);
+    note(item, 900);
+    for (let press = 0; press < presses; press += 1) {
+      lists.titles.setHidden('movies', item.id, press % 2 === 0);
+    }
+    expect(offered()).toEqual(expected);
+    await vi.waitFor(async () => expect(await savedOffered()).toHaveLength(expected.length));
+  });
+
+  it('only has a look at a film, and it stays away', async () => {
+    const item = await movie(0);
+    note(item, 900);
+    lists.titles.setHidden('movies', item.id, true);
+    note(item, 10);
+    expect(offered()).toEqual([]);
+    expect(watched()).toMatchObject({ last: { position: 900 } });
+  });
+
+  it('brings a series back with the next episode', async () => {
+    const { item, episodes, see } = await novela();
+    see(0, 50);
+    lists.titles.setHidden('series', item.id, true);
+    expect(offered()).toEqual([]);
+    see(0, 100);
+    await vi.waitFor(() => expect(watched()?.next?.id).toBe(episodes[1]?.id));
+    expect(offered()).toEqual(['Novela']);
+    lists.titles.setHidden('series', item.id, true);
+    answers[LIST] = () => chapters('bia', 5);
+    await lists.update('sala');
+    await vi.waitFor(() => expect(watched()?.next?.url).toContain('/bia/'));
+    expect(offered()).toEqual([]);
+    expect(watched()?.seen.get(episodes[0]?.id ?? '')).toEqual({ position: 100, duration: 100 });
+  });
+
+  it('does not lose the next episode when one ends while the list updates', async () => {
+    const { episodes, see } = await novela();
+    see(0, 50);
+    const catalog = holdCatalog();
+    answers[LIST] = () => chapters('bia', 3);
+    const updating = lists.update('sala');
+    await catalog.isReached();
+    see(0, 100);
+    await vi.waitFor(() => expect(watched()?.next?.id).toBe(episodes[1]?.id));
+    catalog.release();
+    await updating;
+    await settled();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(offered()).toEqual(['Novela']);
   });
 });
 

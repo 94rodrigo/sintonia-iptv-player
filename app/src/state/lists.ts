@@ -183,6 +183,7 @@ export class Lists {
   private readonly tries = new Map<string, { at: number; failures: number }>();
 
   private isBusy: () => boolean = () => false;
+  private isAwaited = false;
   readonly titles = new Titles({
     library: () => this.opened,
     getState: () => this.state,
@@ -461,6 +462,12 @@ export class Lists {
     this.unfinished.set(id, now);
     this.noteUnfinished();
     const file = upload?.size === undefined ? {} : { size: upload.size };
+    // The phone knows at once, and does not wait for the cleaning.
+    const letGo = () => {
+      signal.removeEventListener('abort', letGo);
+      upload?.close();
+    };
+    signal.addEventListener('abort', letGo);
     this.set({ importing: { profile: id, progress: null, ...file } });
     let outcome: Partial<ListsState> = {};
     try {
@@ -491,7 +498,7 @@ export class Lists {
       }
       throw failure;
     } finally {
-      upload?.close();
+      if (!signal.aborted) letGo();
       // Another one may have taken its place, even of the same list.
       if (this.running?.controller === controller) {
         this.running = null;
@@ -543,6 +550,26 @@ export class Lists {
     if (at === null) this.guideTries.delete(id);
     else this.guideTries.set(id, at);
     writeTimes('guides', this.guideTries);
+  }
+
+  /**
+   * Somebody is using the TV: what is being updated behind the screen waits.
+   * The first import of a list, a file on its way from a phone and what the
+   * user is looking at do not.
+   */
+  giveWay(ms: number): void {
+    const { importing, summaries, status } = this.state;
+    if (status !== 'ready' || this.isAwaited) return;
+    if (importing && (!summaries[importing.profile] || importing.size !== undefined)) return;
+    this.opened.giveWay(ms);
+  }
+
+  /** While the user looks at an import, it gives way to nobody. */
+  hurry(): () => void {
+    this.isAwaited = true;
+    return () => {
+      this.isAwaited = false;
+    };
   }
 
   /** Tells whether a download would dispute the TV with the picture. */

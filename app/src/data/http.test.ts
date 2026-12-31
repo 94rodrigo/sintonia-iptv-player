@@ -143,6 +143,14 @@ describe('readText', () => {
     proxy.close();
   });
 
+  it('does not take its own rest for the silence of the server', async () => {
+    const rest = () => new Promise<void>((resolve) => setTimeout(resolve, 80));
+    let text = '';
+    for await (const piece of readText(`${server.base}/html`, { rest, patience: 40 }))
+      text += piece;
+    expect(text).not.toBe('');
+  });
+
   it('refuses an answer that is not JSON', async () => {
     await expect(readJson(`${server.base}/html`)).rejects.toMatchObject({ code: 'format' });
   });

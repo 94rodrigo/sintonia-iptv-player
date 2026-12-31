@@ -3,10 +3,10 @@ import { useTranslation } from 'react-i18next';
 import { readSetting, writeSetting } from '../data/settings';
 import { leaveApp, onBack } from '../platform/back';
 import { detectLanguage } from '../platform/language';
-import { onLocaleChange, onVisibility } from '../platform/lifecycle';
+import { onLocaleChange } from '../platform/lifecycle';
 import type { OpenPairing } from '../platform/pairing';
 import type { Lists } from '../state/lists';
-import { ListsProvider, useLists, useListsState } from '../state/ListsContext';
+import { ListsProvider, useListsState } from '../state/ListsContext';
 import type { Subtitles } from '../state/subtitles';
 import { SubtitlesProvider, useSubtitles } from '../state/SubtitlesContext';
 import { Button } from './components/Button';
@@ -30,8 +30,9 @@ import { TitleScreen } from './screens/Title';
 import { WatchLiveScreen } from './screens/Watch';
 import { WatchTitleScreen } from './screens/WatchTitle';
 import { PairingProvider } from './PairingContext';
-import { PlayerProvider, useScreen } from './PlayerContext';
-import { createSession, restoreSession, type SavedEntry, type Session } from './session';
+import { PlayerProvider } from './PlayerContext';
+import { createSession, restoreSession, type SavedEntry } from './session';
+import { Updates } from './Updates';
 
 function renderScreen(route: Route) {
   switch (route.screen) {
@@ -73,12 +74,6 @@ function renderScreen(route: Route) {
   }
 }
 
-/** An update must not dispute the TV with the first screen. */
-const REFRESH_AFTER_MS = 3000;
-const RETRY_EVERY_MS = 60_000;
-/** Who only watches also needs a guide, sooner or later. */
-const MAX_WAIT_MS = 2 * 60 * 60 * 1000;
-
 function firstScreen(lists: readonly string[]): Route | SavedEntry[] {
   // The TV ended the app while a channel opened. Twice in a row, it would do it
   // again; once may be the user, who turned the TV off.
@@ -95,69 +90,13 @@ function firstScreen(lists: readonly string[]): Route | SavedEntry[] {
   return { screen: readSetting('language') === null ? 'language' : 'method' };
 }
 
-/** Keeps the list and the guide up to date, out of the way of the picture. */
-function Updates({ session }: { session: Session }) {
-  const lists = useLists();
-  const screen = useScreen();
-  const current = useListsState((state) => state.current);
-  useEffect(() => () => screen.forget(), [screen, current]);
-  useEffect(() => lists.waitFor(() => screen.isBusy()), [lists, screen]);
-
-  useEffect(() => {
-    /** The app opened, or came back, and did not look at the list yet. */
-    let pending: { returning: boolean } | null = null;
-    let waitingSince: number | null = null;
-    const work = () => {
-      const now = performance.now();
-      if (screen.isBusy()) {
-        waitingSince ??= now;
-        // A film ends, and live TV may stay on for the whole day.
-        if (screen.player.isRecorded || now - waitingSince < MAX_WAIT_MS) return;
-      }
-      waitingSince = null;
-      if (pending) lists.refresh(pending);
-      pending = null;
-      lists.retry();
-      // After the list, if it is being updated.
-      lists.refreshGuide();
-    };
-    const begin = (returning: boolean) =>
-      setTimeout(() => {
-        pending = { returning };
-        work();
-      }, REFRESH_AFTER_MS);
-    let timer = begin(false);
-    const stop = onVisibility((visible) => {
-      clearTimeout(timer);
-      lists.keepStreams(visible);
-      // The network of the TV also takes a moment to come back.
-      if (visible) timer = begin(true);
-      // The TV may end the app from here on.
-      else session.flush();
-    });
-    const retrying = setInterval(() => {
-      if (!document.hidden) work();
-    }, RETRY_EVERY_MS);
-    const onOnline = () => {
-      if (!screen.isBusy()) lists.retry({ online: true });
-    };
-    window.addEventListener('online', onOnline);
-    return () => {
-      clearTimeout(timer);
-      clearInterval(retrying);
-      window.removeEventListener('online', onOnline);
-      session.stop();
-      stop();
-    };
-  }, [lists, screen, session]);
-  return null;
-}
-
 function Screens({ start }: { start?: Route | undefined }) {
   const profiles = useListsState((state) => state.profiles);
   const subtitles = useSubtitles();
   // Only here are the lists known: before, there would seem to be none.
   useEffect(() => void subtitles.keepLists(profiles.map(({ id }) => id)), [subtitles, profiles]);
+  // For `npm run tv:measure`: how long the app takes to open.
+  useEffect(() => void performance.mark('sintonia:ready'), []);
   const [session] = useState(createSession);
   const [first] = useState(() => start ?? firstScreen(profiles.map(({ id }) => id)));
   return (

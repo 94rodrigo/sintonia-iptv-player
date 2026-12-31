@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CatalogManifest } from '../../data/importCatalog';
 import { writeSetting } from '../../data/settings';
@@ -117,7 +117,11 @@ export function ImportingScreen({ list }: { list: string }) {
   const isFile = profiles.some(({ id, type }) => id === list && type === 'file');
   const inUse = profiles.find(({ id }) => id === current);
 
-  useEffect(() => {
+  const isCancelled = useRef(false);
+  // Before the screen is seen: whoever cancels at once has something to cancel.
+  useLayoutEffect(() => {
+    // StrictMode runs this again, maybe after the user gave up.
+    if (isCancelled.current) return undefined;
     let shown = true;
     lists.update(list).then(
       (manifest) => shown && setDone(manifest),
@@ -128,6 +132,8 @@ export function ImportingScreen({ list }: { list: string }) {
     };
   }, [lists, list, attempt]);
 
+  useEffect(() => (done ? undefined : lists.hurry()), [lists, done]);
+
   const saved = summaries[list];
   const progress = importing?.profile === list ? importing.progress : null;
   // What is left after the last byte is work of the TV, however long it takes.
@@ -136,6 +142,7 @@ export function ImportingScreen({ list }: { list: string }) {
 
   const seeLists = () => openLists(list);
   const cancel = () => {
+    isCancelled.current = true;
     lists.cancel(list);
     seeLists();
   };

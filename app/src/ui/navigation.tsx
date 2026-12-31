@@ -220,14 +220,18 @@ export function NavigationProvider(props: ProviderProps) {
 
 export const useNavigation = (): Navigation => useInternals();
 
-/** Handles Back before the navigation does, while the component is shown. */
+/**
+ * Handles Back before the navigation does, while the component is shown. It
+ * changes together with the screen: a moment later, the key would still go to
+ * the one that is gone.
+ */
 export function useBack(handler: () => void, enabled = true) {
   const { interceptBack } = useInternals();
   const latest = useRef(handler);
-  useEffect(() => {
+  useLayoutEffect(() => {
     latest.current = handler;
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!enabled) return undefined;
     return interceptBack(() => latest.current());
   }, [enabled, interceptBack]);
@@ -236,7 +240,7 @@ export function useBack(handler: () => void, enabled = true) {
 /** For what ends later: the user may already be on another screen. */
 export function useIsShown(): () => boolean {
   const shown = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     shown.current = true;
     return () => {
       shown.current = false;

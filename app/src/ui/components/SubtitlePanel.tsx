@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { WordTrack } from '../../player/media';
 import { useSubtitlesState } from '../../state/SubtitlesContext';
@@ -14,6 +14,7 @@ import { focusElement, reveal } from '../focus/spatial';
 import { useFormat, useNow } from '../format';
 import { usePlayer } from '../PlayerContext';
 import { Button } from './Button';
+import { FileName } from './FileName';
 import { Icon } from './Icon';
 import { Notice } from './Notice';
 import { Option } from './Option';
@@ -106,20 +107,6 @@ function HitProblem({ code, provider }: HitProblemProps) {
         {isOver ? quota : problemText(code, provider)}
         {isOver && !account && ` ${t('subtitles.accountHint')}`}
       </span>
-    </span>
-  );
-}
-
-/** Has no spaces, so a line may end after a point. */
-function FileName({ name }: { name: string }) {
-  return (
-    <span className="option__title--file">
-      {(name.match(/[^._]+[._]*|[._]+/g) ?? []).map((piece, index) => (
-        <Fragment key={index}>
-          {index > 0 && <wbr />}
-          {piece}
-        </Fragment>
-      ))}
     </span>
   );
 }

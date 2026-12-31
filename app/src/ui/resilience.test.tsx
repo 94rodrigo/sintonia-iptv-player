@@ -615,3 +615,46 @@ it.each([1, 2, 3, 4])('never loses the focus in a random walk (%i)', async (seed
     expect(document.activeElement?.isConnected, last).toBe(true);
   }
 });
+
+it('lets the remote go before what is being updated, and not before a first list', async () => {
+  const { lists } = await openApp({ downloaded: [sala], profiles: [casa] });
+  const giveWay = vi.spyOn(library, 'giveWay');
+  await press(KEY.down);
+  // Keys that follow at once do not say it again.
+  await press(KEY.down);
+  expect(giveWay.mock.calls).toEqual([[1500]]);
+
+  // The user is waiting for this one.
+  answers[OTHER] = never;
+  act(() => void lists.update(casa.id).catch(() => undefined));
+  await waitFor(() => expect(lists.getState().importing?.profile).toBe(casa.id));
+  await settle(350);
+  giveWay.mockClear();
+  await press(KEY.down);
+  expect(giveWay).not.toHaveBeenCalled();
+  act(() => lists.cancel(casa.id));
+  await waitFor(() => expect(lists.getState().importing).toBeNull());
+
+  answers[LIST] = never;
+  act(() => void lists.update(sala.id).catch(() => undefined));
+  await waitFor(() => expect(lists.getState().importing?.profile).toBe(sala.id));
+  await settle(350);
+  await press(KEY.down);
+  expect(giveWay.mock.calls).toEqual([[1500]]);
+  act(() => lists.cancel(sala.id));
+});
+
+it('does not slow down the update that the user is looking at', async () => {
+  const { lists } = await openApp({
+    downloaded: [sala],
+    start: { screen: 'profile', id: sala.id },
+  });
+  const giveWay = vi.spyOn(library, 'giveWay');
+  const stop = lists.hurry();
+  await press(KEY.down);
+  expect(giveWay).not.toHaveBeenCalled();
+  stop();
+  await settle(350);
+  await press(KEY.down);
+  expect(giveWay).toHaveBeenCalledOnce();
+});

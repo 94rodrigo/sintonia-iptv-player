@@ -179,10 +179,15 @@ export class Titles {
   private async noteNext(mark: Watched & { kind: 'series' }): Promise<void> {
     const { episodes } = await this.seriesPage(mark.item);
     const next = episodeAfter(episodes, mark.last.episode?.id ?? '');
-    const { marks, current } = this.owner.getState();
-    if (next && current === mark.profile && marks.watched.includes(mark)) {
-      this.put({ ...mark, next });
-    }
+    // An update may have read it again, or the user may have taken it away.
+    const now = this.watchedOf('series', mark.id);
+    if (next && now?.profile === mark.profile && now.at === mark.at) this.put({ ...now, next });
+  }
+
+  /** Only takes it away from the home, or puts it back: how far the user was stays. */
+  setHidden(kind: TitleKind, id: string, hidden: boolean): void {
+    const mark = this.watchedOf(kind, id);
+    if (mark) this.put({ ...mark, hidden });
   }
 
   watchedOf(kind: TitleKind, id: string): Watched | undefined {
@@ -289,10 +294,15 @@ export class Titles {
     const now = this.owner.getState();
     if (now.catalog !== catalog) return;
     // Only those that the user did not change in the meantime.
-    const kept = fresh.filter((mark) => {
+    const kept = fresh.flatMap((mark): Mark[] => {
       const shelf: readonly Mark[] =
         mark.type === 'watched' ? now.marks.watched : now.marks[mark.kind];
-      return shelf.some((other) => other.id === mark.id && other.at === mark.at);
+      const same = shelf.find((other) => other.id === mark.id && other.at === mark.at);
+      if (!same) return [];
+      // Taking it away from the home does not change when it was watched.
+      return mark.type === 'watched' && same.type === 'watched'
+        ? [{ ...mark, hidden: same.hidden ?? false }]
+        : [mark];
     });
     this.changes += 1;
     this.owner.setMarks(kept.reduce(withMark, now.marks));

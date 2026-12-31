@@ -102,7 +102,8 @@ Tela → CatalogReader → só os blocos do trecho visível
 - **Identificador em M3U.** É um hash do endereço sem usuário e senha, para favoritos sobreviverem a uma troca de senha. Sem `/live` ou semelhante no caminho, as pastas só são retiradas se forem a conta do endereço da lista.
 - **Guia.** Casa pelo `tvg-id`. Se não houver, pelo nome sem acento e sem HD, FHD etc.
 - **Uma importação por vez.** As demais esperam na fila. A que o usuário pede cancela a de outra lista.
-- **Atualização automática.** Começa 3 s depois de abrir, e também na volta ao app se já passou da hora. Se a rede falhar, tenta de novo em 1 minuto e depois a cada 10, ou assim que a TV avisar que a rede voltou.
+- **Atualização automática.** Na TV, ela trava a tela por segundos, então começa quando ninguém veria: após 30 s sem tecla, fora do player, ou com um canal tocando há 1 minuto. Quem não para de navegar espera no máximo 15 minutos, e um canal que nunca firma, 2 h. Durante um filme, não começa. Lista ainda não baixada não espera: começa 3 s depois de abrir. Vale também na volta ao app, se já passou da hora. Se a rede falhar, tenta de novo em 1 minuto e depois a cada 10, ou quando a TV avisar que a rede voltou, assim que ninguém estiver navegando. O tempo de um filme ou de um canal não conta nos 15 minutos.
+- **A vez de quem usa.** A cada tecla ou movimento do ponteiro, a tela pede ao Worker 1,5 s de descanso, e 10 s quando a imagem para para carregar. Ele descansa entre um pedaço do trabalho e outro, no máximo 2 s por vez, para o servidor não desistir da conexão, e 5 minutos ao todo, para a atualização chegar ao fim. Não descansam a primeira importação de uma lista, o arquivo que vem do celular e a importação que o usuário está vendo na tela.
 - **Importação que a TV interrompeu.** Não se repete sozinha por 1 dia: se foi ela que fechou o app, fecharia de novo a cada abertura.
 - **Lista trocada com a tela aberta.** A leitura falha com `outdated`, e a tela reabre a versão nova no mesmo lugar.
 - **Imagens.** Só `http` e `https`, sem informar a origem. Endereço da rede local só vale se a lista também for local. Enquanto não chegam, ficam as iniciais do nome. Desistem após 15 s, e só as que o servidor recusou não são pedidas de novo. Pôsteres do TMDB vêm em tamanho menor, para poupar memória.
@@ -135,7 +136,7 @@ tela ── lists.targetOf(canal) ──▶ Target { id, open, diagnose }
 - **App oculto.** Solta o vídeo e a conexão, fecha o proxy, e na volta abre o canal ao vivo.
 - **App que cai ao abrir um canal.** Uma marca é gravada enquanto o canal abre. Se o app cair assim duas vezes seguidas, começa do Início, e não no mesmo canal. Uma vez só pode ser a TV desligada.
 - **Posição na lista.** Guardada pelo identificador do canal. Se uma atualização muda a ordem, o destaque e a tela cheia acompanham o canal.
-- **Guia.** Baixado 3 s depois de abrir, se tiver mais de 12 h; se falhar, nova tentativa após 3 h. Dá a vez à lista que o usuário manda atualizar. Lista e guia esperam enquanto um canal abre ou ocupa a tela inteira, por até 2 h. Sem programação de um canal Xtream em destaque, o app pede só a dele ao painel.
+- **Guia.** Baixado nas mesmas condições da lista, se tiver mais de 12 h. Não espera quando o usuário acaba de salvar ou trocar de lista, nem logo depois de uma importação, se nenhum vídeo ocupa a TV; se falhar, nova tentativa após 3 h. Dá a vez à lista que o usuário manda atualizar. Sem programação de um canal Xtream em destaque, o app pede só a dele ao painel.
 
 ## Filmes, séries e o que foi visto
 
@@ -192,18 +193,19 @@ tela ── lists.targetOf(canal) ──▶ Target { id, open, diagnose }
 
 | Risco | Como tratar |
 |---|---|
+| O navegador de 2018 ainda aplica o horário de verão em lugares que o aboliram, como o Brasil: relógio e programação uma hora adiantados. Confirmado no Chromium 68 do computador; na TV, não se sabe | `domain/zones.ts` troca esses lugares por um de horário fixo. Irã, Groenlândia e outros casos raros ficam de fora. O usuário conferiu o relógio na TV, no fuso dele |
 | Tecla de pausa ainda sem registro. As demais estão em [POC_RESULTS.md](POC_RESULTS.md) | Pendente da Fase 6: parte 1 do roteiro |
 | Troca de áudio em canal ao vivo: só foi provada em arquivo MKV | Pendente da Fase 6: partes 1 e 6 do roteiro |
 | Por qual serviço a TV avisa que a internet caiu | A imagem voltou sozinha na TV. O caminho exato não foi medido |
 | Proteção de tela com a prévia parada: a LG só diz como evitá-la em tela cheia | Pendente da Fase 6: parte 2 do roteiro |
 | Canal com som e sem imagem conta como tocando, porque pode ser rádio | Rever se aparecer na TV |
 | Cursor que some: a TV pode mandar `mouseleave` ou teclas próprias, fechando o menu ou mostrando os controles | Sem relato de problema na Fase 4, mas não se sabe se o Magic Remote foi usado. Pendente da Fase 6: parte 5 do roteiro |
-| Troca de canal no limite da meta: cerca de 3 s na TV do usuário, em HLS e em MPEG-TS, sem cronômetro | Medir com cronômetro na Fase 9 |
+| Troca de canal demorada: de 3,2 a 10 s, [medida na TV](POC_RESULTS.md#medidas-na-tv-fase-9) | O app responde por 0,6 s. Com canais da rede local, levou quase o mesmo: a maior parte é da TV. Meta revista para 5 s, e MPEG-TS tende a ser mais rápido |
 | O Chromium pode apagar todos os bancos do app se achar o armazenamento corrompido, e com eles os perfis. Frequência na TV desconhecida | Aceito (D19). Rever se acontecer na sua TV |
 | Falta de memória no Worker pode fechar o app inteiro. Não verificado na TV | Uma importação interrompida não se repete sozinha por 1 dia |
 | Se `navigator.language` muda quando a TV avisa a troca de idioma (`webOSLocaleChange`). A LG não diz | O idioma escolhido no app vale mais. Sem escolha, o pior caso é o app mudar só na próxima abertura |
-| Atualizar o guia pausou a tela por até 151 ms, e a leitura dele levou 35 s | Sem relato de problema na Fase 6, mas sem medida. Ele espera enquanto um canal abre ou ocupa a tela inteira |
-| Memória com muitas imagens grandes na grade de filmes | Sem relato de problema na Fase 4, mas sem medida. Medir na Fase 9, no uso prolongado |
+| Atualizar o guia pausou a tela por até 151 ms, e a leitura dele levou 35 s | Desde a Fase 9, só começa quando ninguém navega, e cede a vez ao controle. Falta medir de novo na TV |
+| Memória com muitas imagens grandes na grade de filmes | No computador, a memória sobe com as capas e para em um teto. O da TV é outro: partes 1 e 2 do roteiro de fechamento |
 | HTTPS pelo serviço: o Node 8.12 não tem TLS 1.3 e traz certificados de 2018. Uma lista pode abrir direto e falhar só com User-Agent | Testar um servidor real que exija User-Agent |
 | Se a proteção de tela da TV fecha o pareamento enquanto o usuário preenche no celular | Não apareceu em 5 minutos na TV do usuário. Se acontecer em esperas maiores, a página guarda o que foi digitado e pede o novo PIN |
 | Se a TV tiver mais de uma rede ativa, o QR usa o primeiro endereço. Os outros aparecem escritos | Rever se alguém relatar |
@@ -211,20 +213,12 @@ tela ── lists.targetOf(canal) ──▶ Target { id, open, diagnose }
 | Conta com uma só conexão: cada salto abre outra leitura, e o provedor pode recusar se a TV não fechar a anterior | Sem relato de problema na Fase 7, mas não se sabe quantas conexões a conta permite |
 | Arquivo só com áudio DTS toca sem som, e o app não avisa. Falta saber o que `audioTracks` mostra na TV nesse caso | Não apareceu na Fase 7. Se aparecer, o aviso entra depois |
 | O áudio escolhido vale até sair do filme: na volta, começa o áudio padrão | Sugestão em [ROADMAP.md](ROADMAP.md) |
-| Abrir um filme da lista do usuário leva de 10 a 15 s na TV, e um da rede local, de 1 a 2 s | A causa está no provedor, na internet ou nos arquivos. Rever na Fase 9 se algo no app pode ajudar |
-| Memória usada pela busca com a conta real, de 228 mil itens. O primeiro resultado veio em menos de 1 s | Foi só estimada, de 8 a 16 MB. Medir na Fase 9 |
+| Abrir um filme da lista do usuário leva de 10 a 15 s na TV, e um da rede local, de 1 a 2 s | A causa está no provedor, na internet ou nos arquivos. Nada foi mudado no app |
+| Memória usada pela busca com a conta real, de 228 mil itens. O primeiro resultado veio em menos de 1 s | No computador, cerca de 50 MB no processo. Falta medir na TV |
 | Legenda da TV: se `textTracks` traz algo em HLS ou MP4 com legenda embutida, e se a TV a desenha | Não verificado. Em MKV, a Fase 1 mostrou que não |
 | Segunda conexão para o hash em contas que informam mal quantas aceitam | Só com limite informado e duas vagas de sobra. Se um filme parar ao abrir Legendas, rever |
 | Uma versão anterior do app não abre o banco depois desta | Não instale um .ipk antigo por cima. Os dados ficam, mas o app mostra erro de armazenamento |
-| Uso prolongado | Pendente da Fase 6, parte 7 do roteiro. Rever na Fase 9 |
-
-## Pendências por fase
-
-Achadas nas revisões.
-
-| Fase | Pendência |
-|---|---|
-| 9 | Medir `will-change` na TV |
+| Uso prolongado | No computador, 5 minutos repetidos sem vazamento. Faltam as 4 horas na TV: parte 2 do roteiro de fechamento |
 
 ## Segurança
 
@@ -235,7 +229,7 @@ Achadas nas revisões.
 - Sem o proxy, o app só vê o endereço final: não avisa se o servidor passou por um endereço sem criptografia e voltou a um protegido.
 - O pacote do app registra `proxy`, `pairing` e `answer`. `diagnostics` e `fetch` ficam no app de diagnóstico.
 - **Não verificado:** se a TV grava em log os endereços das requisições que falham, ou as mensagens entre o app e o serviço. Estas levam o PIN e, na lista recebida, a senha.
-- URLs de stream são segredos. Em Xtream, o catálogo e as marcas guardam só o identificador, e a URL é montada na hora. Em M3U, os dois guardam o endereço, que costuma ter a conta. Quando o endereço da lista muda, as marcas perdem o antigo na mesma gravação e só recebem outro da lista nova. Um título que saiu da lista também fica sem endereço. Uma função única mascara todo log e erro.
+- URLs de stream são segredos. Em Xtream, o catálogo e as marcas guardam só o identificador, e a URL é montada na hora. Em M3U, os dois guardam o endereço, que costuma ter a conta. Quando o endereço da lista muda, as marcas perdem o antigo na mesma gravação e só recebem outro da lista nova. Um título que saiu da lista também fica sem endereço. O app não escreve no console, e o lint garante. Os erros levam só um código, e o pouco texto livre que chega à tela passa por `maskSecrets`.
 - O pareamento usa HTTP na rede local. Os dados são cifrados para uma chave temporária da TV, com o PIN **dentro** do conteúdo cifrado e um identificador de sessão de uso único. Isso protege contra escuta passiva, mas não contra quem altere a página na rede.
 - `crypto.subtle` não existe em página HTTP comum. A cifragem usa uma biblioteca JavaScript pequena, tweetnacl, provada no Node 8.12 e no Chromium 68.
 - O serviço JS só acessa `http` e `https`, com limites de tamanho, tempo e redirecionamento.
@@ -248,7 +242,8 @@ Achadas nas revisões.
 - **Endereços que a lista escolhe:** com User-Agent, o proxy só deixa chegar à rede de casa o servidor da própria lista, ou um endereço abertamente local que o usuário mandou abrir. Qualquer outro nome público que leve para dentro de casa é recusado. **Risco aceito:** o dono do servidor da lista pode, depois, apontar o próprio nome para um endereço de casa. Listas HLS são reconhecidas pelo começo do conteúdo, mesmo com o tipo errado.
 - **Proxy aberto só quando preciso:** fecha com o app oculto e após 30 minutos sem uso.
 - **Redirecionamentos e listas HLS no proxy:** um servidor pode levar para mais longe, nunca para mais perto. Salvo a exceção acima, da internet não se chega à rede de casa nem à própria TV, seja por número, nome ou outra grafia do endereço. Sem o proxy, quem segue o redirecionamento é o Chromium, e o app não controla isso.
-- **Legendas:** a senha da conta do OpenSubtitles.com e o token de 24 h ficam no mesmo armazenamento, sem cofre. A chave do app e o token só vão para os dois servidores da API que a documentação cita, nunca para o endereço do arquivo, e um redirecionamento da API é recusado. O provedor recebe o título, o ano, o número do TMDB e, se houver, o hash; nunca a lista, a conta dela ou o endereço do filme. A tela de Configurações → Legendas diz isso ao usuário. Excluir uma lista apaga as escolhas e os textos usados só por ela. A chave do SubDL fica no mesmo armazenamento e só vai para os servidores do SubDL. **Risco aceito:** o download segue redirecionamentos, e o app não vê o destino. A chave só chegaria a outro servidor se o SubDL a pusesse no novo endereço. Falta conferir com uma chave real se há redirecionamento. O celular a envia pelo mesmo pareamento das listas, aberto para esse fim: nesse modo, o serviço recusa listas, e no modo normal recusa chaves.
+- **Legendas:** a senha da conta do OpenSubtitles.com e o token de 24 h ficam no mesmo armazenamento, sem cofre. A chave do app e o token só vão para os dois servidores da API que a documentação cita, nunca para o endereço do arquivo, e um redirecionamento da API é recusado. O provedor recebe o título, o ano, o número do TMDB e, se houver, o hash; nunca a lista, a conta dela ou o endereço do filme. A tela de Configurações → Legendas diz isso ao usuário. Excluir uma lista apaga as escolhas e os textos usados só por ela. A chave do SubDL fica no mesmo armazenamento e só vai para os servidores do SubDL. **Risco aceito:** o download segue redirecionamentos, e o app não vê o destino. A chave só chegaria a outro servidor se o SubDL a pusesse no novo endereço. Falta conferir com uma chave real se há redirecionamento. O celular a envia pelo mesmo pareamento das listas, aberto para esse fim: nesse modo, o serviço recusa listas, e no modo normal recusa chaves. Digitada na TV, ela aparece: é longa, sem sentido e fácil de trocar no site.
+- **Medir ou inspecionar a TV:** a ferramenta da LG abre o inspetor para a rede inteira, sem senha. `npm run tv:measure` e `npm run tv:inspect` o limitam a este computador. O medidor registra só números.
 - **Arquivo de legenda vem de fora:** até 2 MB de texto, linhas cortadas antes de qualquer expressão regular, um só arquivo por ZIP, aberto aos poucos sem confiar no tamanho declarado, e sempre mostrado como texto.
 - A alternativa de página hospedada exigiria um intermediário na nuvem. Se for necessária, terá desenho próprio e sua aprovação antes.
 
@@ -265,4 +260,4 @@ Achadas nas revisões.
 | 6 | TV ao vivo | Concluída: [validada pelo usuário na TV](POC_RESULTS.md#tv-ao-vivo-na-tv-fase-6) em 29/12/2026. Ele decidiu fechar com alguns testes [pendentes](POC_RESULTS.md#tv-ao-vivo-na-tv-fase-6) |
 | 7 | Filmes, séries, início e busca | Concluída: [validada pelo usuário na TV](POC_RESULTS.md#filmes-séries-início-e-busca-na-tv-fase-7) em 29/12/2026 |
 | 8 | Legendas | Concluída: OpenSubtitles.com e SubDL [validados pelo usuário na TV](POC_RESULTS.md#subdl-na-tv-fase-8) em 30/12/2026 |
-| 9 | Fechamento: desempenho, Simulators, guia e aceitação | |
+| 9 | Fechamento: desempenho, Simulators, guia e aceitação | Concluída: validada pelo usuário na TV em 31/12/2026. Ele decidiu fechar sem o teste de 4 horas, que fica [pendente](POC_RESULTS.md#critérios-de-aceite-spec-seção-10) |

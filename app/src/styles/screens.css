@@ -279,6 +279,9 @@
 
 .hero__title {
   overflow: hidden;
+
+  /* The name comes later, and the buttons must not move. */
+  min-height: 90px;
   font-size: var(--font-size-display);
   font-weight: 600;
   line-height: 1.25;

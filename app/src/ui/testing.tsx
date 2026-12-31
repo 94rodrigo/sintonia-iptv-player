@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { configure, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { vi } from 'vitest';
@@ -9,6 +9,9 @@ import type { Lists } from '../state/lists';
 import { Subtitles } from '../state/subtitles';
 import { App } from './App';
 import type { Route } from './navigation';
+
+// A whole import may take more than the usual second when the computer is busy.
+configure({ asyncUtilTimeout: 3000 });
 
 /** A copy of the app without the key of the provider. */
 export const noSubtitles = () =>

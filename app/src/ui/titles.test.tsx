@@ -6,6 +6,7 @@ import { createMockServer } from '../../../mock/server.mjs';
 import { Library } from '../data/library';
 import { writeSetting } from '../data/settings';
 import { listen, localWorker, m3uProfile, xtreamProfile } from '../data/testing';
+import type { Movie } from '../domain/catalog';
 import type { Profile } from '../domain/profile';
 import en from '../i18n/en.json';
 import { KEY } from '../platform/keys';
@@ -542,4 +543,110 @@ it('says that a title left the list', async () => {
   await openApp({ screen: 'title', list: 'painel', kind: 'series', id: 'none', origin });
   await screen.findByText(en.title.gone);
   button(en.common.back);
+});
+
+describe('taking a title away from Home', () => {
+  const NAMES = ['Um', 'Dois', 'Três'];
+  /** Home of a list in which three films were left halfway. */
+  async function openHome(names = NAMES, database = '') {
+    const app = await openApp(null, painel, database);
+    const item = (await first('movies')) as Movie;
+    const { titles } = app.lists;
+    act(() =>
+      names.forEach((name) =>
+        titles.noteProgress(
+          {
+            list: 'painel',
+            kind: 'movies',
+            item: { ...item, id: name, name },
+            origin,
+            episode: null,
+          },
+          { position: 600, duration: 6000 },
+        ),
+      ),
+    );
+    return app;
+  }
+  const card = (name: string) =>
+    screen.queryByRole('button', { name: new RegExp(`${name}.*left`) });
+  const row = (name: string) =>
+    within(screen.getByRole('dialog')).getByText(name).closest('button');
+
+  it('removes only the chosen one, and keeps the place of the user', async () => {
+    const { lists, database } = await openHome();
+    choose(await screen.findByRole('button', { name: en.home.tidy }));
+    const chosen = row('Dois') as HTMLElement;
+    choose(chosen);
+    // It stays under the focus, where the same press puts it back.
+    expect(row('Dois')).toBe(chosen);
+    expect(chosen.textContent).toContain(en.home.undo);
+    press(KEY.back);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(focused()).toBe(button(en.home.tidy));
+    expect(card('Um')).not.toBeNull();
+    expect(card('Dois')).toBeNull();
+    expect(lists.titles.watchedOf('movies', 'Dois')?.last.position).toBe(600);
+    // The TV ends the app, and it is still gone.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    cleanup();
+    library.close();
+    await openHome([], database);
+    await waitFor(() => expect(card('Um')).not.toBeNull());
+    expect(card('Dois')).toBeNull();
+  });
+
+  it('puts it back with another press, or when it is watched again', async () => {
+    const { lists } = await openHome(['Um']);
+    choose(await screen.findByRole('button', { name: en.home.tidy }));
+    choose(row('Um') as HTMLElement);
+    choose(row('Um') as HTMLElement);
+    press(KEY.back);
+    expect(card('Um')).not.toBeNull();
+    act(() => lists.titles.setHidden('movies', 'Um', true));
+    expect(card('Um')).toBeNull();
+    await openAgain(lists);
+    expect(card('Um')).not.toBeNull();
+  });
+
+  async function openAgain(lists: Lists) {
+    const mark = lists.titles.watchedOf('movies', 'Um');
+    if (mark?.kind !== 'movies') throw new Error('no mark');
+    await act(async () =>
+      lists.titles.noteProgress(
+        { list: 'painel', kind: 'movies', item: mark.item, origin, episode: null },
+        { position: 700, duration: 6000 },
+      ),
+    );
+  }
+
+  it('gives the focus back when everything left the row and came back', async () => {
+    await openHome(['Um']);
+    choose(await screen.findByRole('button', { name: en.home.tidy }));
+    choose(row('Um') as HTMLElement);
+    choose(row('Um') as HTMLElement);
+    press(KEY.back);
+    expect(focused()).toBe(button(en.home.tidy));
+  });
+
+  it('is also beside the heading when the end of the row is out of sight', async () => {
+    await openHome(['A1', 'A2', 'A3', 'A4', 'A5', 'A6']);
+    const [heading] = await screen.findAllByRole('button', { name: en.home.tidy });
+    choose(heading as HTMLElement);
+    choose(row('A2') as HTMLElement);
+    press(KEY.back);
+    // Five fit, and the one at the end of the row is enough.
+    expect(screen.getAllByRole('button', { name: en.home.tidy })).toEqual([focused()]);
+  });
+
+  it('leads to the list when nothing is left on Home', async () => {
+    await openHome(['Um', 'Dois']);
+    choose(await screen.findByRole('button', { name: en.home.tidy }));
+    choose(row('Um') as HTMLElement);
+    choose(row('Dois') as HTMLElement);
+    screen.getByRole('dialog');
+    press(KEY.back);
+    screen.getByRole('heading', { name: en.home.firstTitle });
+    expect(focused()).toBe(button(en.home.openGuide));
+  });
 });

@@ -4,7 +4,7 @@ Baseado no [guia da LG](https://webostv.developer.lge.com/develop/getting-starte
 
 **Rode todos os comandos dentro da pasta do projeto**, em cada terminal que abrir. As ferramentas da LG estão instaladas só nela. Fora dela, aparece `404 Not Found ... ares-setup-device`.
 
-Os passos 1 e 2 valem para todas as fases. Depois deles, vá ao roteiro da fase. O mais recente é o de [legendas (Fase 8)](#legendas-fase-8).
+Os passos 1 e 2 valem para todas as fases. Depois deles, vá ao [roteiro de fechamento (Fase 9)](#fechamento-fase-9). Os das fases anteriores ficam como registro. Sem TV, veja [Simulators](#simulators-e-emulador).
 
 ## 1. Preparar a TV (uma vez)
 
@@ -34,6 +34,74 @@ npx ares-device --system-info --device tv
 
 Se o IP da TV mudar, corrija com `npx ares-setup-device -m tv -i "host=NOVO_IP"`.
 
+## Fechamento (Fase 9)
+
+Roteiro único: mede as metas e cobre o que ficou pendente das fases anteriores. Pare quando quiser e continue depois. Só as partes 1 a 3 são necessárias para fechar.
+
+```bash
+npm run package
+```
+
+```bash
+npx ares-install --device tv build/com.sintonia.tv_1.0.0_all.ipk
+```
+
+**Parte 1: medidas (cerca de 20 minutos).** Antes, em **Configurações**, edite a sua lista: anote o **Formato da TV ao vivo**, mude a **Atualização da lista** para **Sempre que o app abrir** e salve. Sem isso, a lista só se atualiza uma vez por dia, e a medição não veria a atualização. Depois feche o app na TV.
+
+Com o app fechado na TV, rode o comando abaixo e deixe o terminal aberto. Ele abre o app e só observa: não aperta teclas nem altera nada, e registra apenas números, sem endereços nem nomes.
+
+```bash
+npm run tv:measure
+```
+
+Quando aparecer "Medindo", use a TV:
+
+1. Troque de canal umas 15 vezes **em tela cheia**, esperando a imagem a cada vez.
+2. Volte e vá direto para **Filmes**. Desça pela grade por uns 3 minutos, sem parar por mais de 20 segundos. O terminal **não** deve dizer "atualizando a lista".
+3. Abra um canal em tela cheia e deixe tocar por 3 minutos, sem mexer no controle. Agora o terminal deve dizer "atualizando a lista". A imagem travou ou engasgou?
+
+Espere a próxima linha aparecer (uma por minuto), aperte **Ctrl+C** no terminal e guarde o resumo.
+
+**Comparar os formatos (5 minutos).** Edite a lista de novo e escolha o outro **Formato da TV ao vivo**. Rode `npm run tv:measure` outra vez, faça só as 15 trocas, nos mesmos canais, e aperte **Ctrl+C**. No fim, volte a lista ao formato que preferir e a atualização para **Uma vez por dia**.
+
+Mande os dois resumos, dizendo qual é de cada formato. Se der erro, mande a mensagem.
+
+**Parte 2: 4 horas de uso.** Rode `npm run tv:measure` de novo, deixe um canal em tela cheia e o computador ligado, sem suspender. Antes, veja nas configurações da TV se há desligamento automático por tempo, comum em 4 horas sem uso, e desative durante o teste. Se puder, troque de canal de vez em quando. No fim, aperte **Ctrl+C** e mande o resumo. Travou, fechou ou perdeu o som?
+
+**Parte 3: conferência rápida, com a sua lista**
+
+| O que fazer | O que observar |
+|---|---|
+| Compare o relógio do app com o da TV ou do celular | A hora é a mesma? E a programação dos canais? |
+| Troque o idioma para inglês, percorra as telas e volte | Algum texto cortado ou na língua errada? |
+| Feche o app com um filme no meio, segurando **Voltar**, e abra de novo | Dá para retomar do ponto certo? |
+| Pause um filme por 10 minutos e continue | Volta do mesmo ponto? |
+| No Início, abra **Tirar títulos**, no fim de "Continuar assistindo", e tire um filme ou série | Ele sai da fileira? Continua fora depois de fechar e abrir o app? |
+
+**Parte 4: pendências, se houver como testar**
+
+| O que fazer | O que observar |
+|---|---|
+| Envie um arquivo M3U pela página do celular ou do computador | Entra? Quanto demora? |
+| Deixe a prévia de um canal tocando por 15 minutos, sem tocar no controle | Aparece a proteção de tela? |
+| Se o controle tiver a tecla de **pausa**, aperte em um canal e em um filme | Faz alguma coisa? |
+| Com o Magic Remote, use o menu, a lista de canais, as setas das fileiras e a barra do filme | Algo não responde ou some na hora errada? |
+| Abra um filme e troque de título várias vezes, em uma conta de **uma só conexão** | O provedor recusa algum? |
+
+**Parte 5: servidor de testes (cerca de 10 minutos).** Se o `ufw` estiver ativo, [libere a porta](#1-liberar-o-servidor-de-testes-no-firewall) antes.
+
+```bash
+npm run provider
+```
+
+| O que fazer com a lista de testes | O que esperar |
+|---|---|
+| Canal **Dois áudios**, botão **Áudio** | Português tem bipes, e inglês, som contínuo |
+| Canais **Fora do ar**, **Sem resposta** e **Formato inválido** | Uma mensagem que explica e oferece um caminho |
+| No meio de um filme, **Enter no terminal**, espere 10 segundos e aperte de novo | O filme volta sozinho, perto de onde estava |
+
+No fim, se tiver liberado a porta no `ufw`, [remova a regra](#1-liberar-o-servidor-de-testes-no-firewall).
+
 ## Legendas (Fase 8)
 
 Usa a sua lista e a cota real do OpenSubtitles.com: **5 downloads por dia sem conta**. O roteiro gasta 3. Leva cerca de 15 minutos. Antes, guarde a chave do app como explica o [README](../README.md#legendas).
@@ -43,7 +111,7 @@ npm run package
 ```
 
 ```bash
-npx ares-install --device tv build/com.sintonia.tv_0.0.1_all.ipk
+npx ares-install --device tv build/com.sintonia.tv_1.0.0_all.ipk
 ```
 
 ```bash
@@ -89,7 +157,7 @@ npm run package
 ```
 
 ```bash
-npx ares-install --device tv build/com.sintonia.tv_0.0.1_all.ipk
+npx ares-install --device tv build/com.sintonia.tv_1.0.0_all.ipk
 ```
 
 ```bash
@@ -148,7 +216,7 @@ npm run package
 ```
 
 ```bash
-npx ares-install --device tv build/com.sintonia.tv_0.0.1_all.ipk
+npx ares-install --device tv build/com.sintonia.tv_1.0.0_all.ipk
 ```
 
 ```bash
@@ -161,7 +229,7 @@ Se for mandar fotos, evite as telas de lista e de formulário com dados da sua c
 |---|---|---|
 | **1. Canais** | Em **TV ao vivo**, pare em um canal por uns segundos | A imagem aparece no quadro ao lado, com som, no lugar certo? |
 | | Aperte OK e depois Voltar (dois toques, se a barra estiver na tela), umas 5 vezes | A imagem passa para a tela cheia e volta **sem recomeçar**, no lugar certo e sem piscar? |
-| | Em tela cheia, troque de canal com ↑ e ↓ e com Canal + e − | Quantos segundos até a imagem? A meta é até 3 |
+| | Em tela cheia, troque de canal com ↑ e ↓ e com Canal + e − | Quantos segundos até a imagem? A meta é até 5 em metade das trocas |
 | | Troque uns 10 canais bem rápido e pare | Abre só o último? A TV trava ou fecha o app? |
 | | Espere os controles sumirem e aperte **OK**. Se o controle tiver **pausa**, aperte também | Os controles voltam? A pausa faz alguma coisa? |
 | | Se algum canal tiver mais de um áudio, use **Áudio** | O som muda? |
@@ -211,7 +279,7 @@ npm run package
 ```
 
 ```bash
-npx ares-install --device tv build/com.sintonia.tv_0.0.1_all.ipk
+npx ares-install --device tv build/com.sintonia.tv_1.0.0_all.ipk
 ```
 
 ```bash
@@ -247,7 +315,7 @@ npm run package
 ```
 
 ```bash
-npx ares-install --device tv build/com.sintonia.tv_0.0.1_all.ipk
+npx ares-install --device tv build/com.sintonia.tv_1.0.0_all.ipk
 ```
 
 ```bash
@@ -324,7 +392,7 @@ npm run package
 ```
 
 ```bash
-npx ares-install --device tv build/com.sintonia.tv_0.0.1_all.ipk
+npx ares-install --device tv build/com.sintonia.tv_1.0.0_all.ipk
 ```
 
 ```bash
@@ -367,7 +435,7 @@ A TV busca os vídeos no computador, pela porta 8090. Se o `ufw` estiver ativo, 
 sudo ufw allow from IP_DA_TV to any port 8090 proto tcp
 ```
 
-Ao terminar a Fase 1, remova a regra:
+Quando terminar os testes, remova a regra:
 
 ```bash
 sudo ufw delete allow from IP_DA_TV to any port 8090 proto tcp
@@ -415,13 +483,39 @@ Por fim, com o menu aberto, aperte **Voltar** e anote o que acontece. O esperado
 
 Os resultados ficam em `build/poc/report.json`, e os pedidos que a TV fez, em `build/poc/requests.log`. Os dois ficam fora do git.
 
+## Simulators e emulador
+
+O Simulator da LG roda o app no computador, com um controle na tela. Serve para conferir telas e foco nas versões mais novas do webOS. **Não substitui a TV:** vídeo e áudio são diferentes, e parte da Luna API não existe.
+
+| Simulator | Ubuntu, segundo a LG |
+|---|---|
+| webOS TV 26 | 16.04 ou posterior, incluindo 24 |
+| webOS TV 25, 24 e 23 | 16.04 a 22.04 |
+| webOS TV 22 e 6.0 | 16.04 a 20.04 |
+
+1. Baixe os arquivos do Linux na [página da LG](https://webostv.developer.lge.com/develop/tools/simulator-installation). É preciso aceitar a licença do SDK.
+2. Descompacte cada um na pasta da sua versão, como `.cache/simulators/26` ou `.cache/simulators/6.0`. O git ignora essa pasta.
+3. Rode o percurso automático em todos, ou só em um e em uma parte (`npm run simulators -- 26 films`):
+
+```bash
+npm run build && npm run simulators
+```
+
+Uma janela por vez abre na tela. Ela ignora o mouse e o teclado do computador, mas não a feche. Cada versão leva cerca de 2 minutos. As imagens ficam em `build/simulators/`.
+
+O comando extrai o Simulator em vez de abrir o `.AppImage`, que no Ubuntu 24 pede uma biblioteca antiga (FUSE 2). Ele usa `--no-sandbox`, como a LG orienta no Ubuntu 24. Isso desliga uma proteção do navegador, e por isso o comando só abre este app, sem acesso à internet.
+
+**O webOS 5 não tem Simulator, só o emulador**, que a LG marcou como obsoleto e que pede VirtualBox. Ele não foi usado neste projeto: o Chromium 68 do `npm run smoke` faz esse papel, com o motor da mesma versão.
+
 ## Investigar um problema
 
 ```bash
-npx ares-inspect --device tv --app com.sintonia.poc --open
+npm run tv:inspect
 ```
 
 Abre o Web Inspector do app da TV. Como o motor é de 2018, ele pode não funcionar bem em um Chrome atual. Nesse caso, abra o endereço que o comando mostra no Chromium 68 de `.cache/chromium68/`.
+
+**O inspetor mostra senhas e endereços completos.** Não envie fotos nem arquivos dele, e feche com Ctrl+C ao terminar. Use este comando, e não o `ares-inspect` direto: a ferramenta da LG deixa o acesso à TV aberto, sem senha, para qualquer aparelho da rede, e o nosso comando o limita a este computador.
 
 ## Depois
 

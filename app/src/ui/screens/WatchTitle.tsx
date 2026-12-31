@@ -244,7 +244,11 @@ function Watching({ subject, restart }: { subject: Subject; restart: boolean }) 
   const [code, ...actions] = problem ? ERRORS[problem] : [];
 
   return (
-    <main className={panel ? 'player player--panel' : 'player'} onKeyDown={onKeyDown}>
+    <main
+      className={panel ? 'player player--panel' : 'player'}
+      data-watching="title"
+      onKeyDown={onKeyDown}
+    >
       <VideoSlot whole className="stage__video" />
       <div
         className={isOpening ? 'stage stage--opening' : 'stage'}

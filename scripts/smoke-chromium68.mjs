@@ -16,13 +16,34 @@ import { availableMemory } from './memory.mjs';
 import { stageService } from './package-ipk.mjs';
 import { openPairPage } from './pair-page.mjs';
 import { bridgeService, node8 } from './service-bridge.mjs';
+import { openSimulator, simulators } from './simulator.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const page = path.join(root, 'app/dist/index.html');
-const shots = path.join(root, 'build/smoke');
+// `npm run simulators -- 26 films`: the same walk, in the Simulators of LG. The
+// other parts change the system of the TV for one of their own.
+const inSimulator = process.argv[2] === '--simulator';
+const chosen = process.argv.slice(inSimulator ? 3 : 2);
+const versions = chosen.filter((word) => simulators.includes(word));
+const parts = inSimulator
+  ? ['app', 'films', 'live']
+  : ['app', 'films', 'pair', 'live', 'slow', 'subtitles'];
+const wantedParts = chosen.filter((word) => !versions.includes(word));
+const unknown = wantedParts.filter((word) => !parts.includes(word));
+if (unknown.length > 0 || (inSimulator && simulators.length === 0)) {
+  console.error(
+    unknown.length > 0
+      ? `Não existe: ${unknown.join(', ')}. Partes: ${parts.join(', ')}.`
+      : 'Falta baixar os Simulators. Veja docs/TV_SETUP.md.',
+  );
+  process.exit(1);
+}
+const wanted = wantedParts.length > 0 ? wantedParts : parts;
+const shots = path.join(root, inSimulator ? 'build/simulators' : 'build/smoke');
 const subtitlesPage = path.join(root, 'build/smoke-app/index.html');
-// The first run also builds the font cache, which takes about 25 s.
-const TIMEOUT_MS = 120_000;
+// The first run also builds the font cache, which takes about 25 s, and with
+// little memory only two parts run at a time.
+const TIMEOUT_MS = inSimulator ? 1_200_000 : 240_000;
 
 const KEYS = { L: 37, U: 38, R: 39, D: 40, O: 13, B: 461 };
 
@@ -50,7 +71,8 @@ const appSteps = (texts, language, provider, origin) => [
   ['live', 'O', texts.live.watch],
   ['live-down', 'DDDDDDDDDDDDDDD', texts.live.watch],
   ['live-player', 'O', texts.player.channelList],
-  ['live-again', 'B', texts.live.watch],
+  // Over the picture, the first Back only takes the controls away.
+  ['live-again', 'BB', texts.live.watch],
   ['live-category', 'LDDD', texts.live.watch],
   ['live-watch', 'RR', texts.live.watch],
   ['menu', 'LLL', texts.menu.settings],
@@ -194,14 +216,23 @@ const filmSteps = (texts, language, provider, origin) => {
     ['film-episode-seek', 'RRRR', texts.player.seekHint],
     ['film-episode-back', 'BB', texts.common.favorite],
     ['film-home', 'BLLUUUO', texts.home.continue],
-    ['film-home-rows', 'DD', texts.home.savedTitles],
+    ['film-tidy', 'RRRRO', texts.home.tidyHelp],
+    ['film-tidy-out', 'O', texts.home.undo],
+    ['film-tidy-back', 'OB', texts.home.tidy],
+    ['film-home-rows', 'LLD', texts.home.savedTitles],
     ['film-search', 'LDDDDO', texts.search.help],
     ['film-search-typing', 'H', texts.search.help],
     ['film-search-found', 'T', texts.search.series, QUERY],
-    ['film-search-rows', 'BDDD', texts.search.series],
+    // With the keyboard of the Simulator open, Back goes to it, and not to the app.
+    ['film-search-rows', inSimulator ? 'ODDD' : 'BDDD', texts.search.series],
     ['film-search-page', 'O', texts.common.favorite],
     ['film-search-again', 'B', texts.search.series],
     ['film-search-none', 'UUUOTO', texts.search.noneDetail, 'xq'],
+    // By then, the row is full.
+    ['film-many', 'B', texts.home.tidy],
+    ['film-many-tidy', 'URRRRRUO', texts.home.takeAway],
+    ['film-many-taken', 'DDDO', texts.home.tidied],
+    ['film-many-closed', 'B', texts.home.tidy],
   ];
 };
 
@@ -258,6 +289,8 @@ function readScreen() {
   const all = [...document.querySelectorAll('#root *')];
   const active = document.activeElement;
   const box = active.getBoundingClientRect();
+  // The Simulator shows the screen smaller, and scrolls by whole points of it.
+  const slack = Math.max(1, 2 / globalThis.devicePixelRatio);
   // The areas that scroll end before the screen does.
   const area = active.closest('[data-scroll="y"]');
   const { top, bottom } = area ? area.getBoundingClientRect() : { top: 0, bottom: innerHeight };
@@ -277,8 +310,8 @@ function readScreen() {
     focusInside:
       box.left >= 0 &&
       box.right <= innerWidth &&
-      box.top >= top - 1 &&
-      box.bottom <= bottom + 1 &&
+      box.top >= top - slack &&
+      box.bottom <= bottom + slack &&
       active.contains(middle),
     // Rows of pictures: going down must not leave the row before cut in half.
     halved: [...document.querySelectorAll('.home button, .results button')]
@@ -300,15 +333,55 @@ function readScreen() {
   };
 }
 
-async function walk(browser, part, language, origin) {
+/**
+ * Runs in the page. The Simulator always says that its TV has no network, and
+ * the app believes it. Everything else still goes to the system of LG. And the
+ * mouse and keyboard of who is at the computer do not reach the window.
+ */
+function prepareSimulator() {
+  const names = 'mousemove mouseover mouseout mousedown mouseup click wheel keydown keypress keyup';
+  for (const name of names.split(' ')) {
+    const block = (event) => {
+      if (name === 'mousemove') globalThis.pointerAt = event.clientX;
+      if (globalThis.isWalking) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    globalThis.addEventListener(name, block, { capture: true, passive: false });
+  }
+  const { PalmServiceBridge: Bridge } = globalThis;
+  const reply = { returnValue: true, isInternetConnectionAvailable: true };
+  globalThis.WebOSServiceBridge = class {
+    call(uri, parameters) {
+      if (uri.includes('connectionmanager')) {
+        setTimeout(() => this.onservicecallback && this.onservicecallback(JSON.stringify(reply)));
+        return;
+      }
+      this.bridge = new Bridge();
+      this.bridge.onservicecallback = (text) =>
+        this.onservicecallback && this.onservicecallback(text);
+      this.bridge.call(uri, parameters);
+    }
+    cancel() {
+      if (this.bridge) this.bridge.cancel();
+    }
+  };
+}
+
+async function walk(browser, part, language, origin, version) {
   const client = browser.page;
   const texts = JSON.parse(readFileSync(path.join(root, `app/src/i18n/${language}.json`), 'utf8'));
   const problems = [];
+  const label = version ? `${version}-${language}` : language;
   const expect = (condition, message) => {
-    if (!condition) problems.push(`[${language}] ${message}`);
+    if (!condition) problems.push(`[${label}] ${message}`);
   };
-  const read = async () => (await client.evaluate(`(${readScreen})()`)) ?? { text: '' };
+  /** A page that is opening again has no answer yet. */
+  const read = async () =>
+    (await client.evaluate(`(${readScreen})()`).catch(() => null)) ?? { text: '' };
   const press = async (letter, typed = []) => {
+    // The keyboard of the Simulator takes a while to come and go.
+    if (version) await sleep(120);
     if (letter === 'T') {
       for (const text of typed.shift())
         await client.send('Input.dispatchKeyEvent', { type: 'char', text });
@@ -345,17 +418,24 @@ async function walk(browser, part, language, origin) {
     // Lets the slides finish before the picture.
     await sleep(200);
     const { data } = await client.send('Page.captureScreenshot', { format: 'jpeg', quality: 85 });
-    writeFileSync(path.join(shots, `${language}-${name}.jpg`), Buffer.from(data, 'base64'));
+    writeFileSync(path.join(shots, `${label}-${name}.jpg`), Buffer.from(data, 'base64'));
     return screen;
   };
 
-  const point = (type, x, y) =>
-    client.send('Input.dispatchMouseEvent', {
+  /** Some Simulators count the points of their window, which is smaller than the screen. */
+  let ratio = version ? 0 : 1;
+  const point = async (type, x, y) => {
+    if (ratio === 0) {
+      await client.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 100, y: 5 });
+      ratio = 100 / (await client.evaluate('globalThis.pointerAt'));
+    }
+    return client.send('Input.dispatchMouseEvent', {
       type,
-      x,
-      y,
+      x: x * ratio,
+      y: y * ratio,
       ...(type !== 'mouseMoved' && { button: 'left', clickCount: 1 }),
     });
+  };
   /** The list slides under a pointer that stands still, which must not count. */
   const followPointer = async () => {
     const active = () =>
@@ -374,6 +454,44 @@ async function walk(browser, part, language, origin) {
   /** What the Magic Remote does, right after the step with that name. */
   const pointer = {
     'live-down': followPointer,
+    // The browser is from 2018, and its rules for the time of each place too.
+    settings: async () => {
+      const shown = await client.evaluate(`document.querySelector('.page__clock').textContent`);
+      const times = [0, 60_000].map((ago) =>
+        new Intl.DateTimeFormat(language, { hour: 'numeric', minute: '2-digit' })
+          .format(Date.now() - ago)
+          .replace(/^0(?=\d)|\s/g, ''),
+      );
+      expect(
+        times.includes(shown.replace(/^0(?=\d)|\s/g, '')),
+        `relógio: ${shown}, e são ${times[0]}`,
+      );
+    },
+    // Only for who tests: the pictures of Settings before it are the real ones.
+    'list-left': () => client.evaluate(`localStorage.setItem('sintonia:review', '1')`),
+    'film-search-none': async () => {
+      await client.evaluate(`new Promise((resolve, reject) => {
+        const opening = indexedDB.open('sintonia');
+        opening.onerror = reject;
+        opening.onsuccess = () => {
+          const change = opening.result.transaction('marks', 'readwrite');
+          const marks = change.objectStore('marks');
+          marks.getAll().onsuccess = ({ target }) => {
+            const mark = target.result.find(({ type }) => type === 'watched');
+            for (let index = 1; index <= 9; index += 1) {
+              const name = index === 2
+                ? 'Um.Nome.Muito.Comprido.Sem.Nenhum.Espaco.2023.1080p.WEB-DL.DUAL.5.1.x264-GRUPO.mkv'
+                : 'Título ' + index;
+              const id = 'copy-' + index;
+              marks.put({ ...mark, id, at: mark.at - index, item: { ...mark.item, id, name } });
+            }
+          };
+          change.oncomplete = () => { opening.result.close(); resolve(); };
+        };
+      })`);
+      await client.send('Page.reload');
+      await check('film-search-reopened', texts.menu.search);
+    },
     'film-search-typing': async () => {
       const { focused } = await read();
       expect(focused === 'field__input', `OK segurado no campo: foco em ${focused}`);
@@ -391,7 +509,7 @@ async function walk(browser, part, language, origin) {
     const next = await poll(time, (value) => value > first, 20);
     expect(first !== false && next > first, `${name}: a imagem não anda (${first}, ${next})`);
     const { data } = await client.send('Page.captureScreenshot', { format: 'jpeg', quality: 85 });
-    writeFileSync(path.join(shots, `${language}-${name}-playing.jpg`), Buffer.from(data, 'base64'));
+    writeFileSync(path.join(shots, `${label}-${name}-playing.jpg`), Buffer.from(data, 'base64'));
     return next;
   };
   let previewAt = 0;
@@ -399,6 +517,7 @@ async function walk(browser, part, language, origin) {
     'tv-live': async () => {
       previewAt = await isPlaying('tv-live');
     },
+    'live-player': () => isPlaying('live-player'),
     'tv-player': async () => {
       // The same picture goes on: it does not start again on the whole screen.
       const at = await isPlaying('tv-player');
@@ -476,7 +595,7 @@ async function walk(browser, part, language, origin) {
       format: 'jpeg',
       quality: 85,
     });
-    writeFileSync(path.join(shots, `${language}-${name}.jpg`), Buffer.from(data, 'base64'));
+    writeFileSync(path.join(shots, `${label}-${name}.jpg`), Buffer.from(data, 'base64'));
   };
   const hangUp = async (name, view) => {
     await phone.waitFor(view);
@@ -555,9 +674,22 @@ async function walk(browser, part, language, origin) {
   };
 
   // Stands in for the TV system, to prove that the Back key reaches it.
-  await client.send('Page.addScriptToEvaluateOnNewDocument', {
-    source: 'window.backCalls = 0; window.webOSSystem = { platformBack() { backCalls += 1; } };',
-  });
+  if (version) {
+    const { send } = client;
+    client.send = async (method, parameters) => {
+      if (!method.startsWith('Input.')) return send(method, parameters);
+      await client.evaluate('globalThis.isWalking = true');
+      const reply = await send(method, parameters);
+      await client.evaluate('globalThis.isWalking = false');
+      return reply;
+    };
+    const source = `(${prepareSimulator})()`;
+    await client.send('Page.addScriptToEvaluateOnNewDocument', { source });
+  } else {
+    await client.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: 'window.backCalls = 0; window.webOSSystem = { platformBack() { backCalls += 1; } };',
+    });
+  }
   if (part === 'pair' || part === 'subtitles') {
     // The page only answers in the address that it was called by.
     const onReply = (body) => (body.addresses ? { ...body, addresses: ['127.0.0.1'] } : body);
@@ -572,12 +704,14 @@ async function walk(browser, part, language, origin) {
   await client.send('Page.navigate', { url: pathToFileURL(opened).href });
   // The test browser is in English, so the app must open in English too.
   const { agent, fonts, language: first } = await check('language', texts.language['pt-BR']);
-  expect(/Chrome\/68\./.test(agent), `navegador inesperado: ${agent}`);
+  if (!version) expect(/Chrome\/68\./.test(agent), `navegador inesperado: ${agent}`);
   expect(fonts > 0, 'nenhuma fonte embutida carregou');
   expect(first === 'en', `idioma inicial: ${first}`);
-  await press('B');
-  const calls = await client.evaluate('backCalls');
-  expect(calls === 1, `Voltar chamou o sistema ${calls} vez(es), não 1`);
+  if (!version) {
+    await press('B');
+    const calls = await client.evaluate('backCalls');
+    expect(calls === 1, `Voltar chamou o sistema ${calls} vez(es), não 1`);
+  }
 
   // As if the TV ended the app after hiding it: it must come back to the same place.
   const reopened = async (name, expected) => {
@@ -645,6 +779,8 @@ async function walk(browser, part, language, origin) {
   return problems;
 }
 
+for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => process.exit(1));
+
 mkdirSync(shots, { recursive: true });
 // Two pieces, so that one of them has to wait for the other.
 const listFile = path.join(shots, 'lista.m3u');
@@ -690,9 +826,6 @@ const timeout = new Promise((_, reject) => {
 try {
   // The parts do not depend on each other, and four browsers take around 1.5 GB.
   // `npm run smoke -- pair` runs only that one.
-  const chosen = process.argv.slice(2);
-  const parts = ['app', 'films', 'pair', 'live', 'slow', 'subtitles'];
-  const wanted = chosen.length > 0 ? chosen : parts;
   if (wanted.includes('subtitles')) {
     const vite = path.join(root, 'node_modules/vite/bin/vite.js');
     const folder = path.dirname(subtitlesPage);
@@ -703,37 +836,60 @@ try {
       stdio: ['ignore', 'ignore', 'inherit'],
     });
   }
-  const queue = wanted.flatMap((part) => [
-    [part, 'en'],
-    [part, 'pt-BR'],
-  ]);
-  const run = async ([part, language]) => {
-    const browser = await openBrowser(chromium68, [
-      // The TV does not apply CORS to packaged apps.
-      '--disable-web-security',
-      '--autoplay-policy=no-user-gesture-required',
+  const queue = inSimulator
+    ? // The two languages take turns.
+      (versions.length > 0 ? versions : simulators).flatMap((version, index) =>
+        wanted.map((part, at) => [part, (index + at) % 2 === 0 ? 'pt-BR' : 'en', version]),
+      )
+    : wanted.flatMap((part) => [
+        [part, 'en'],
+        [part, 'pt-BR'],
+      ]);
+  const run = async ([part, language, version]) => {
+    const common = [
       '--mute-audio',
       // Nothing leaves this computer, not even for the pictures of the list.
       '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
-    ]);
+    ];
+    const browser = version
+      ? await openSimulator(version, common)
+      : await openBrowser(chromium68, [
+          // The TV does not apply CORS to packaged apps.
+          '--disable-web-security',
+          '--autoplay-policy=no-user-gesture-required',
+          ...common,
+        ]);
     // Another part failed meanwhile, and nobody else would close this one.
     if (isOver) {
       await browser.close();
       return [];
     }
     browsers.push(browser);
-    return walk(browser, part, language, origin);
-  };
-  const walks = Array.from({ length: availableMemory() < 3000 ? 2 : 4 }, async () => {
-    const problems = [];
-    for (let task = queue.shift(); task && !isOver; task = queue.shift())
-      problems.push(...(await run(task)));
+    const problems = await walk(browser, part, language, origin, version);
+    // Each one takes twice the memory of a browser.
+    if (version) {
+      await browser.close();
+      const result = problems.length === 0 ? 'ok   ' : 'FALHA';
+      console.log(`${result} webOS TV ${version}, ${part} em ${language} (${browser.engine})`);
+      for (const problem of problems.splice(0)) console.error(problem);
+      if (result === 'FALHA') process.exitCode = 1;
+    }
     return problems;
-  });
+  };
+  // Two windows take the focus, and the keyboard of the TV, from each other.
+  const walks = Array.from(
+    { length: inSimulator ? 1 : availableMemory() < 3000 ? 2 : 4 },
+    async () => {
+      const problems = [];
+      for (let task = queue.shift(); task && !isOver; task = queue.shift())
+        problems.push(...(await run(task)));
+      return problems;
+    },
+  );
   const problems = (await Promise.race([Promise.all(walks), timeout])).flat();
   for (const problem of problems) console.error(problem);
   if (problems.length > 0) process.exitCode = 1;
-  else
+  else if (!inSimulator)
     console.log(
       chosen.length > 0
         ? `Chromium 68: ${chosen.join(', ')} em en e pt-BR.`

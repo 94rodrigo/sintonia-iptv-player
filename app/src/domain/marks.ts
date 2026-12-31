@@ -44,6 +44,8 @@ export type Watched = Saved & {
   last: Point;
   /** What comes after an episode seen to the end, once it is known. */
   next: SeriesEpisode | null;
+  /** The user took it away from the home. Watching it again brings it back. */
+  hidden?: boolean;
   /** Of each episode. A map, since the names come from the provider. */
   seen: Map<string, Progress>;
 } & ({ kind: 'movies'; item: Items['movies'] } | { kind: 'series'; item: Items['series'] });
@@ -81,6 +83,9 @@ export function resumeOf({ last, next }: Watched): Point | null {
   if (!isFinished(last)) return last;
   return next ? { episode: next, position: 0, duration: null } : null;
 }
+
+/** What the home offers to go on with. */
+export const isOffered = (mark: Watched): boolean => !mark.hidden && resumeOf(mark) !== null;
 
 export function episodeAfter(episodes: readonly SeriesEpisode[], id: string): SeriesEpisode | null {
   const index = episodes.findIndex((episode) => episode.id === id);

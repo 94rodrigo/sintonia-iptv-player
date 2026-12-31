@@ -63,7 +63,7 @@ const STALL_MS = 12_000;
 const FILM_STALL_MS = 30_000;
 /** A film that stands still in its last second. */
 const END_MS = 3000;
-/** Measured on the TV: before this, the decoder may still be taken. */
+/** The TV tells nobody when the decoder is free. All that was tried there waited this long. */
 const FREE_MS = 500;
 /** Going fast through the channels only opens the last one. */
 const SETTLE_MS = 300;

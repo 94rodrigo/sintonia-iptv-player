@@ -116,6 +116,8 @@ it('starts a file again right after the user cancelled the first', async () => {
   lists.offerFile('arquivo', first);
   const cancelled = lists.update('arquivo').catch(codeOf);
   lists.cancel('arquivo');
+  // The phone does not wait for the cleaning of what was half saved.
+  expect(first.close).toHaveBeenCalledOnce();
   lists.offerFile('arquivo', second);
   const again = lists.update('arquivo');
   expect(await cancelled).toBe('cancelled');

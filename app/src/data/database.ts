@@ -185,8 +185,10 @@ export class BlockWriter {
     return new BlockWriter(main, blocks, set, manifest.generation);
   }
 
-  async write(blocks: Block[]): Promise<void> {
+  /** `rest` comes between two blocks. */
+  async write(blocks: Block[], rest?: () => Promise<void>): Promise<void> {
     for (const { number, rows } of blocks) {
+      await rest?.();
       const data = deflateSync(strToU8(rows.join('\n')), { level: COMPRESSION });
       this.bytes += data.length;
       this.waiting.push({ number, data });

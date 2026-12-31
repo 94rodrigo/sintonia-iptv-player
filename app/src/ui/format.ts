@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { steadyZone } from '../domain/zones';
 import { onVisibility } from '../platform/lifecycle';
 
 function createFormat(language: string, join: (parts: { date: string; time: string }) => string) {
-  const time = new Intl.DateTimeFormat(language, { hour: 'numeric', minute: '2-digit' });
-  const day = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'long', year: 'numeric' });
-  const shortDay = new Intl.DateTimeFormat(language, { day: 'numeric', month: 'short' });
+  const timeZone = steadyZone(new Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const dates = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(language, { ...options, timeZone });
+  const time = dates({ hour: 'numeric', minute: '2-digit' });
+  const day = dates({ day: 'numeric', month: 'long', year: 'numeric' });
+  const shortDay = dates({ day: 'numeric', month: 'short' });
   const number = new Intl.NumberFormat(language);
   const decimal = new Intl.NumberFormat(language, {
     minimumFractionDigits: 1,

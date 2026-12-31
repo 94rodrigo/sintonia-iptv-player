@@ -218,6 +218,60 @@ it('stops the phone when the user cancels in the middle of the file', async () =
   expect(lists.getState().failures).toEqual({});
 });
 
+it('stops the phone even when the user cancels as soon as the screen appears', async () => {
+  const arriving = gate();
+  vi.stubGlobal('fetch', () => arriving.opens.then(() => new Response(M3U)));
+  await openPair();
+  const pairing = service();
+  pairing.accept.mockResolvedValue(FILE_ADDRESS);
+  pairing.tell(...READY, { type: 'received', list: FILE });
+  // Told right after the change of the page, before anything else runs.
+  const watcher = new MutationObserver(() => {
+    if (!screen.queryByRole('heading', { name: en.importing.title })) return;
+    watcher.disconnect();
+    button(en.common.cancel).click();
+  });
+  watcher.observe(document.body, { childList: true, subtree: true });
+  choose(button(en.pair.confirm));
+  await heading(en.profiles.title);
+  await waitFor(() => expect(pairing.isOpen).toBe(false));
+  await settle();
+  expect(lists.getState()).toMatchObject({ importing: null, failures: {} });
+});
+
+it('takes another file right after a cancel, without the first one in the way', async () => {
+  const arriving = gate();
+  vi.stubGlobal('fetch', () => arriving.opens.then(() => new Response(M3U)));
+  await openPair([savedFile], { screen: 'pair', list: savedFile.id });
+  const first = service();
+  first.accept.mockResolvedValue(FILE_ADDRESS);
+  first.tell(...READY, { type: 'received', list: FILE });
+  choose(button(en.pair.confirm));
+  await heading(en.importing.title);
+  expect(first.isOpen).toBe(true);
+  choose(button(en.common.cancel));
+  await heading(en.profiles.title);
+  expect(first.isOpen).toBe(false);
+  cleanup();
+  await open(lists, { screen: 'pair', list: savedFile.id }, (_, onEvent) => {
+    const pairing = new FakePairing(onEvent);
+    opened.push(pairing);
+    return pairing;
+  });
+  await screen.findByRole('heading', { name: /Arquivo/ });
+  const second = service();
+  expect(second).not.toBe(first);
+  second.accept.mockResolvedValue(FILE_ADDRESS);
+  second.tell(...READY, { type: 'received', list: FILE });
+  choose(button(en.pair.confirm));
+  await heading(en.importing.title);
+  expect(second.isOpen).toBe(true);
+  arriving.release();
+  await heading(en.importing.done);
+  expect(second.close).toHaveBeenCalledOnce();
+  expect(first.close).toHaveBeenCalledOnce();
+});
+
 it('keeps the file on its way when the name of its list changes', async () => {
   const arriving = gate();
   vi.stubGlobal('fetch', () => arriving.opens.then(() => new Response(M3U)));

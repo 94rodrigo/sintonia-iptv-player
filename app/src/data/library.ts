@@ -17,7 +17,13 @@ import {
   type StoreName,
 } from './database';
 import type { CatalogManifest, GuideManifest, Progress } from './importCatalog';
-import type { ImportReply, ImportRequest, SearchReply, SearchRequest } from './protocol';
+import type {
+  ImportReply,
+  ImportRequest,
+  RestRequest,
+  SearchReply,
+  SearchRequest,
+} from './protocol';
 import {
   channelGuide,
   movieDetails,
@@ -61,6 +67,8 @@ export interface Search {
 export class Library {
   /** How many unfinished lists an interrupted import had left. */
   recovered: Promise<number> = Promise.resolve(0);
+  /** The one that is importing. */
+  private importer: Worker | null = null;
   private queue: Promise<unknown> = Promise.resolve();
   private readonly running = new Map<string, Set<AbortController>>();
   /** The proxy of the player, which stays open from one channel to the next. */
@@ -394,6 +402,11 @@ export class Library {
     return result;
   }
 
+  /** For this long, an import on its way takes less of the TV. */
+  giveWay(ms: number): void {
+    this.importer?.postMessage({ task: 'rest', ms } satisfies RestRequest);
+  }
+
   private async run(
     task: ImportRequest['task'],
     profile: Profile,
@@ -440,8 +453,14 @@ export class Library {
         return;
       }
       const worker = this.options.createWorker();
+      this.importer = worker;
+      // For the measures on the TV, which cannot see a worker.
+      const mark = `sintonia:${request.task}`;
+      performance.mark(mark);
       const finish = () => {
         signal.removeEventListener('abort', cancel);
+        if (this.importer === worker) this.importer = null;
+        performance.clearMarks(mark);
         worker.terminate();
       };
       const cancel = () => {

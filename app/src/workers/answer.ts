@@ -9,6 +9,7 @@ const PROGRESS_MS = 200;
 export async function answer(
   { task, database: name, job }: ImportRequest,
   reply: (message: ImportReply) => void,
+  rest?: () => Promise<void>,
 ): Promise<void> {
   let reportedAt = 0;
   let last: Progress | null = null;
@@ -23,7 +24,7 @@ export async function answer(
     const database = await openDatabase(name);
     try {
       const run = task === 'catalog' ? importCatalog : importGuide;
-      const manifest = await run(database, job, onProgress);
+      const manifest = await run(database, job, onProgress, rest ? { rest } : {});
       if (last) reply({ type: 'progress', progress: last });
       reply({ type: 'done', manifest });
     } finally {
